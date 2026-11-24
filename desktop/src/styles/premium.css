@@ -1,0 +1,138 @@
+/*
+ * premium.css — responsive behaviour + visual polish shared by every page.
+ * Loaded AFTER index.css. It only adds behaviour and refinement; it does not change the colour theme.
+ */
+
+/* ============================================================================
+   1. Page container (lets rules react to the real content width, sidebar open or collapsed)
+   ============================================================================ */
+.app-content {
+  min-width: 0;
+}
+
+/* Cap line length on very large monitors and keep content centred */
+.app-content > .workspace-section,
+.app-content > .tab-view-transition {
+  width: 100%;
+  max-width: 1840px;
+  margin-inline: auto;
+}
+
+/* ============================================================================
+   2. Stat strips — ALWAYS one horizontal row.
+      Cards share the width equally on large screens and scroll sideways (with snap) once they would get too small.
+   ============================================================================ */
+.stat-row {
+  --stat-min: 170px;
+  display: grid !important;
+  grid-template-columns: none !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(var(--stat-min), 1fr) !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  padding: 2px 2px 6px;
+  margin: -2px -2px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.stat-row > * { min-width: 0; scroll-snap-align: start; }
+.stat-row.metrics-row-5 { --stat-min: 150px; }
+.stat-row.stat-row-strip { --stat-min: 150px; }
+
+/* content narrower than 900px */
+.app-content.cw-lt900 .stat-row { gap: 10px !important; }
+.app-content.cw-lt900 .stat-row > *:not(.metric-card-item) { padding: 12px 14px !important; }
+.app-content.cw-lt900 .stat-row.stat-row-strip { padding-left: 12px; padding-right: 12px; }
+
+/* content narrower than 640px */
+.app-content.cw-lt640 .stat-row { --stat-min: 156px; }
+.app-content.cw-lt640 .stat-row.metrics-row-5 { --stat-min: 138px; }
+.app-content.cw-lt640 .stat-row.stat-row-strip { --stat-min: 140px; }
+
+/* ============================================================================
+   3. Multi-column layouts collapse gracefully on small screens
+      (inline-styled grids are matched by attribute so no component needs rewriting)
+   ============================================================================ */
+.app-content.cw-lt900 [style*='grid-template-columns: 320px 1fr'] { grid-template-columns: 1fr !important; }
+
+.app-content.cw-lt680 [style*='grid-template-columns: 1fr 1fr'],
+.app-content.cw-lt680 [style*='grid-template-columns: 2fr 1fr'] { grid-template-columns: 1fr !important; }
+.app-content.cw-lt680 [style*='grid-template-columns: repeat(4, 1fr)'] { grid-template-columns: repeat(2, 1fr) !important; }
+
+/* Dialogs live outside the page content, so they follow the window width */
+@media (max-width: 760px) {
+  [role='dialog'] [style*='grid-template-columns: 1fr 1fr'],
+  .modal-card [style*='grid-template-columns: 1fr 1fr'],
+  [role='dialog'] [style*='grid-template-columns: 2fr 1fr'],
+  .modal-card [style*='grid-template-columns: 2fr 1fr'] { grid-template-columns: 1fr !important; }
+  [role='dialog'] [style*='grid-template-columns: repeat(4, 1fr)'],
+  .modal-card [style*='grid-template-columns: repeat(4, 1fr)'],
+  [role='dialog'] [style*='grid-template-columns: repeat(3, 1fr)'],
+  .modal-card [style*='grid-template-columns: repeat(3, 1fr)'] { grid-template-columns: repeat(2, 1fr) !important; }
+}
+
+/* Wide tables scroll inside their card instead of stretching the page */
+.app-content table { font-variant-numeric: tabular-nums; }
+.app-content [style*='overflow-x: auto'] { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+
+/* ============================================================================
+   4. Visual polish (colour-neutral)
+   ============================================================================ */
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+::selection { background: rgba(37, 99, 235, 0.18); }
+::placeholder { color: #94a3b8; opacity: 1; }
+
+/* Consistent, visible keyboard focus */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+[role='button']:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.5);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: #93c5fd;
+}
+
+/* Smooth, tactile interactions */
+button,
+a,
+input,
+select,
+textarea {
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.18s ease, opacity 0.15s ease;
+}
+button:not(:disabled):active { transform: scale(0.98); }
+button:disabled { cursor: not-allowed; }
+
+/* Cards: gentle elevation on hover (no layout shift) */
+.metric-card-item,
+.stat-row > *,
+.dash-kpi-card,
+.dash-side-panel,
+.dash-table-card {
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+.metric-card-item:hover,
+.stat-row > *:hover,
+.dash-kpi-card:hover {
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.07);
+  border-color: #b6c2d3;
+}
+.dash-side-panel:hover { box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05); }
+
+/* Tables: row hover + stable digits */
+.app-content tbody tr { transition: background-color 0.12s ease; }
+.app-content tbody tr:hover { background-color: #f8fafc; }
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}

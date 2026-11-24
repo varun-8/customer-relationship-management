@@ -16,6 +16,7 @@ import {
   Easing,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { StatCard } from '../../ui/StatCard';
 import { Ionicons } from '@expo/vector-icons';
 import { typography } from '../../theme/typography';
 
@@ -192,7 +193,8 @@ export function MobileFollowupSheet({
     if (!isEmployee || !staffName) return activeOnly;
     return activeOnly.filter((f) => {
       const s = (f.salesperson || '').trim().toLowerCase();
-      return s === staffName || s.includes(staffName) || staffName.includes(s);
+      // Exact match only: substring matching leaked leads between "Varun" / "Varun S" and showed unassigned leads (empty name) to everyone
+      return s === staffName;
     });
   }, [followups, isEmployee, staffName]);
 
@@ -417,79 +419,20 @@ export function MobileFollowupSheet({
               },
             ];
 
-            const renderCard = (tab) => {
-              const isSelected = activeTab === tab.id;
-              return (
-                <TouchableOpacity
-                  key={tab.id}
-                  onPress={() => onTabChange(tab.id)}
-                  activeOpacity={0.72}
-                  style={[
-                    styles.headerStatCard,
-                    isSelected && [
-                      styles.headerStatCardActive,
-                      { borderColor: tab.activeBorder, backgroundColor: tab.activeBg },
-                    ],
-                  ]}
-                >
-                  {/* Left Group: Modern Icon Badge + Title & Subtitle */}
-                  <View style={styles.headerStatLeftCol}>
-                    <View style={[styles.headerStatIconBadge, { backgroundColor: isSelected ? '#FFFFFF' : tab.iconBg }]}>
-                      <Ionicons
-                        name={tab.icon}
-                        size={14}
-                        color={tab.accentColor}
-                      />
-                    </View>
-                    <View style={styles.headerStatTextCol}>
-                      <Text
-                        style={[
-                          styles.headerStatLabel,
-                          isSelected && { color: tab.accentColor, fontWeight: '800' },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {tab.label}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.headerStatSubText,
-                          isSelected && { color: tab.accentColor },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {tab.subText}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Right Metric Count Pill */}
-                  <View
-                    style={[
-                      styles.headerStatValWrapper,
-                      isSelected
-                        ? { backgroundColor: '#FFFFFF', borderColor: tab.activeBorder, borderWidth: 1 }
-                        : { backgroundColor: tab.valBg, borderColor: 'transparent', borderWidth: 1 },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.headerStatVal,
-                        { color: isSelected ? tab.accentColor : '#0F172A' },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {tab.count}
-                    </Text>
-                  </View>
-
-                  {/* Sleek Active Left Accent Strip */}
-                  {isSelected && (
-                    <View style={[styles.activeStatIndicator, { backgroundColor: tab.activeBorder }]} />
-                  )}
-                </TouchableOpacity>
-              );
-            };
+            const TONE_BY_ID = { today: 'blue', overdue: 'red', upcoming: 'green', all: 'slate' };
+            const renderCard = (tab) => (
+              <StatCard
+                key={tab.id}
+                layout="row"
+                icon={tab.icon}
+                tone={tab.id === 'overdue' && tab.count === 0 ? 'slate' : TONE_BY_ID[tab.id]}
+                label={tab.label}
+                sub={tab.subText}
+                value={String(tab.count)}
+                selected={activeTab === tab.id}
+                onPress={() => onTabChange(tab.id)}
+              />
+            );
 
             return (
               <>

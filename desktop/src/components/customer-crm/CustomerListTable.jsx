@@ -236,7 +236,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       {/* 5 Real Metric Cards */}
-      <div className="metrics-row-5">
+      <div className="metrics-row-5 stat-row">
         <div className="metric-card-item">
           <div className="metric-icon-box" style={{ background: '#F8FAFC', color: '#0F172A', border: '1px solid #E2E8F0' }}>
             <Users size={18} />

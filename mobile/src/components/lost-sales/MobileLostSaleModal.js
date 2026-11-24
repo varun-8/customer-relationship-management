@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../api/client';
+import { toLocalDateStr } from '../../utils/date';
 
 const PRODUCT_OPTIONS = [
   'Tile',
@@ -106,7 +107,7 @@ export function MobileLostSaleModal({
   onClose,
   onSaved,
 }) {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = toLocalDateStr();
 
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');

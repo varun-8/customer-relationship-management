@@ -35,6 +35,13 @@ import { MobileShiftKpiModal } from './src/components/kpi/MobileShiftKpiModal';
 import { MobileQrScannerModal } from './src/components/pairing/MobileQrScannerModal';
 import { MobileLoginScreen } from './src/components/auth/MobileLoginScreen';
 import { MobileSettingsModal } from './src/components/settings/MobileSettingsModal';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from './src/ui/Button';
+import { StatCard } from './src/ui/StatCard';
+import { AppHeader } from './src/components/layout/AppHeader';
+import { EmptyState } from './src/ui/StateViews';
+import { useToast } from './src/ui/Toast';
+import { toLocalDateStr } from './src/utils/date';
 
 const APP_LOGO = require('./assets/logo.png');
 
@@ -71,6 +78,35 @@ const formatStatusLabel = (status) => {
   if (!status) return 'Follow-up';
   if (status === 'Future Requirement') return 'Future Req.';
   return status;
+};
+
+const getStatusBadgeStyle = (status) => {
+  switch (status) {
+    case 'Order Confirmed':
+      return { bg: '#DCFCE7', border: '#86EFAC', text: '#15803D', dot: '#16A34A', icon: '🎉' };
+    case 'Negotiation':
+    case 'Negotiation & Follow-up':
+      return { bg: '#FEF3C7', border: '#FDE68A', text: '#B45309', dot: '#D97706', icon: '🤝' };
+    case 'Quotation':
+    case 'Quotation Provided':
+      return { bg: '#EFF6FF', border: '#BFDBFE', text: '#1D4ED8', dot: '#2563EB', icon: '📄' };
+    case 'Follow-up':
+    case 'Requirement Collected':
+      return { bg: '#EEF2FF', border: '#C7D2FE', text: '#4338CA', dot: '#4F46E5', icon: '📞' };
+    case 'New Lead':
+    case 'Newly Contacted':
+      return { bg: '#F0F9FF', border: '#BAE6FD', text: '#0369A1', dot: '#0284C7', icon: '✨' };
+    case 'Walk-in':
+      return { bg: '#F0FDFA', border: '#99F6E4', text: '#0F766E', dot: '#0D9488', icon: '🚶' };
+    case 'Lost':
+    case 'Lost Sale':
+    case 'Sale Lost':
+      return { bg: '#FEF2F2', border: '#FECACA', text: '#DC2626', dot: '#EF4444', icon: '✕' };
+    case 'Future Requirement':
+      return { bg: '#FAF5FF', border: '#DDD6FE', text: '#7E22CE', dot: '#9333EA', icon: '⏳' };
+    default:
+      return { bg: '#F8FAFC', border: '#E2E8F0', text: '#334155', dot: '#64748B', icon: '●' };
+  }
 };
 
 const getRequirementChipStyle = (val) => {
@@ -778,7 +814,119 @@ function LogoutConfirmationModal({ visible, currentProfile, onClose, onConfirmLo
   );
 }
 
+// Memoized lead row: only re-renders when its own record changes (smooth scrolling + cheap background syncs)
+const LeadCard = React.memo(function LeadCard({ item, onSelect }) {
+  const data = item.data instanceof Map ? Object.fromEntries(item.data) : (item.data || item);
+  const initial = (data.customerName || 'C').charAt(0).toUpperCase();
+  const statusStyle = getStatusBadgeStyle(data.status);
+  const phone = data.mobilePhone || data.phone || '';
+  const customerType = data.customerType || '';
+  const quotationVal = Number(data.quotationValue || data.orderValue || data.tileBudget || 0);
+  const quotationStr = quotationVal > 0
+    ? (quotationVal >= 100000 ? `₹${(quotationVal / 100000).toFixed(1)}L` : `₹${quotationVal.toLocaleString('en-IN')}`)
+    : null;
+  const location = data.location || data.city || '';
+  const salesperson = data.salesperson || '';
+
+  return (
+    <TouchableOpacity
+      style={styles.leadCard}
+      activeOpacity={0.75}
+      onPress={() => onSelect(item)}
+    >
+      {/* Left accent bar */}
+      <View style={[styles.leadAccentBar, { backgroundColor: statusStyle.dot }]} />
+
+      {/* Avatar */}
+      <View style={[styles.leadAvatar, { backgroundColor: statusStyle.bg, borderColor: statusStyle.border }]}>
+        <Text style={[styles.leadAvatarText, { color: statusStyle.dot }]}>{initial}</Text>
+      </View>
+
+      {/* Info block */}
+      <View style={styles.leadInfoCol}>
+        {/* Row 1: Name + Status */}
+        <View style={styles.leadHeaderRow}>
+          <Text style={styles.leadName} numberOfLines={1}>
+            {data.customerName || 'Unnamed Customer'}
+          </Text>
+          <View style={[styles.leadStatusPill, { backgroundColor: statusStyle.bg, borderColor: statusStyle.border }]}>
+            <View style={[styles.leadStatusDot, { backgroundColor: statusStyle.dot }]} />
+            <Text style={[styles.leadStatusText, { color: statusStyle.text }]}>
+              {formatStatusLabel(data.status)}
+            </Text>
+          </View>
+        </View>
+
+        {/* Row 2: Type badge + value badge + location */}
+        <View style={styles.leadMetaRow}>
+          {customerType ? (
+            <View style={styles.leadTypeBadge}>
+              <Text style={styles.leadTypeBadgeText}>{customerType}</Text>
+            </View>
+          ) : null}
+          {quotationStr ? (
+            <View style={styles.leadValueBadge}>
+              <Text style={styles.leadValueBadgeText}>{quotationStr}</Text>
+            </View>
+          ) : null}
+          {location ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}>
+                <Ionicons name="location-outline" size={11} color="#64748B" />
+                <Text style={styles.leadLocationText} numberOfLines={1}>{location}</Text>
+              </View>
+          ) : null}
+        </View>
+
+        {/* Row 3: ID + phone or salesperson */}
+        <View style={styles.leadFooterRow}>
+          <Text style={styles.leadIdText}>#{item.customerId || 'CUS-000000'}</Text>
+          {phone ? (
+            <View style={styles.leadPhoneChip}>
+              <Ionicons name="call-outline" size={9} color="#64748B" />
+              <Text style={styles.leadPhone} numberOfLines={1}>{phone}</Text>
+            </View>
+          ) : salesperson ? (
+            <Text style={styles.leadPhone} numberOfLines={1}>{salesperson}</Text>
+          ) : null}
+        </View>
+      </View>
+
+      {/* Chevron */}
+      <View style={styles.leadChevronWrap}>
+        <Ionicons name="chevron-forward" size={14} color="#94A3B8" />
+      </View>
+    </TouchableOpacity>
+  );
+
+});
+
+const LeadCardSkeleton = () => {
+  const pulse = useRef(new Animated.Value(0.45)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 750, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.45, duration: 750, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return (
+    <Animated.View style={[styles.leadCard, { opacity: pulse, paddingVertical: 14, paddingLeft: 14 }]}>
+      <View style={[styles.leadAvatar, { backgroundColor: '#E8EEF6', borderColor: '#E8EEF6' }]} />
+      <View style={{ flex: 1 }}>
+        <View style={{ height: 13, width: '55%', borderRadius: 6, backgroundColor: '#E8EEF6', marginBottom: 9 }} />
+        <View style={{ height: 10, width: '80%', borderRadius: 5, backgroundColor: '#EEF2F8', marginBottom: 7 }} />
+        <View style={{ height: 10, width: '35%', borderRadius: 5, backgroundColor: '#EEF2F8' }} />
+      </View>
+    </Animated.View>
+  );
+};
+
 export default function App() {
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
   // Mobile Startup Connection & Role Authentication State
   const [isPairedState, setIsPairedState] = useState(null); // null (checking) | true | false
   const [authRoleState, setAuthRoleState] = useState(null); // null (role select) | 'sales_executive'
@@ -871,9 +1019,14 @@ export default function App() {
   const [submittingKpi, setSubmittingKpi] = useState(false);
 
   const searchTimeoutRef = useRef(null);
+  const searchRef = useRef('');
+  const staffOptionsRef = useRef([]);
+  const sigRef = useRef({ customers: '', followups: '', schema: '', branding: '' });
+  const syncingRef = useRef(false);
 
   const handleSearchChange = (text) => {
     setSearch(text);
+    searchRef.current = text;
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
@@ -993,9 +1146,13 @@ export default function App() {
 
   const loadBranding = useCallback(async () => {
     try {
-      const b = await apiClient.getBranding();
+      const b = await apiClient.getBranding(true);
       if (b && b.appName) {
-        setBranding(b);
+        const sig = JSON.stringify(b);
+        if (sig !== sigRef.current.branding) {
+          sigRef.current.branding = sig;
+          setBranding(b);
+        }
       }
     } catch (e) {
       console.warn('Branding fetch warning:', e.message);
@@ -1004,12 +1161,25 @@ export default function App() {
 
   const loadFormSchema = useCallback(async () => {
     try {
-      const schema = await apiClient.getActiveForm();
-      if (schema && schema.fields && schema.fields.length > 0) {
-        const uniqueFields = schema.fields.filter(
-          (f, idx, self) => self.findIndex((x) => x.name === f.name) === idx
-        );
-        setFormSchema({ ...schema, fields: uniqueFields });
+      const schema = await apiClient.getActiveForm(true);
+      if (!schema) {
+        // Server unreachable: keep the current live schema, never fall back mid-session
+        setIsOnline(false);
+        return;
+      }
+      if (schema.fields && schema.fields.length > 0) {
+        const sig = JSON.stringify(schema);
+        if (sig !== sigRef.current.schema) {
+          sigRef.current.schema = sig;
+          const uniqueFields = schema.fields
+            .filter((f, idx, self) => self.findIndex((x) => x.name === f.name) === idx)
+            .map((f) =>
+              f.name === 'salesperson' && staffOptionsRef.current.length > 0
+                ? { ...f, options: staffOptionsRef.current }
+                : f
+            );
+          setFormSchema({ ...schema, fields: uniqueFields });
+        }
         setIsOnline(true);
       }
     } catch (e) {
@@ -1021,9 +1191,17 @@ export default function App() {
   const loadCustomers = useCallback(async (searchQuery = '') => {
     try {
       const list = await apiClient.getCustomers(searchQuery);
-      const safeList = list || [];
-      setCustomers(safeList);
-      if (safeList.length === 0 && !searchQuery) {
+      if (list === null) {
+        // Network failure: keep the list on screen and flag offline instead of wiping data
+        setIsOnline(false);
+        return;
+      }
+      const sig = `${searchQuery}|${JSON.stringify(list)}`;
+      if (sig !== sigRef.current.customers) {
+        sigRef.current.customers = sig;
+        setCustomers(list);
+      }
+      if (list.length === 0 && !searchQuery) {
         setFollowups([]);
         setFollowupCounts({ today: 0, upcoming: 0, overdue: 0, hot: 0, total: 0, totalPipelineValue: 0 });
       }
@@ -1037,9 +1215,10 @@ export default function App() {
   const loadFollowups = useCallback(async (
     tab = followupTab,
     temp = 'all',
-    staff = (currentProfile?.role === 'owner' ? 'all' : (currentProfile?.name || 'all'))
+    staff = (currentProfile?.role === 'owner' ? 'all' : (currentProfile?.name || 'all')),
+    silent = false
   ) => {
-    setLoadingFollowups(true);
+    if (!silent) setLoadingFollowups(true);
     try {
       const params = { tab };
       if (temp && temp !== 'all') params.temperature = temp;
@@ -1053,8 +1232,12 @@ export default function App() {
           const isLost = s.includes('lost');
           return !isConfirmed && !isLost && s !== 'archived';
         });
-        setFollowups(activeList);
-        if (res.counts) setFollowupCounts(res.counts);
+        const sig = JSON.stringify([tab, temp, staff, activeList, res.counts]);
+        if (sig !== sigRef.current.followups) {
+          sigRef.current.followups = sig;
+          setFollowups(activeList);
+          if (res.counts) setFollowupCounts(res.counts);
+        }
         if (res.offline !== undefined) {
           setIsOnline(!res.offline);
         }
@@ -1062,7 +1245,7 @@ export default function App() {
     } catch (e) {
       console.warn('Follow-ups fetch warning:', e.message);
     } finally {
-      setLoadingFollowups(false);
+      if (!silent) setLoadingFollowups(false);
     }
   }, [followupTab, currentProfile]);
 
@@ -1131,8 +1314,9 @@ export default function App() {
         });
 
         // Dynamically update salesperson options in form schema
-        const staffOptions = employeeUsers.map((u) => ({ label: u.name, value: u.name }));
+        const staffOptions = [...new Set(employeeUsers.map((u) => u.name))].map((name) => ({ label: name, value: name }));
         if (staffOptions.length > 0) {
+          staffOptionsRef.current = staffOptions;
           setFormSchema((prevSchema) => {
             if (!prevSchema || !prevSchema.fields) return prevSchema;
             const updatedFields = prevSchema.fields.map((field) => {
@@ -1156,47 +1340,85 @@ export default function App() {
   const initData = useCallback(async (showFullLoader = false) => {
     if (showFullLoader) setLoading(true);
     try {
-      const results = await Promise.allSettled([
+      await Promise.allSettled([
         loadBranding(),
         loadFormSchema(),
         loadStaffProfiles(),
-        loadCustomers(),
+        loadCustomers(searchRef.current),
         loadFollowups(),
       ]);
-      const anySuccess = results.some((r) => r.status === 'fulfilled');
-      setIsOnline(anySuccess);
+      // Online/offline state is owned by the individual loaders (they flag failures themselves)
     } catch (err) {
       console.warn('Background sync warning:', err.message);
-      setIsOnline(false);
     } finally {
       setLoading(false);
     }
   }, [loadBranding, loadFormSchema, loadStaffProfiles, loadCustomers, loadFollowups]);
 
+  // Lightweight sync: only the data that changes during a shift (leads + follow-ups).
+  // Search-aware, silent (no spinners) and never overlaps a previous sync.
+  const syncLiveData = useCallback(async () => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    try {
+      const staff = currentProfile?.role === 'owner' ? 'all' : (currentProfile?.name || 'all');
+      await Promise.allSettled([
+        loadCustomers(searchRef.current),
+        loadFollowups(followupTab, 'all', staff, true),
+      ]);
+    } finally {
+      syncingRef.current = false;
+    }
+  }, [loadCustomers, loadFollowups, followupTab, currentProfile]);
+
+  // Keep latest callbacks in refs so the polling effect is never torn down (and never re-shows the full loader)
+  const syncLiveRef = useRef(syncLiveData);
+  const initDataRef = useRef(initData);
+  syncLiveRef.current = syncLiveData;
+  initDataRef.current = initData;
+
   useEffect(() => {
     if (!authRoleState) return;
 
-    // 1. Fetch live data from backend server when authenticated
-    initData(true);
+    // 1. Full load once after authentication
+    initDataRef.current(true);
 
-    // 2. Auto-sync whenever the app is opened or brought back into foreground
+    let fastTimer = null;
+    let slowTimer = null;
+    const startTimers = () => {
+      if (!fastTimer) fastTimer = setInterval(() => syncLiveRef.current(), 12000);
+      // Branding, form schema and staff list rarely change: refresh them once a minute
+      if (!slowTimer) {
+        slowTimer = setInterval(() => {
+          Promise.allSettled([loadBranding(), loadFormSchema(), loadStaffProfiles()]);
+        }, 60000);
+      }
+    };
+    const stopTimers = () => {
+      clearInterval(fastTimer);
+      clearInterval(slowTimer);
+      fastTimer = null;
+      slowTimer = null;
+    };
+
+    if (AppState.currentState === 'active') startTimers();
+
+    // 2. Pause polling while backgrounded (saves battery/data) and resync on return
     const appStateSub = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
-        initData(false);
+        initDataRef.current(false);
+        startTimers();
+      } else {
+        stopTimers();
       }
     });
 
-    // 3. Periodic real-time background sync polling every 5s to capture desktop updates / entries
-    const pollInterval = setInterval(() => {
-      initData(false);
-    }, 5000);
-
     return () => {
       appStateSub.remove();
-      clearInterval(pollInterval);
+      stopTimers();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initData, authRoleState]);
+  }, [authRoleState]);
 
   // When active screen switches to followups or list, immediately refresh live counts & records
   useEffect(() => {
@@ -1220,18 +1442,15 @@ export default function App() {
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      const results = await Promise.allSettled([
+      await Promise.allSettled([
         loadBranding(),
         loadFormSchema(),
         loadStaffProfiles(),
         loadCustomers(search),
         loadFollowups(),
       ]);
-      const anySuccess = results.some((r) => r.status === 'fulfilled');
-      setIsOnline(anySuccess);
     } catch (err) {
       console.warn('Pull-to-refresh note:', err.message);
-      setIsOnline(false);
     } finally {
       setRefreshing(false);
     }
@@ -1241,6 +1460,11 @@ export default function App() {
     setSelectedCustomer(item);
     setActiveScreen('detail');
   };
+
+  const renderLeadItem = useCallback(
+    ({ item }) => <LeadCard item={item} onSelect={handleSelectCustomer} />,
+    []
+  );
 
   const handleEditCustomer = (customer) => {
     if (!customer) return;
@@ -1520,7 +1744,7 @@ export default function App() {
 
     const payload = {
       ...formData,
-      entryDate: formData.entryDate || new Date().toISOString().split('T')[0],
+      entryDate: formData.entryDate || toLocalDateStr(),
       status: formData.status || 'New Lead',
       customerType: formData.customerType || 'Building Owner',
       salesperson: formData.salesperson || (currentProfile.role === 'employee' ? currentProfile.name : (profiles.find((p) => p.role === 'employee')?.name || '')),
@@ -1554,8 +1778,8 @@ export default function App() {
       if (firstFailingSection) {
         setFormSection(firstFailingSection);
       }
-      const errorList = Object.values(newErrors).join('\n• ');
-      Alert.alert('Required Fields Missing', `Please fill in the highlighted fields:\n• ${errorList}`);
+      const count = Object.keys(newErrors).length;
+      toast.warning(`${count} required ${count === 1 ? 'field needs' : 'fields need'} attention. Check the highlighted inputs.`);
       return;
     }
 
@@ -1602,16 +1826,12 @@ export default function App() {
         await loadCustomers();
         await loadFollowups();
       } else {
-        const isConnErr = (res?.message || '').toLowerCase().includes('connection') || (res?.message || '').toLowerCase().includes('network');
+        const isConnErr = (res?.message || '').toLowerCase().includes('connection') || (res?.message || '').toLowerCase().includes('network') || (res?.message || '').toLowerCase().includes('server error');
         if (isConnErr) {
-          Alert.alert(
-            'Server Connection Error',
-            `Could not reach the CRM backend server to ${editingCustomerId ? 'update' : 'register'} "${payload.customerName || 'Lead'}". Your form entries have been preserved safely.\n\nPlease check your Wi-Fi or server IP in Settings.`,
-            [
-              { text: 'Server Settings', onPress: () => setShowSettingsModal(true) },
-              { text: 'Try Again', onPress: handleCreateCustomer },
-              { text: 'OK', style: 'cancel' },
-            ]
+          setIsOnline(false);
+          toast.error(
+            `Can't reach the desktop CRM. Your entries are kept — check Wi-Fi and try again.`,
+            { action: { label: 'Retry', onPress: handleCreateCustomer }, duration: 7000 }
           );
         } else {
           const serverErrors = res?.errors || {};
@@ -1622,21 +1842,17 @@ export default function App() {
             if (sec) setFormSection(sec.id);
           }
           const errorDetails = Object.keys(serverErrors).length > 0
-            ? Object.values(serverErrors).join('\n• ')
+            ? Object.values(serverErrors)[0]
             : (res?.message || (editingCustomerId ? 'Could not update customer' : 'Could not register customer'));
-          Alert.alert(editingCustomerId ? 'Update Failed' : 'Registration Failed', `Validation message:\n• ${errorDetails}`);
+          toast.error(`${editingCustomerId ? 'Update failed' : 'Registration failed'}: ${errorDetails}`);
         }
       }
     } catch (e) {
-      Alert.alert(
-        'Network Error',
-        `Connection failed: ${e.message}. Your form entries have been preserved safely.`,
-        [
-          { text: 'Server Settings', onPress: () => setShowSettingsModal(true) },
-          { text: 'Try Again', onPress: handleCreateCustomer },
-          { text: 'OK', style: 'cancel' },
-        ]
-      );
+      setIsOnline(false);
+      toast.error(`Connection failed: ${e.message}. Your entries are kept.`, {
+        action: { label: 'Retry', onPress: handleCreateCustomer },
+        duration: 7000,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -1644,7 +1860,7 @@ export default function App() {
 
   const loadTodayMobileKpi = async (targetStaff = null) => {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalDateStr();
       const defaultStaff = profiles.find((p) => p.role === 'employee')?.name || '';
       const staffParam = targetStaff || (currentProfile.role === 'employee' ? currentProfile.name : (kpiStaff || defaultStaff));
       const res = await apiClient.getKPIAutoFill({ date: today, staffName: staffParam });
@@ -1711,35 +1927,6 @@ export default function App() {
     }
   };
 
-  const getStatusBadgeStyle = (status) => {
-    switch (status) {
-      case 'Order Confirmed':
-        return { bg: '#DCFCE7', border: '#86EFAC', text: '#15803D', dot: '#16A34A', icon: '🎉' };
-      case 'Negotiation':
-      case 'Negotiation & Follow-up':
-        return { bg: '#FEF3C7', border: '#FDE68A', text: '#B45309', dot: '#D97706', icon: '🤝' };
-      case 'Quotation':
-      case 'Quotation Provided':
-        return { bg: '#EFF6FF', border: '#BFDBFE', text: '#1D4ED8', dot: '#2563EB', icon: '📄' };
-      case 'Follow-up':
-      case 'Requirement Collected':
-        return { bg: '#EEF2FF', border: '#C7D2FE', text: '#4338CA', dot: '#4F46E5', icon: '📞' };
-      case 'New Lead':
-      case 'Newly Contacted':
-        return { bg: '#F0F9FF', border: '#BAE6FD', text: '#0369A1', dot: '#0284C7', icon: '✨' };
-      case 'Walk-in':
-        return { bg: '#F0FDFA', border: '#99F6E4', text: '#0F766E', dot: '#0D9488', icon: '🚶' };
-      case 'Lost':
-      case 'Lost Sale':
-      case 'Sale Lost':
-        return { bg: '#FEF2F2', border: '#FECACA', text: '#DC2626', dot: '#EF4444', icon: '✕' };
-      case 'Future Requirement':
-        return { bg: '#FAF5FF', border: '#DDD6FE', text: '#7E22CE', dot: '#9333EA', icon: '⏳' };
-      default:
-        return { bg: '#F8FAFC', border: '#E2E8F0', text: '#334155', dot: '#64748B', icon: '●' };
-    }
-  };
-
   const currentSectionIndex = SECTIONS.findIndex((s) => s.id === formSection);
 
   // 1. Loading check on app startup
@@ -1788,120 +1975,48 @@ export default function App() {
 
   // 4. Sales Executive Role -> Render Full CRM Application
   return (
-    <View style={styles.safeArea}>
+    <View style={[styles.safeArea, { paddingTop: Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0) || 28 }]}>
         <StatusBar
           barStyle="dark-content"
           backgroundColor="#FFFFFF"
           translucent={false}
         />
 
-      {/* Top Universal Showroom Navigation Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          {/* Line-Art Minimalist Menu Button */}
-          <TouchableOpacity
-            style={styles.headerHamburgerBtn}
-            onPress={() => setShowSettingsModal(true)}
-            activeOpacity={0.7}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <View style={styles.hamburgerLine} />
-            <View style={[styles.hamburgerLine, { width: 12 }]} />
-            <View style={styles.hamburgerLine} />
-          </TouchableOpacity>
-
-          {/* Premium Squircle Brand Logo */}
-          <View
-            style={[
-              styles.brandBadge,
-              { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', padding: 2 },
-            ]}
-          >
-            <Image
-              source={
-                branding.logoImage && branding.logoImage.trim() !== ''
-                  ? { uri: branding.logoImage }
-                  : APP_LOGO
-              }
-              style={styles.brandBadgeLogoImage}
-              resizeMode="contain"
-            />
-          </View>
-
-          {/* Brand Title & Live Online Status Capsule */}
-          <View style={{ justifyContent: 'center', flexShrink: 1, marginLeft: 9 }}>
-            <Text style={styles.headerBrandTitle} numberOfLines={1}>
-              {branding.appShortName || branding.appName || 'Vasantham'}
-            </Text>
-            <TouchableOpacity
-              style={[
-                styles.headerStatusPill,
-                isOnline ? styles.headerStatusPillOnline : styles.headerStatusPillOffline,
-              ]}
-              onPress={onRefresh}
-              activeOpacity={0.7}
-            >
-              <View style={[styles.onlineDot, !isOnline && { backgroundColor: '#EF4444' }]} />
-              <Text style={[styles.onlineStatusText, !isOnline && { color: '#B91C1C' }]}>
-                {isOnline ? 'Online' : 'Offline'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.headerRight}>
-          {/* Active Logged-In User Identity Badge (Executive, logout relocated to settings) */}
-          <View style={styles.headerProfileBadgeStatic}>
-            <View style={styles.profileAvatarMini}>
-              <Text style={{ fontSize: 11 }}>{currentProfile.icon || '👤'}</Text>
-            </View>
-            <Text style={styles.headerProfileBadgeName} numberOfLines={1}>
-              {currentProfile.name.split(' ')[0]}
-            </Text>
-            <View style={[styles.headerRoleMicroPill, isOwner ? styles.headerRoleMicroPillOwner : styles.headerRoleMicroPillStaff]}>
-              <Text style={[styles.headerRoleMicroPillText, isOwner ? { color: '#B45309' } : { color: '#2563EB' }]}>
-                {isOwner ? 'Owner' : 'Sales'}
-              </Text>
-            </View>
-          </View>
-
-          {activeScreen === 'add' || activeScreen === 'detail' ? (
-            <TouchableOpacity
-              style={styles.headerBackBtn}
-              onPress={() => setActiveScreen('list')}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.headerBackBtnText}>← Back</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </View>
+      {/* Top Universal Showroom Navigation Header (adaptive) */}
+      <AppHeader
+        title={
+          activeScreen === 'add'
+            ? (editingCustomerId ? 'Edit Lead' : 'New Customer')
+            : activeScreen === 'detail'
+              ? 'Customer Profile'
+              : (branding.appShortName || branding.appName || 'Vasantham')
+        }
+        logoSource={
+          branding.logoImage && branding.logoImage.trim() !== '' ? { uri: branding.logoImage } : APP_LOGO
+        }
+        showBack={activeScreen === 'add' || activeScreen === 'detail'}
+        backLabel={activeScreen === 'add' ? 'Leads' : 'Back'}
+        onBack={() => setActiveScreen('list')}
+        isOnline={isOnline}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        onOpenSettings={() => setShowSettingsModal(true)}
+        userName={currentProfile?.name || ''}
+        isOwner={isOwner}
+      />
 
       {/* Offline Disconnected Alert Banner */}
       {!isOnline && (
         <View style={styles.offlineBanner}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 6 }}>
-            <Text style={{ fontSize: 13 }}>⚠️</Text>
+            <Ionicons name="cloud-offline-outline" size={15} color="#B91C1C" />
             <Text style={styles.offlineBannerText} numberOfLines={1}>
               Offline ({serverHost ? serverHost.replace('http://', '').replace('/api', '') : 'No Server'})
             </Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <TouchableOpacity
-              style={styles.offlineBannerQrBtn}
-              onPress={() => setShowQrScanner(true)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.offlineBannerQrBtnText}>📷 Scan QR</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.offlineBannerActionBtn}
-              onPress={() => setShowSettingsModal(true)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.offlineBannerAction}>⚙️ Fix IP</Text>
-            </TouchableOpacity>
+            <Button title="Scan QR" icon="qr-code-outline" size="sm" tone="danger" onPress={() => setShowQrScanner(true)} />
+            <Button title="Fix IP" size="sm" variant="outline" tone="danger" onPress={() => setShowSettingsModal(true)} />
           </View>
         </View>
       )}
@@ -1912,7 +2027,7 @@ export default function App() {
           {/* ── Search Bar ── */}
           <View style={styles.searchRow}>
             <View style={styles.searchInputContainer}>
-              <Text style={styles.searchIcon}>🔍</Text>
+              <Ionicons name="search" size={17} color="#94A3B8" style={{ marginRight: 8 }} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search name, phone, ID…"
@@ -1967,99 +2082,27 @@ export default function App() {
 
             return (
               <View style={styles.statTileRow}>
-                {/* 1. Pipeline */}
-                <View style={[styles.statTile, { borderLeftColor: '#0F766E', borderLeftWidth: 3 }]}>
-                  <View style={styles.statTileTopRow}>
-                    <View style={[styles.statTileIconBadge, { backgroundColor: '#F0FDFA', borderColor: '#CCFBF1' }]}>
-                      <Text style={[styles.statTileIconGlyph, { color: '#0F766E' }]}>₹</Text>
-                    </View>
-                    <Text style={styles.statTileLabel} numberOfLines={1}>
-                      {isOwner ? 'PIPELINE' : 'MY PIPELINE'}
-                    </Text>
-                  </View>
-                  <Text
-                    style={styles.statTileValue}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit={true}
-                    minimumFontScale={0.7}
-                  >
-                    {pipelineStr}
-                  </Text>
-                  <View style={[styles.statTileSubBadge, { backgroundColor: '#F0FDFA' }]}>
-                    <Text style={[styles.statTileSubText, { color: '#0F766E' }]} numberOfLines={1}>
-                      {roleCustomers.length} Deals
-                    </Text>
-                  </View>
-                </View>
-
-                {/* 2. Active Leads */}
-                <View style={[styles.statTile, { borderLeftColor: '#2563EB', borderLeftWidth: 3 }]}>
-                  <View style={styles.statTileTopRow}>
-                    <View style={[styles.statTileIconBadge, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
-                      <Text style={[styles.statTileIconGlyph, { color: '#2563EB' }]}>👥</Text>
-                    </View>
-                    <Text style={styles.statTileLabel} numberOfLines={1}>
-                      {isOwner ? 'TOTAL' : 'MY LEADS'}
-                    </Text>
-                  </View>
-                  <Text
-                    style={styles.statTileValue}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit={true}
-                    minimumFontScale={0.7}
-                  >
-                    {roleCustomers.length}
-                  </Text>
-                  <View style={[styles.statTileSubBadge, { backgroundColor: '#EFF6FF' }]}>
-                    <Text style={[styles.statTileSubText, { color: '#2563EB' }]} numberOfLines={1}>
-                      {inProgressCount} Active
-                    </Text>
-                  </View>
-                </View>
-
-                {/* 3. Urgent Due Actions / Calls */}
-                <View style={[
-                  styles.statTile,
-                  { borderLeftColor: urgentCount > 0 ? '#DC2626' : '#10B981', borderLeftWidth: 3 },
-                ]}>
-                  <View style={styles.statTileTopRow}>
-                    <View style={[styles.statTileIconBadge,
-                      urgentCount > 0
-                        ? { backgroundColor: '#FEF2F2', borderColor: '#FECDD3' }
-                        : { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
-                    ]}>
-                      <Text style={[styles.statTileIconGlyph,
-                        { color: urgentCount > 0 ? '#DC2626' : '#10B981' }]}>
-                        {urgentCount > 0 ? '⚠' : '✓'}
-                      </Text>
-                    </View>
-                    <Text style={styles.statTileLabel} numberOfLines={1}>DUE</Text>
-                  </View>
-                  <Text
-                    style={[
-                      styles.statTileValue,
-                      urgentCount > 0 ? { color: '#DC2626' } : { color: '#0F766E' },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit={true}
-                    minimumFontScale={0.7}
-                  >
-                    {urgentCount}
-                  </Text>
-                  <View style={[
-                    styles.statTileSubBadge,
-                    urgentCount > 0 ? { backgroundColor: '#FEF2F2' } : { backgroundColor: '#F0FDF4' },
-                  ]}>
-                    <Text style={[
-                      styles.statTileSubText,
-                      urgentCount > 0 ? { color: '#DC2626' } : { color: '#16A34A' },
-                    ]} numberOfLines={1}>
-                      {urgentCount > 0
-                        ? (followupCounts.overdue > 0 ? `${followupCounts.overdue} Overdue` : 'Today')
-                        : 'All Clear'}
-                    </Text>
-                  </View>
-                </View>
+                <StatCard
+                  glyph="₹"
+                  tone="teal"
+                  label={isOwner ? 'Pipeline' : 'My Pipeline'}
+                  value={pipelineStr}
+                  sub={`${roleCustomers.length} ${roleCustomers.length === 1 ? 'Deal' : 'Deals'}`}
+                />
+                <StatCard
+                  icon="people"
+                  tone="blue"
+                  label={isOwner ? 'Total Leads' : 'My Leads'}
+                  value={String(roleCustomers.length)}
+                  sub={`${inProgressCount} Active`}
+                />
+                <StatCard
+                  icon={urgentCount > 0 ? 'alert-circle' : 'checkmark-circle'}
+                  tone={urgentCount > 0 ? 'red' : 'green'}
+                  label="Due"
+                  value={String(urgentCount)}
+                  sub={urgentCount > 0 ? (followupCounts.overdue > 0 ? `${followupCounts.overdue} Overdue` : 'Today') : 'All Clear'}
+                />
               </View>
             );
           })()}
@@ -2068,7 +2111,7 @@ export default function App() {
           <View style={styles.filterTabBar}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterTabBarContent}>
               {currentProfile.role === 'owner' ? (
-                ['all', ...profiles.filter((p) => p.role === 'employee').map((p) => p.name)].map((staff) => {
+                [...new Set(['all', ...profiles.filter((p) => p.role === 'employee').map((p) => p.name)])].map((staff) => {
                   const isSelected = ownerStaffFilter === staff;
                   const count = staff === 'all'
                     ? customers.length
@@ -2122,134 +2165,48 @@ export default function App() {
 
           {/* ── Customer List ── */}
           {loading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.loadingText}>Fetching showroom database...</Text>
+            <View style={{ paddingTop: 4 }}>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <LeadCardSkeleton key={i} />
+              ))}
             </View>
           ) : (
             <FlatList
               data={filteredCustomers}
-              keyExtractor={(item, index) => item._id || String(index)}
+              keyExtractor={(item, index) => item._id || item.customerId || String(index)}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ paddingBottom: 110 }}
-              initialNumToRender={10}
-              maxToRenderPerBatch={10}
-              windowSize={7}
+              initialNumToRender={8}
+              maxToRenderPerBatch={8}
+              updateCellsBatchingPeriod={50}
+              windowSize={9}
+              keyboardShouldPersistTaps="handled"
               removeClippedSubviews={Platform.OS === 'android'}
               refreshControl={
                 <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
               }
               ListEmptyComponent={
-                <View style={styles.emptyContainer}>
-                  <Text style={{ fontSize: 44, marginBottom: 12 }}>{isOnline ? '📋' : '📡'}</Text>
-                  <Text style={styles.emptyTitle}>
-                    {isOnline ? (search ? 'No Matches Found' : 'No Customers Yet') : 'Cannot Reach Server'}
-                  </Text>
-                  <Text style={styles.emptySubtitle}>
-                    {isOnline
-                      ? (search ? `No results for "${search}"` : 'Tap + below to register your first customer.')
-                      : `Check that Desktop CRM is running on your Wi-Fi network.`}
-                  </Text>
-                  {!isOnline && (
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
-                      <TouchableOpacity
-                        style={[styles.retryConnectionBtn, { backgroundColor: '#2563EB' }]}
-                        onPress={() => setShowQrScanner(true)}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={styles.retryConnectionBtnText}>📷 Scan QR Code</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.retryConnectionBtn, { backgroundColor: '#0F172A' }]}
-                        onPress={() => setShowSettingsModal(true)}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={styles.retryConnectionBtnText}>⚙️ Server IP</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </View>
+                isOnline ? (
+                  <EmptyState
+                    icon={search ? 'search-outline' : 'people-outline'}
+                    title={search ? 'No matches found' : 'No customers yet'}
+                    message={search ? `Nothing matches "${search}". Try a name, phone or ID.` : 'Tap the + button to register your first customer.'}
+                  />
+                ) : (
+                  <EmptyState
+                    icon="cloud-offline-outline"
+                    tone="danger"
+                    title="Can't reach the desktop CRM"
+                    message="Make sure the desktop app is running and both devices are on the same Wi-Fi."
+                    actions={[
+                      { label: 'Scan QR', icon: 'qr-code-outline', onPress: () => setShowQrScanner(true) },
+                      { label: 'Server IP', icon: 'settings-outline', variant: 'outline', tone: 'neutral', onPress: () => setShowSettingsModal(true) },
+                      { label: 'Retry', icon: 'refresh', variant: 'soft', onPress: onRefresh },
+                    ]}
+                  />
+                )
               }
-              renderItem={({ item }) => {
-                const data = item.data instanceof Map ? Object.fromEntries(item.data) : (item.data || item);
-                const initial = (data.customerName || 'C').charAt(0).toUpperCase();
-                const statusStyle = getStatusBadgeStyle(data.status);
-                const phone = data.mobilePhone || data.phone || '';
-                const customerType = data.customerType || '';
-                const quotationVal = Number(data.quotationValue || data.orderValue || data.tileBudget || 0);
-                const quotationStr = quotationVal > 0
-                  ? (quotationVal >= 100000 ? `₹${(quotationVal / 100000).toFixed(1)}L` : `₹${quotationVal.toLocaleString('en-IN')}`)
-                  : null;
-                const location = data.location || data.city || '';
-                const salesperson = data.salesperson || '';
-
-                return (
-                  <TouchableOpacity
-                    style={styles.leadCard}
-                    activeOpacity={0.75}
-                    onPress={() => handleSelectCustomer(item)}
-                  >
-                    {/* Left accent bar */}
-                    <View style={[styles.leadAccentBar, { backgroundColor: statusStyle.dot }]} />
-
-                    {/* Avatar */}
-                    <View style={[styles.leadAvatar, { backgroundColor: statusStyle.bg, borderColor: statusStyle.border }]}>
-                      <Text style={[styles.leadAvatarText, { color: statusStyle.dot }]}>{initial}</Text>
-                    </View>
-
-                    {/* Info block */}
-                    <View style={styles.leadInfoCol}>
-                      {/* Row 1: Name + Status */}
-                      <View style={styles.leadHeaderRow}>
-                        <Text style={styles.leadName} numberOfLines={1}>
-                          {data.customerName || 'Unnamed Customer'}
-                        </Text>
-                        <View style={[styles.leadStatusPill, { backgroundColor: statusStyle.bg, borderColor: statusStyle.border }]}>
-                          <View style={[styles.leadStatusDot, { backgroundColor: statusStyle.dot }]} />
-                          <Text style={[styles.leadStatusText, { color: statusStyle.text }]}>
-                            {formatStatusLabel(data.status)}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {/* Row 2: Type badge + value badge + location */}
-                      <View style={styles.leadMetaRow}>
-                        {customerType ? (
-                          <View style={styles.leadTypeBadge}>
-                            <Text style={styles.leadTypeBadgeText}>{customerType}</Text>
-                          </View>
-                        ) : null}
-                        {quotationStr ? (
-                          <View style={styles.leadValueBadge}>
-                            <Text style={styles.leadValueBadgeText}>{quotationStr}</Text>
-                          </View>
-                        ) : null}
-                        {location ? (
-                          <Text style={styles.leadLocationText} numberOfLines={1}>📍 {location}</Text>
-                        ) : null}
-                      </View>
-
-                      {/* Row 3: ID + phone or salesperson */}
-                      <View style={styles.leadFooterRow}>
-                        <Text style={styles.leadIdText}>#{item.customerId || 'CUS-000000'}</Text>
-                        {phone ? (
-                          <View style={styles.leadPhoneChip}>
-                            <Ionicons name="call-outline" size={9} color="#64748B" />
-                            <Text style={styles.leadPhone} numberOfLines={1}>{phone}</Text>
-                          </View>
-                        ) : salesperson ? (
-                          <Text style={styles.leadPhone} numberOfLines={1}>{salesperson}</Text>
-                        ) : null}
-                      </View>
-                    </View>
-
-                    {/* Chevron */}
-                    <View style={styles.leadChevronWrap}>
-                      <Ionicons name="chevron-forward" size={14} color="#94A3B8" />
-                    </View>
-                  </TouchableOpacity>
-                );
-              }}
+              renderItem={renderLeadItem}
             />
           )}
         </View>
@@ -2473,40 +2430,38 @@ export default function App() {
               {/* Navigation Buttons for Form */}
               <View style={styles.formNavButtonsRow}>
                 {currentSectionIndex > 0 ? (
-                  <TouchableOpacity
-                    style={styles.prevSectionBtn}
+                  <Button
+                    title="Previous"
+                    icon="arrow-back"
+                    variant="outline"
+                    tone="neutral"
+                    style={{ flex: 1 }}
                     onPress={() => setFormSection(SECTIONS[currentSectionIndex - 1].id)}
-                    activeOpacity={0.75}
-                  >
-                    <Text style={styles.prevSectionBtnText}>← Previous</Text>
-                  </TouchableOpacity>
+                  />
                 ) : null}
 
                 {currentSectionIndex < SECTIONS.length - 1 ? (
-                  <TouchableOpacity
-                    style={styles.nextSectionBtn}
+                  <Button
+                    title="Next"
+                    iconRight="arrow-forward"
+                    style={{ flex: 1.4 }}
                     onPress={() => {
-                      const isValid = validateCurrentSection(formSection);
-                      if (!isValid) return;
+                      if (!validateCurrentSection(formSection)) {
+                        toast.warning('Please complete the highlighted fields to continue.');
+                        return;
+                      }
                       setFormSection(SECTIONS[currentSectionIndex + 1].id);
                     }}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.nextSectionBtnText}>Next Section →</Text>
-                  </TouchableOpacity>
+                  />
                 ) : (
-                  <TouchableOpacity
-                    style={styles.submitFinalBtn}
+                  <Button
+                    title={editingCustomerId ? 'Save Changes' : 'Save Customer'}
+                    icon="checkmark-circle"
+                    tone="success"
+                    style={{ flex: 1.4 }}
+                    loading={submitting}
                     onPress={handleCreateCustomer}
-                    disabled={submitting}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.submitFinalBtnText}>
-                      {submitting
-                        ? (editingCustomerId ? 'Saving Changes...' : 'Saving Customer...')
-                        : (editingCustomerId ? 'Save & Update Lead Profile' : 'Save & Register Customer')}
-                    </Text>
-                  </TouchableOpacity>
+                  />
                 )}
               </View>
 
@@ -2969,7 +2924,7 @@ export default function App() {
         onTestConnection={handleTestConnection}
         testingConn={testingConn}
         connectionStatus={connectionStatus}
-        onSwitchProfile={() => setShowProfileModal(true)}
+        onSwitchProfile={() => setShowLogoutModal(true)}
         onDisconnectServer={handleDisconnectServer}
         onReloadData={() => initData(true)}
         onLogout={handleLogoutRole}
@@ -3057,16 +3012,18 @@ export default function App() {
 
       {/* Floating Glassmorphic Dock */}
       {activeScreen !== 'detail' && activeScreen !== 'add' && (
-        <View style={styles.floatingDockWrapper} pointerEvents="box-none">
+        <View style={[styles.floatingDockWrapper, { bottom: Math.max(insets.bottom, 10) + 6 }]} pointerEvents="box-none">
           <View style={styles.floatingDockContainer}>
             {/* Tab 1: Leads Directory */}
             <TouchableOpacity
               style={styles.dockTab}
+              accessibilityRole="button"
+              accessibilityLabel="Leads"
               onPress={() => setActiveScreen('list')}
               activeOpacity={0.75}
             >
               <View style={styles.dockItemCapsule}>
-                <LeadsNavIcon active={activeScreen === 'list'} color={activeScreen === 'list' ? '#2563EB' : '#94A3B8'} />
+                <LeadsNavIcon active={activeScreen === 'list'} color={activeScreen === 'list' ? colors.primary : '#94A3B8'} />
                 <Text style={[styles.dockTabLabel, activeScreen === 'list' && styles.dockTabLabelActive]}>
                   Leads
                 </Text>
@@ -3077,6 +3034,8 @@ export default function App() {
             {/* Tab 2: Follow-ups Queue */}
             <TouchableOpacity
               style={styles.dockTab}
+              accessibilityRole="button"
+              accessibilityLabel="Follow-ups"
               onPress={() => {
                 setActiveScreen('followups');
                 loadFollowups();
@@ -3085,12 +3044,12 @@ export default function App() {
             >
               <View style={styles.dockItemCapsule}>
                 <View style={{ position: 'relative' }}>
-                  <FollowupsNavIcon active={activeScreen === 'followups'} color={activeScreen === 'followups' ? '#2563EB' : '#94A3B8'} />
+                  <FollowupsNavIcon active={activeScreen === 'followups'} color={activeScreen === 'followups' ? colors.primary : '#94A3B8'} />
                   {(followupCounts.overdue > 0 || followupCounts.today > 0) && (
                     <View
                       style={[
                         styles.dockBadge,
-                        { backgroundColor: followupCounts.overdue > 0 ? '#EF4444' : '#2563EB' },
+                        { backgroundColor: followupCounts.overdue > 0 ? '#EF4444' : colors.primary },
                       ]}
                     >
                       <Text style={styles.dockBadgeText}>
@@ -3108,6 +3067,8 @@ export default function App() {
             {/* Center Elevated Hero Action Button: + New Lead */}
             <TouchableOpacity
               style={styles.dockCenterHeroBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Add new customer"
               onPress={() => {
                 setFormData({});
                 setErrors({});
@@ -3117,13 +3078,15 @@ export default function App() {
               activeOpacity={0.85}
             >
               <View style={styles.dockCenterHeroCircle}>
-                <Text style={styles.dockCenterHeroPlus}>+</Text>
+                <Ionicons name="add" size={30} color="#FFFFFF" />
               </View>
             </TouchableOpacity>
 
             {/* Tab 3: KPI Shift */}
             <TouchableOpacity
               style={styles.dockTab}
+              accessibilityRole="button"
+              accessibilityLabel="Shift KPI"
               onPress={() => {
                 loadTodayMobileKpi();
                 setShowKpiModal(true);
@@ -3131,7 +3094,7 @@ export default function App() {
               activeOpacity={0.75}
             >
               <View style={styles.dockItemCapsule}>
-                <ShiftKpiNavIcon active={showKpiModal} color={showKpiModal ? '#2563EB' : '#94A3B8'} />
+                <ShiftKpiNavIcon active={showKpiModal} color={showKpiModal ? colors.primary : '#94A3B8'} />
                 <Text style={[styles.dockTabLabel, showKpiModal && styles.dockTabLabelActive]}>
                   Shift KPI
                 </Text>
@@ -3141,11 +3104,13 @@ export default function App() {
             {/* Tab 4: Server Settings / Profile */}
             <TouchableOpacity
               style={styles.dockTab}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
               onPress={() => setShowSettingsModal(true)}
               activeOpacity={0.75}
             >
               <View style={styles.dockItemCapsule}>
-                <SettingsNavIcon active={showSettingsModal} color={showSettingsModal ? '#2563EB' : '#94A3B8'} />
+                <SettingsNavIcon active={showSettingsModal} color={showSettingsModal ? colors.primary : '#94A3B8'} />
                 <Text style={[styles.dockTabLabel, showSettingsModal && styles.dockTabLabelActive]}>
                   Settings
                 </Text>
@@ -3335,7 +3300,7 @@ const styles = StyleSheet.create({
   },
   screenBody: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F4F7FB',
     paddingTop: 14,
     paddingHorizontal: 14,
   },
@@ -3348,10 +3313,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderColor: '#E6ECF4',
+    borderRadius: 14,
     paddingHorizontal: 12,
-    height: 44,
+    height: 48,
+    shadowColor: '#1E293B',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
   },
   searchIcon: {
     fontSize: 14,
@@ -3389,20 +3359,20 @@ const styles = StyleSheet.create({
   statTile: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 18,
     paddingVertical: 10,
     paddingHorizontal: 8,
     borderWidth: 1,
-    borderColor: '#E9EFF6',
+    borderColor: '#EAF0F7',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 108,
     overflow: 'hidden',
-    shadowColor: '#1E3A5F',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowColor: '#1E293B',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
   },
   statTileTopRow: {
     flexDirection: 'row',
@@ -3471,12 +3441,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E6ECF4',
   },
   filterTabActive: {
     backgroundColor: '#0F766E',
@@ -3578,25 +3548,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E9EFF6',
+    borderColor: '#EAF0F7',
     paddingVertical: 12,
     paddingRight: 12,
     paddingLeft: 0,
-    marginBottom: 9,
+    marginBottom: 10,
     overflow: 'hidden',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 1.5,
+    shadowColor: '#1E293B',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
   },
   leadAccentBar: {
     width: 4,
     alignSelf: 'stretch',
-    borderTopLeftRadius: 14,
-    borderBottomLeftRadius: 14,
+    borderTopLeftRadius: 18,
+    borderBottomLeftRadius: 18,
     marginRight: 10,
   },
   leadAvatar: {
@@ -3859,7 +3829,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     flexDirection: 'row',
@@ -3888,9 +3858,9 @@ const styles = StyleSheet.create({
     borderBottomColor: '#EDF0F5',
   },
   sectionTabChip: {
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: 999,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#DDE4EF',
@@ -4012,15 +3982,15 @@ const styles = StyleSheet.create({
   },
   inputsCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#DDE4EF',
-    padding: 16,
-    shadowColor: '#1E3A5F',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1.5,
+    borderColor: '#E6ECF4',
+    padding: 18,
+    shadowColor: '#1E293B',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
   },
   formNavButtonsRow: {
     flexDirection: 'row',
@@ -5119,13 +5089,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF',
-    borderRadius: 40,
+    borderRadius: 36,
     paddingHorizontal: 8,
     paddingVertical: 8,
     width: '100%',
     maxWidth: 440,
-    borderWidth: 1.5,
-    borderColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E6ECF4',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.08,
@@ -5153,7 +5123,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   dockTabLabelActive: {
-    color: '#2563EB',
+    color: '#0F766E',
     fontWeight: '800',
     fontSize: 11,
   },
@@ -5185,12 +5155,12 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#0F766E',
     borderWidth: 3,
-    borderColor: '#EFF6FF',
+    borderColor: '#ECFEF8',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563EB',
+    shadowColor: '#0F766E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,

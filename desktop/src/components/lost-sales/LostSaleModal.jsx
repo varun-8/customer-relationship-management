@@ -602,11 +602,11 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
               <div className="form-group" style={{ marginTop: '14px' }}>
                 <label className="form-label" style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', marginBottom: '8px', display: 'block' }}>Sales Executive Handling Deal *</label>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {staffList.map((staff) => {
+                  {staffList.map((staff, staffIdx) => {
                     const isSel = salesperson === staff;
                     return (
                       <button
-                        key={staff}
+                        key={`${staff}-${staffIdx}`}
                         type="button"
                         onClick={() => setSalesperson(staff)}
                         style={{

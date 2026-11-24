@@ -13,8 +13,13 @@ import {
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
+import { Button } from '../../ui/Button';
+import { StatCard } from '../../ui/StatCard';
 import { apiClient } from '../../api/client';
+import { toLocalDateStr } from '../../utils/date';
 
 const QUICK_SHIFT_SNIPPETS = [
   'All walk-in quotations followed up',
@@ -32,6 +37,7 @@ export function MobileShiftKpiModal({
   profiles = [],
   branding,
 }) {
+  const insets = useSafeAreaInsets();
   const [viewMode, setViewMode] = useState('individual');
   const [targetStaff, setTargetStaff] = useState('');
   const [loading, setLoading] = useState(false);
@@ -41,9 +47,9 @@ export function MobileShiftKpiModal({
   const [teamPerformance, setTeamPerformance] = useState([]);
 
   // Date Navigation State
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = toLocalDateStr();
   const yesterdayObj = new Date(Date.now() - 86400000);
-  const yesterdayStr = yesterdayObj.toISOString().split('T')[0];
+  const yesterdayStr = toLocalDateStr(yesterdayObj);
   const [selectedDate, setSelectedDate] = useState(todayStr);
 
   // Individual KPI Metrics State (100% Read-Only Auto-Calculated)
@@ -303,10 +309,8 @@ export function MobileShiftKpiModal({
           <View style={styles.header}>
             <View style={styles.headerTitleGroup}>
               <View style={styles.headerTextRow}>
-                <View style={styles.headerBarIcon}>
-                  <View style={styles.bar1} />
-                  <View style={styles.bar2} />
-                  <View style={styles.bar3} />
+                <View style={styles.headerIconChip}>
+                  <Ionicons name="stats-chart" size={16} color="#0F766E" />
                 </View>
                 <Text style={styles.headerTitle}>Daily Shift KPI</Text>
                 <View style={styles.liveTag}>
@@ -325,9 +329,11 @@ export function MobileShiftKpiModal({
               onPress={onClose}
               style={styles.closeBtn}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Text style={styles.closeBtnText}>✕</Text>
+              <Ionicons name="close" size={20} color="#475569" />
             </TouchableOpacity>
           </View>
 
@@ -386,11 +392,11 @@ export function MobileShiftKpiModal({
                   </Text>
                 </TouchableOpacity>
 
-                {employeeProfiles.map((p) => {
+                {employeeProfiles.map((p, pIdx) => {
                   const isSel = viewMode === 'individual' && (activeStaffName || '').toLowerCase() === p.name.toLowerCase();
                   return (
                     <TouchableOpacity
-                      key={p.id || p.name}
+                      key={`${p.id || p.name}-${pIdx}`}
                       style={[
                         styles.staffTabPill,
                         isSel && styles.staffTabPillActive,
@@ -501,7 +507,7 @@ export function MobileShiftKpiModal({
 
                       return (
                         <TouchableOpacity
-                          key={emp.staffName}
+                          key={`${emp.staffName}-${idx}`}
                           style={styles.empLeaderCard}
                           activeOpacity={0.8}
                           onPress={() => {
@@ -690,46 +696,13 @@ export function MobileShiftKpiModal({
                   </View>
 
                   {/* 4-Metric Balanced Funnel Grid (No Emojis) */}
-                  <View style={styles.funnelGrid}>
-                    {/* Card 1: Walk-ins */}
-                    <View style={styles.funnelTileCard}>
-                      <View style={styles.funnelHeaderPill}>
-                        <Text style={styles.funnelHeaderPillText}>FOOTFALL</Text>
-                      </View>
-                      <Text style={styles.funnelTileNumber}>{visits || 0}</Text>
-                      <Text style={styles.funnelTileTitle}>Walk-in Visitors</Text>
-                      <Text style={styles.funnelTileSub}>Total Showroom Traffic</Text>
-                    </View>
-
-                    {/* Card 2: Quotations */}
-                    <View style={styles.funnelTileCard}>
-                      <View style={[styles.funnelHeaderPill, { backgroundColor: '#F5F3FF' }]}>
-                        <Text style={[styles.funnelHeaderPillText, { color: '#7C3AED' }]}>PROPOSALS</Text>
-                      </View>
-                      <Text style={styles.funnelTileNumber}>{quotes || 0}</Text>
-                      <Text style={styles.funnelTileTitle}>Quotations</Text>
-                      <Text style={styles.funnelTileSub}>{quoteRate}% of footfall</Text>
-                    </View>
-
-                    {/* Card 3: Orders Closed */}
-                    <View style={[styles.funnelTileCard, { borderColor: '#A7F3D0', backgroundColor: '#F0FDF4' }]}>
-                      <View style={[styles.funnelHeaderPill, { backgroundColor: '#DCFCE7' }]}>
-                        <Text style={[styles.funnelHeaderPillText, { color: '#047857' }]}>CONVERSIONS</Text>
-                      </View>
-                      <Text style={[styles.funnelTileNumber, { color: '#047857' }]}>{orders || 0}</Text>
-                      <Text style={[styles.funnelTileTitle, { color: '#047857' }]}>Orders Won</Text>
-                      <Text style={[styles.funnelTileSub, { color: '#059669', fontWeight: '700' }]}>{conversionRate}% win rate</Text>
-                    </View>
-
-                    {/* Card 4: Follow-ups */}
-                    <View style={styles.funnelTileCard}>
-                      <View style={[styles.funnelHeaderPill, { backgroundColor: '#FFFBEB' }]}>
-                        <Text style={[styles.funnelHeaderPillText, { color: '#B45309' }]}>TOUCHPOINTS</Text>
-                      </View>
-                      <Text style={styles.funnelTileNumber}>{followups || 0}</Text>
-                      <Text style={styles.funnelTileTitle}>Follow-ups</Text>
-                      <Text style={styles.funnelTileSub}>Calls & messages</Text>
-                    </View>
+                  <View style={styles.funnelRow}>
+                    <StatCard layout="row" icon="walk" tone="blue" label="Walk-ins" sub="Showroom traffic" value={String(visits || 0)} />
+                    <StatCard layout="row" icon="document-text" tone="purple" label="Quotations" sub={`${quoteRate}% of footfall`} value={String(quotes || 0)} />
+                  </View>
+                  <View style={styles.funnelRow}>
+                    <StatCard layout="row" icon="checkmark-done-circle" tone="green" label="Orders Won" sub={`${conversionRate}% win rate`} value={String(orders || 0)} />
+                    <StatCard layout="row" icon="call" tone="amber" label="Follow-ups" sub="Calls & messages" value={String(followups || 0)} />
                   </View>
 
                   {/* Section: Strategic Milestones (No Emojis) */}
@@ -737,47 +710,26 @@ export function MobileShiftKpiModal({
                     <Text style={styles.sectionTitle}>AUTO-DETECTED STRATEGIC MILESTONES</Text>
                   </View>
 
-                  {/* Repeat Customer Status */}
-                  <View style={[styles.milestoneCard, oldCustomers && styles.milestoneCardActive]}>
-                    <View style={[styles.milestoneDot, oldCustomers && styles.milestoneDotActive]} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.milestoneCardTitle}>Repeat / Existing Clients</Text>
-                      <Text style={styles.milestoneCardSub}>Auto-detected from returning customer records</Text>
+                  {[
+                    { on: oldCustomers, icon: 'repeat', title: 'Repeat / Existing Clients', sub: 'Detected from returning customer records' },
+                    { on: engineerCalls, icon: 'construct', title: 'Architect / Engineer Visits', sub: 'Detected from influencer trade records' },
+                    { on: crossSell, icon: 'layers', title: 'Cross-Sell Product Combo', sub: 'Adhesive, grout or sanitary additions recorded' },
+                  ].map((m) => (
+                    <View key={m.title} style={[styles.milestoneCard, m.on && styles.milestoneCardActive]}>
+                      <View style={[styles.milestoneIcon, m.on && styles.milestoneIconActive]}>
+                        <Ionicons name={m.icon} size={16} color={m.on ? '#047857' : '#94A3B8'} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.milestoneCardTitle}>{m.title}</Text>
+                        <Text style={styles.milestoneCardSub}>{m.sub}</Text>
+                      </View>
+                      <Ionicons
+                        name={m.on ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={22}
+                        color={m.on ? '#10B981' : '#CBD5E1'}
+                      />
                     </View>
-                    <View style={[styles.milestonePill, oldCustomers ? styles.milestonePillActive : styles.milestonePillInactive]}>
-                      <Text style={[styles.milestonePillText, oldCustomers ? styles.milestonePillTextActive : styles.milestonePillTextInactive]}>
-                        {oldCustomers ? 'Detected' : 'None'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Engineer / Architect Status */}
-                  <View style={[styles.milestoneCard, engineerCalls && styles.milestoneCardActive]}>
-                    <View style={[styles.milestoneDot, engineerCalls && styles.milestoneDotActive]} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.milestoneCardTitle}>Architect / Engineer Visits</Text>
-                      <Text style={styles.milestoneCardSub}>Auto-detected from influencer trade records</Text>
-                    </View>
-                    <View style={[styles.milestonePill, engineerCalls ? styles.milestonePillActive : styles.milestonePillInactive]}>
-                      <Text style={[styles.milestonePillText, engineerCalls ? styles.milestonePillTextActive : styles.milestonePillTextInactive]}>
-                        {engineerCalls ? 'Detected' : 'None'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Cross-Sell Status */}
-                  <View style={[styles.milestoneCard, crossSell && styles.milestoneCardActive]}>
-                    <View style={[styles.milestoneDot, crossSell && styles.milestoneDotActive]} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.milestoneCardTitle}>Cross-Sell Product Combo</Text>
-                      <Text style={styles.milestoneCardSub}>Adhesive, grout or sanitary additions recorded</Text>
-                    </View>
-                    <View style={[styles.milestonePill, crossSell ? styles.milestonePillActive : styles.milestonePillInactive]}>
-                      <Text style={[styles.milestonePillText, crossSell ? styles.milestonePillTextActive : styles.milestonePillTextInactive]}>
-                        {crossSell ? 'Detected' : 'None'}
-                      </Text>
-                    </View>
-                  </View>
+                  ))}
 
                   {/* Section: Shift Handover Remarks */}
                   <View style={styles.handoverSectionBox}>
@@ -815,30 +767,17 @@ export function MobileShiftKpiModal({
           {/* =========================================================
               5. MINIMALIST MODAL FOOTER
              ========================================================= */}
-          <View style={styles.footer}>
-            <TouchableOpacity style={styles.footerCancelBtn} onPress={onClose} activeOpacity={0.75}>
-              <Text style={styles.footerCancelBtnText}>Close</Text>
-            </TouchableOpacity>
-
+          <View style={[styles.footer, { paddingBottom: Math.max(12, insets.bottom) }]}>
+            <Button title="Close" variant="outline" tone="neutral" onPress={onClose} style={{ flex: 1 }} />
             {viewMode === 'individual' && (
-              <TouchableOpacity
-                style={[
-                  styles.footerSubmitBtn,
-                  submittedSuccess && styles.footerSubmitBtnSuccess,
-                  submitting && { opacity: 0.7 },
-                ]}
+              <Button
+                title={submittedSuccess ? 'Shift Finalized' : 'Finalize & Save'}
+                icon={submittedSuccess ? 'checkmark-circle' : 'save'}
+                tone={submittedSuccess ? 'success' : 'primary'}
+                loading={submitting}
                 onPress={handleSubmitShiftReport}
-                disabled={submitting}
-                activeOpacity={0.85}
-              >
-                {submitting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.footerSubmitBtnText}>
-                    {submittedSuccess ? 'Shift Finalized' : 'Finalize & Save Shift'}
-                  </Text>
-                )}
-              </TouchableOpacity>
+                style={{ flex: 1.7 }}
+              />
             )}
           </View>
         </View>
@@ -848,15 +787,41 @@ export function MobileShiftKpiModal({
 }
 
 const styles = StyleSheet.create({
+  headerIconChip: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: '#ECFEF8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  funnelRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  milestoneIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  milestoneIconActive: {
+    backgroundColor: '#D1FAE5',
+  },
+
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.70)',
     justifyContent: 'flex-end',
   },
   modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: '#F4F7FB',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
     maxHeight: '94%',
     minHeight: '80%',
     display: 'flex',
@@ -1301,8 +1266,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   milestoneCardActive: {
-    borderColor: '#BAE6FD',
-    backgroundColor: '#F0F9FF',
+    borderColor: '#A7F3D0',
+    backgroundColor: '#F0FDF4',
   },
   milestoneDot: {
     width: 8,
@@ -1564,12 +1529,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
     gap: 10,
+    paddingTop: 12,
   },
   footerCancelBtn: {
     paddingVertical: 11,

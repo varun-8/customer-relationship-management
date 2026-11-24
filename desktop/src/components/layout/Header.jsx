@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, RefreshCw, WifiOff, QrCode, Smartphone } from 'lucide-react';
 import { api } from '../../services/api';
+import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
 export const Header = ({
   title,
@@ -18,24 +19,20 @@ export const Header = ({
 }) => {
   const [activeDeviceCount, setActiveDeviceCount] = useState(0);
 
-  useEffect(() => {
-    let isMounted = true;
-    const checkDevices = async () => {
-      try {
-        const res = await api.getConnectedDevices();
-        if (res && res.success && isMounted) {
-          setActiveDeviceCount(res.activeCount || 0);
-        }
-      } catch (e) {}
-    };
+  const checkDevices = async () => {
+    try {
+      const res = await api.getConnectedDevices();
+      if (res && res.success) {
+        setActiveDeviceCount(res.activeCount || 0);
+      }
+    } catch (e) {}
+  };
 
+  useEffect(() => {
     checkDevices();
-    const interval = setInterval(checkDevices, 5000);
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
   }, []);
+
+  useVisiblePolling(checkDevices, 15000);
 
   return (
     <header className="app-header">

@@ -18,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../api/client';
 import { MobileCalendarModal } from '../common/MobileCalendarModal';
+import { toLocalDateStr } from '../../utils/date';
 
 const OUTCOMES = [
   { label: 'Spoke with Customer / Positive Interest', shortLabel: 'Positive Interest', icon: 'checkmark-circle', color: '#2563EB' },
@@ -159,7 +160,7 @@ export function MobileFollowupLogModal({
     return ['Tiles'];
   });
   const [nextFollowUp, setNextFollowUp] = useState(
-    safeFollowUp.nextFollowUp || data.nextFollowUp || tomorrow.toISOString().split('T')[0]
+    safeFollowUp.nextFollowUp || data.nextFollowUp || toLocalDateStr(tomorrow)
   );
   const [discussionNotes, setDiscussionNotes] = useState('');
   const [quotationValue, setQuotationValue] = useState(() => {
@@ -200,7 +201,7 @@ export function MobileFollowupLogModal({
       setHouseStage(f.houseStage || d.houseStage || d.stage || 'Plastering');
       const r = f.requirement || d.requirement;
       setRequirements(Array.isArray(r) ? r : (typeof r === 'string' && r ? r.split(',').map((x) => x.trim()).filter(Boolean) : ['Tiles']));
-      setNextFollowUp(f.nextFollowUp || d.nextFollowUp || tomorrow.toISOString().split('T')[0]);
+      setNextFollowUp(f.nextFollowUp || d.nextFollowUp || toLocalDateStr(tomorrow));
       const q = f.quotationValue !== undefined ? f.quotationValue : d.quotationValue;
       setQuotationValue(q !== undefined && q !== null ? String(q) : '');
       setDiscussionNotes('');
@@ -257,7 +258,7 @@ export function MobileFollowupLogModal({
   const handleQuickDays = (days) => {
     const d = new Date();
     d.setDate(d.getDate() + days);
-    setNextFollowUp(d.toISOString().split('T')[0]);
+    setNextFollowUp(toLocalDateStr(d));
   };
 
   const handleAppendSnippet = (snippet) => {
@@ -273,7 +274,7 @@ export function MobileFollowupLogModal({
     if (!noteText || !followUp) return;
     setSavingQuickNote(true);
     try {
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = toLocalDateStr();
       const newEntry = `[${todayStr}] Remark: ${noteText}`;
       const f = followUp || {};
       const d = (f.data instanceof Map) ? Object.fromEntries(f.data) : (f.data || f || {});

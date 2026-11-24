@@ -37,6 +37,7 @@
 - [Database Seeding & Automated Tests](#-database-seeding--automated-tests)
 - [Default Login Credentials & Access Control](#-default-login-credentials--access-control)
 - [Environment Configuration](#-environment-configuration)
+- [System Requirements & Low-Resource Mode](#-system-requirements--low-resource-mode)
 - [Packaging Standalone Windows Executable (.exe)](#-packaging-standalone-windows-executable-exe)
 - [Mobile Device Pairing via QR Code](#-mobile-device-pairing-via-qr-code)
 - [API Reference Snapshot](#-api-reference-snapshot)
@@ -377,28 +378,128 @@ EXPO_PUBLIC_API_URL=http://192.168.1.100:5000/api
 
 ---
 
+## 💻 System Requirements & Low-Resource Mode
+
+The desktop app is built to run comfortably on modest showroom PCs. It starts three things — the Electron window, the Express API and an embedded MongoDB — and all three are tuned to stay small.
+
+| | Minimum (works) | Recommended |
+|---|---|---|
+| **OS** | Windows 10 (64-bit) | Windows 10 / 11 (64-bit) |
+| **RAM** | 4 GB total | 8 GB total |
+| **CPU** | Dual-core | Quad-core |
+| **Disk** | 1 GB free (app ≈ 320 MB installed, plus your data and backups) | SSD with 2 GB free |
+| **Network** | Wi-Fi / LAN shared with the phones | Router with "AP / client isolation" **off** |
+
+> These are guidance values, not a guarantee for every PC. Check **Task Manager → Details** while the app is running if you want exact numbers for your machine.
+
+### What keeps it light
+- **One process instead of two** – the API runs *inside* the Electron main process rather than in a separate Node process.
+- **Capped database memory** – the embedded MongoDB is limited to a 256 MB cache (its smallest allowed value; the default is half of your RAM), 60 connections, compressed storage and no diagnostics collection.
+- **Capped UI memory** – JavaScript heap limits, no GPU/shader cache, no background networking, spell-check, translation or auto-update components.
+- **Lazy loading** – every screen is loaded only when you open it; the PDF engine (~425 KB) loads only when you export a PDF.
+- **Quiet polling** – live refreshes run only while the window is visible and focused, one at a time, and skip re-rendering when nothing changed.
+- **Slim installer** – only production dependencies are packaged (installer ≈ 93 MB; it was ≈ 135 MB before slimming).
+- **Self-cleaning logs** – `app.log` rotates at 2 MB.
+
+### Automatic "low-end" mode
+On PCs with **≤ 4 GB RAM or ≤ 2 CPU cores** the app switches itself to a leaner profile: smaller memory ceilings, animations and smooth-scrolling disabled, fewer background threads. The profile is written to the log on every start (`Resource profile: …`).
+
+Force it on or off with an environment variable (set it in *System Properties → Environment Variables* or in a shortcut):
+
+| Variable | Effect |
+|---|---|
+| `VASANTHAM_LOW_END=1` | Always use the lean profile |
+| `VASANTHAM_LOW_END=0` | Never use it (even on small PCs) |
+
+### Tips for very old PCs
+- Close browsers and other heavy programs while the CRM is open.
+- Keep the app on an SSD if possible (the database lives in `%APPDATA%\vasantham-crm-desktop\mongodb_data`).
+- Do not run the developer mode (`npm run dev:all`, which also starts the mobile Expo server) on the same low-memory machine — use the installed app instead.
+
+---
+
 ## 📦 Packaging Standalone Windows Executable (.exe)
 
-Vasantham CRM includes a zero-dependency bundler that packages the Electron desktop application, Express backend, and portable MongoDB 6.0 into a standalone Windows installer:
+Vasantham CRM packages the Electron desktop app, the Express backend and a portable MongoDB 6.0 into one Windows installer:
 
 ```bash
-# Downloads MongoDB binary and builds Windows installer (.exe) in desktop/dist-exe/
+# From the project root. Downloads MongoDB (first time only), stages a slim backend, builds the UI and the installers.
 npm run build:exe
 ```
 
-This creates:
-- **`Vasantham CRM Setup 1.0.0.exe`**: Complete NSIS Windows installer with desktop shortcut and uninstaller.
-- **Portable `.exe`**: Single executable requiring zero installation.
+Output in `desktop/dist-exe/`:
+
+| File | What it is |
+|---|---|
+| `Vasantham CRM Setup <version>.exe` | Installer (Start-menu + desktop shortcut, uninstaller). Installs per user — **no administrator rights needed**. |
+| `Vasantham CRM <version>.exe` | Portable version — copy it anywhere and run it, nothing to install. |
+
+**What the build does**
+1. `setup-bundled-mongodb.js` – fetches `mongod.exe` once and bundles it.
+2. `stage-backend.js` – copies the API source and installs **production-only** dependencies into `desktop/.stage/backend` (≈ 14 MB instead of ≈ 183 MB).
+3. `vite build` – compiles the desktop UI.
+4. `electron-builder` – produces the installer and the portable `.exe`.
+
+**First run on a new PC**
+- The embedded MongoDB starts automatically and stores data in `%APPDATA%\vasantham-crm-desktop\mongodb_data`.
+- A one-time prompt, **"Allow mobile app connection"**, asks permission to open the firewall for phones (see below). Choose **Allow**.
+- Logs: `%APPDATA%\vasantham-crm-desktop\logs\app.log`.
+
+**Versioning is automatic.** The root `package.json` is the single source of truth. Every commit bumps the patch number (via `.githooks/pre-commit`) and syncs it to the desktop, backend, mobile (`app.json`, Android `versionCode`) and lockfiles. Use `npm run version:minor` / `version:major` for bigger releases, or `SKIP_VERSION_BUMP=1 git commit …` to skip once. The version shows in the desktop sidebar, the mobile Settings screen and `/api/health`.
 
 ---
 
 ## 📱 Mobile Device Pairing via QR Code
 
-Connecting showroom floor tablets or mobile phones to the back-office desktop takes just two steps:
+The phone talks **directly to the desktop PC over your local Wi-Fi / LAN** (no internet or cloud). This works the same in development and in the installed build, as long as the points below are true.
 
-1. In the **Desktop App**, navigate to the **Mobile Scanner / Pairing** tab.
-2. A pairing QR code will be generated containing your local network server address and connection token.
-3. Open the **Mobile App**, tap **Scan Desktop QR**, and scan the screen. The mobile app connects immediately and syncs all active form fields.
+### What must be true for the phone to connect
+1. **Same network** – the PC and the phone are on the same Wi-Fi / router. Guest Wi-Fi and routers with *AP / client isolation* block this.
+2. **The desktop app is running** – the server only exists while the app is open.
+3. **Windows Firewall allows port 5000 from the local network.** The installed app asks for this once:
+   > **"Allow the Vasantham CRM mobile app to connect to this PC?" → Allow** (Windows then shows its normal administrator prompt).
+
+   The rule is named `Vasantham CRM (mobile access)`, opens **only TCP 5000** and **only for the local subnet**. If you chose *Not now*, the app asks again after 7 days; or create the rule yourself (PowerShell **as Administrator**):
+   ```powershell
+   netsh advfirewall firewall add rule name="Vasantham CRM (mobile access)" dir=in action=allow protocol=TCP localport=5000 profile=any remoteip=localsubnet
+   ```
+4. **VPNs are off** on the PC and the phone while pairing (they hide the local network).
+
+### Pair the phone
+1. In the **desktop app**, open **Mobile App Scanner** (Pair Mobile). A QR code appears.
+2. Open the **mobile app** → **Scan QR Code** and scan it. The phone stores the server address and signs in.
+3. Done — leads, follow-ups and KPIs sync both ways.
+
+The QR contains **every usable LAN address of the PC**, best match first (real Wi-Fi/Ethernet; VPN, Docker, VM, Bluetooth and "169.254.x.x" adapters are ignored). The phone tests them all in parallel and keeps the one that answers.
+
+### If the PC's IP address changes
+Routers can hand the PC a new address. The mobile app **re-discovers the server automatically** (it re-checks the saved address, then scans the usual home/office subnets). If it still can't find it, scan the QR code again — no re-install needed.
+For a permanent fix, give the PC a **fixed / reserved IP** in your router (DHCP reservation).
+
+### Building the mobile app (APK) so it still connects
+The project is already configured for plain-HTTP connections to a PC on your LAN (Android cleartext traffic is enabled; iOS local-network access is declared):
+
+```bash
+cd mobile
+npm install
+npx eas build -p android --profile preview     # produces an installable .apk
+```
+- **Android:** `AndroidManifest.xml` has `usesCleartextTraffic` and a network-security config; `app.json` also sets it through `expo-build-properties`, so it survives a regenerated native project. **Do not remove these**, or a release build will silently refuse `http://` connections.
+- **iOS:** `NSAllowsLocalNetworking` and the local-network usage text are set in `app.json`.
+- The camera permission is requested the first time you scan the QR code.
+
+### Quick connection check (from the phone's browser)
+Open `http://<PC-IP>:5000/api/health`. If you see `{"status":"online", … "dbConnected":true}` the network and firewall are fine and the app will connect. If the page does not load, the cause is the network or firewall, not the app.
+
+### Troubleshooting
+| Symptom | Likely cause → fix |
+|---|---|
+| Phone shows **Offline / Cannot reach server** | Desktop app not running; different Wi-Fi; VPN on; guest/isolated Wi-Fi |
+| Phone browser can't open `http://<PC-IP>:5000/api/health` | Firewall rule missing → run the `netsh` command above (Administrator), or reopen the desktop app and choose **Allow** |
+| It worked yesterday, not today | PC got a new IP → open the app (auto-rescan) or scan the QR again; reserve a fixed IP in the router |
+| QR scan does nothing | Allow **Camera** permission for the mobile app in phone settings |
+| Several network adapters on the PC (Wi-Fi + Ethernet + VPN) | All real LAN addresses are in the QR; the phone picks the one it can reach. Turn the VPN off if none works |
+| Desktop is slow to start on an old PC | The first start initialises MongoDB (can take 20–40 s). Check `app.log` and see **Low-Resource Mode** above |
 
 ---
 

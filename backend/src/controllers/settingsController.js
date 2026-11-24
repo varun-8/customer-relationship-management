@@ -88,49 +88,35 @@ exports.getMobilePairingInfo = async (req, res) => {
   try {
     const interfaces = os.networkInterfaces();
     const networkInterfaces = [];
-    let preferredIp = null;
+
+    // Adapters that are never the showroom Wi-Fi/LAN a phone can reach (VPNs, VMs, containers, Bluetooth…)
+    const VIRTUAL_NAME = /virtual|vethernet|loopback|wsl|vmware|vmnet|virtualbox|vbox|hyper-v|docker|podman|vpn|tap-|tun\d|tailscale|zerotier|hamachi|bluetooth|npcap|pseudo/i;
+    const WIFI_OR_LAN_NAME = /wi-?fi|wireless|wlan|ethernet|\blan\b/i;
+    const isPrivateLan = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+    const isLinkLocal = (ip) => ip.startsWith('169.254.'); // "no DHCP" fallback addresses: useless for phones
 
     for (const ifaceName of Object.keys(interfaces)) {
-      for (const iface of interfaces[ifaceName]) {
-        // Only include non-internal IPv4 addresses
-        if (iface.family === 'IPv4' && !iface.internal) {
-          const isVirtual = ifaceName.toLowerCase().includes('virtual') || 
-                            ifaceName.toLowerCase().includes('vethernet') || 
-                            ifaceName.toLowerCase().includes('loopback') ||
-                            ifaceName.toLowerCase().includes('wsl');
-          
-          networkInterfaces.push({
-            name: ifaceName,
-            ip: iface.address,
-            mac: iface.mac,
-            isVirtual,
-          });
-
-          // Prioritize Wi-Fi or physical adapters over virtual ones
-          if (!preferredIp && !isVirtual) {
-            preferredIp = iface.address;
-          } else if (
-            (ifaceName.toLowerCase().includes('wi-fi') || 
-             ifaceName.toLowerCase().includes('wireless') || 
-             ifaceName.toLowerCase().includes('wlan') || 
-             ifaceName.toLowerCase().includes('ethernet')) &&
-            !isVirtual
-          ) {
-            preferredIp = iface.address;
-          }
-        }
+      for (const iface of interfaces[ifaceName] || []) {
+        if (iface.family !== 'IPv4' || iface.internal) continue;
+        const isVirtual = VIRTUAL_NAME.test(ifaceName) || isLinkLocal(iface.address);
+        // Higher score = more likely to be the network the phone is on
+        let score = 0;
+        if (!isVirtual) score += 10;
+        if (isPrivateLan(iface.address)) score += 5;
+        if (WIFI_OR_LAN_NAME.test(ifaceName)) score += 3;
+        networkInterfaces.push({ name: ifaceName, ip: iface.address, mac: iface.mac, isVirtual, score });
       }
     }
 
-    // Fallback to first available IP or localhost
-    const serverIp = preferredIp || (networkInterfaces.length > 0 ? networkInterfaces[0].ip : '127.0.0.1');
+    // Best candidate first; everything non-virtual is offered to the phone (it tests them all in parallel)
+    networkInterfaces.sort((a, b) => b.score - a.score);
+    const serverIp = networkInterfaces.length > 0 ? networkInterfaces[0].ip : '127.0.0.1';
     const port = Number(process.env.PORT) || 5000;
     const apiBaseUrl = `http://${serverIp}:${port}/api`;
 
-    // Gather all candidate host URLs across physical network adapters (Ethernet, Wi-Fi, LAN)
     const physicalIps = networkInterfaces.filter((item) => !item.isVirtual).map((item) => item.ip);
     if (!physicalIps.includes(serverIp)) physicalIps.unshift(serverIp);
-    const allHostUrls = physicalIps.map((ip) => `http://${ip}:${port}/api`);
+    const allHostUrls = [...new Set(physicalIps)].map((ip) => `http://${ip}:${port}/api`);
 
     const pairingPayload = {
       type: 'VASANTHAM_CRM_PAIR',
@@ -187,7 +173,7 @@ exports.recordDeviceHeartbeat = async (req, res) => {
     const updateData = {
       deviceName: deviceName || (platform === 'ios' ? 'Apple iPhone' : 'Android Smartphone'),
       platform: platform || 'android',
-      appVersion: appVersion || '1.0.0',
+      appVersion: appVersion || 'unknown',
       ipAddress: cleanIp,
       isOnline: true,
       lastAction: action || 'Active Session',

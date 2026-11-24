@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
 import { useToast } from './ToastContext';
+import { useVisiblePolling } from '../hooks/useVisiblePolling';
 
 const CustomerContext = createContext(null);
 
@@ -59,6 +60,7 @@ export const CustomerProvider = ({ children }) => {
   }, []);
 
   const retryTimeoutRef = React.useRef(null);
+  const lastSigRef = React.useRef('');
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState(() => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
@@ -81,9 +83,13 @@ export const CustomerProvider = ({ children }) => {
       });
 
       if (res.success && res.data) {
-        setCustomers(res.data);
-        if (res.pagination) {
-          setPagination(res.pagination);
+        const sig = JSON.stringify([res.data, res.pagination]);
+        if (!(isSilent && sig === lastSigRef.current)) {
+          lastSigRef.current = sig;
+          setCustomers(res.data);
+          if (res.pagination) {
+            setPagination(res.pagination);
+          }
         }
         setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
       }
@@ -130,15 +136,11 @@ export const CustomerProvider = ({ children }) => {
   }, [fetchCustomers]);
 
   // Real-time automatic synchronization: poll every 5 seconds so mobile phone additions/updates and follow-up counts appear instantly on desktop
-  useEffect(() => {
-    const syncTimer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        fetchCustomers(true, true);
-        fetchFollowupCounts();
-      }
-    }, 5000);
-    return () => clearInterval(syncTimer);
-  }, [fetchCustomers, fetchFollowupCounts]);
+  useVisiblePolling(
+    () => Promise.allSettled([fetchCustomers(true, true), fetchFollowupCounts()]),
+    12000,
+    [fetchCustomers, fetchFollowupCounts]
+  );
 
   const createCustomer = async (data, notes = '') => {
     try {

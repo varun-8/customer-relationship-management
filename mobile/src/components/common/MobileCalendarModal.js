@@ -11,6 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { toLocalDateStr } from '../../utils/date';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -122,13 +123,13 @@ export function MobileCalendarModal({
   const handleQuickPreset = (offsetDays) => {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
-    const formatted = d.toISOString().split('T')[0];
+    const formatted = toLocalDateStr(d);
     setSelectedDate(formatted);
     onSelect(formatted);
     handleSmoothClose();
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = toLocalDateStr();
   const firstDay = new Date(viewYear, viewMonth, 1).getDay();
   const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate();
 

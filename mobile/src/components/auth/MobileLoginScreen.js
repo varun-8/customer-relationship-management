@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '../../api/client';
 import { colors } from '../../theme/colors';
+import { Button } from '../../ui/Button';
 
 const APP_LOGO = require('../../../assets/logo.png');
 
@@ -249,19 +250,15 @@ function MobileLoginScreenComponent({
                 </View>
 
                 {/* Sign In Primary Action Button */}
-                <TouchableOpacity
-                  style={[styles.signInBtn, loading && styles.signInBtnLoading]}
+                <Button
+                  title="Sign In to Workspace"
+                  iconRight="arrow-forward"
+                  size="lg"
+                  fullWidth
+                  loading={loading}
                   onPress={handleLogin}
-                  disabled={loading}
-                  activeOpacity={0.85}
-                >
-                  {loading ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
-                  ) : null}
-                  <Text style={styles.signInBtnText}>
-                    {loading ? 'Authenticating with Desktop...' : 'Sign In to Workspace  →'}
-                  </Text>
-                </TouchableOpacity>
+                  style={{ marginTop: 6 }}
+                />
               </View>
 
               {/* Desktop Verification Note */}

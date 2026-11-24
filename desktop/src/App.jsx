@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useContentWidthRef } from './hooks/useContentWidthClasses';
 import { Plus } from 'lucide-react';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastProvider, useToast } from './context/ToastContext';
@@ -10,24 +11,26 @@ import { ToneDownProvider, useToneDown } from './context/ToneDownContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { CustomerListTable } from './components/customer-crm/CustomerListTable';
-import { CustomerFormModal } from './components/customer-crm/CustomerFormModal';
-import { CustomerDetailModal } from './components/customer-crm/CustomerDetailModal';
-import { SequenceConfigModal } from './components/settings/SequenceConfigModal';
-import { FormVersionHistoryModal } from './components/settings/FormVersionHistoryModal';
-import { SettingsView } from './components/settings/SettingsView';
-import { MobileSimulatorModal } from './components/mobile-simulator/MobileSimulatorModal';
-import { DailyKpiView } from './components/kpi/DailyKpiView';
-import { LostSalesView } from './components/lost-sales/LostSalesView';
-import { ExecutiveDashboardView } from './components/dashboard/ExecutiveDashboardView';
-import { FollowupSheetView } from './components/followups/FollowupSheetView';
-import { EmployeeManagementView } from './components/employees/EmployeeManagementView';
-import { MobilePairingView } from './components/mobile-pairing/MobilePairingView';
-import { ReportsView } from './components/reports/ReportsView';
-import { AiReportPromptModal } from './components/reports/AiReportPromptModal';
-import { AiLostSalesReportModal } from './components/lost-sales/AiLostSalesReportModal';
 import { AppLoadingScreen } from './components/common/AppLoadingScreen';
 import { LoginPage } from './components/auth/LoginPage';
 import { api } from './services/api';
+
+// Code-split heavy views so they are only parsed/loaded when first opened (lower RAM + faster startup)
+const SettingsView = lazy(() => import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView })));
+const SequenceConfigModal = lazy(() => import('./components/settings/SequenceConfigModal').then((m) => ({ default: m.SequenceConfigModal })));
+const FormVersionHistoryModal = lazy(() => import('./components/settings/FormVersionHistoryModal').then((m) => ({ default: m.FormVersionHistoryModal })));
+const MobileSimulatorModal = lazy(() => import('./components/mobile-simulator/MobileSimulatorModal').then((m) => ({ default: m.MobileSimulatorModal })));
+const DailyKpiView = lazy(() => import('./components/kpi/DailyKpiView').then((m) => ({ default: m.DailyKpiView })));
+const LostSalesView = lazy(() => import('./components/lost-sales/LostSalesView').then((m) => ({ default: m.LostSalesView })));
+const ExecutiveDashboardView = lazy(() => import('./components/dashboard/ExecutiveDashboardView').then((m) => ({ default: m.ExecutiveDashboardView })));
+const FollowupSheetView = lazy(() => import('./components/followups/FollowupSheetView').then((m) => ({ default: m.FollowupSheetView })));
+const EmployeeManagementView = lazy(() => import('./components/employees/EmployeeManagementView').then((m) => ({ default: m.EmployeeManagementView })));
+const MobilePairingView = lazy(() => import('./components/mobile-pairing/MobilePairingView').then((m) => ({ default: m.MobilePairingView })));
+const ReportsView = lazy(() => import('./components/reports/ReportsView').then((m) => ({ default: m.ReportsView })));
+const AiReportPromptModal = lazy(() => import('./components/reports/AiReportPromptModal').then((m) => ({ default: m.AiReportPromptModal })));
+const AiLostSalesReportModal = lazy(() => import('./components/lost-sales/AiLostSalesReportModal').then((m) => ({ default: m.AiLostSalesReportModal })));
+const CustomerFormModal = lazy(() => import('./components/customer-crm/CustomerFormModal').then((m) => ({ default: m.CustomerFormModal })));
+const CustomerDetailModal = lazy(() => import('./components/customer-crm/CustomerDetailModal').then((m) => ({ default: m.CustomerDetailModal })));
 
 const MainAppContent = () => {
   const toast = useToast();
@@ -59,7 +62,8 @@ const MainAppContent = () => {
   // Server health monitoring
   const [isOnline, setIsOnline] = useState(true);
   const [isCheckingServer, setIsCheckingServer] = useState(false);
-  const { deleteCustomer, refreshAll, isRefreshing, lastSyncTime } = useCustomer();
+  const { deleteCustomer, refreshAll, isRefreshing, lastSyncTime, setStatus } = useCustomer();
+  const contentRef = useContentWidthRef(); // adds cw-lt… classes so layouts adapt to the real content width
   const [refreshKey, setRefreshKey] = useState(0);
 
   const handleManualRefresh = async () => {
@@ -290,9 +294,22 @@ const MainAppContent = () => {
           lastSyncTime={lastSyncTime}
         />
 
-        <div className="app-content">
+        <div className="app-content" ref={contentRef}>
           <div key={`${activeTab}-${refreshKey}`} className="tab-view-transition workspace-section">
-            {activeTab === 'dashboard' && <ExecutiveDashboardView />}
+          <Suspense fallback={null}>
+            {activeTab === 'dashboard' && (
+              <ExecutiveDashboardView
+                onViewAll={(kind) => {
+                  // 'overdue' -> follow-up sheet; 'wins' -> customers filtered to confirmed orders; 'deals' -> all customers
+                  if (kind === 'overdue') {
+                    setActiveTab('followups');
+                  } else {
+                    setStatus(kind === 'wins' ? 'Order Confirmed' : 'all');
+                    setActiveTab('customers');
+                  }
+                }}
+              />
+            )}
 
             {activeTab === 'customers' && (
               <CustomerListTable
@@ -336,10 +353,12 @@ const MainAppContent = () => {
             )}
             {activeTab === 'sequence' && <SequenceConfigModal />}
             {activeTab === 'versions' && <FormVersionHistoryModal />}
+          </Suspense>
           </div>
         </div>
       </main>
 
+      <Suspense fallback={null}>
       {(showAddCustomerModal || editingCustomer) && (
         <CustomerFormModal
           customer={editingCustomer}
@@ -391,6 +410,7 @@ const MainAppContent = () => {
           }}
         />
       )}
+      </Suspense>
     </div>
   );
 };

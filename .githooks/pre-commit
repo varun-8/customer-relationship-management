@@ -1,0 +1,26 @@
+#!/bin/sh
+# Auto-bump the patch version on every commit and keep all apps in sync.
+# Skip with:  SKIP_VERSION_BUMP=1 git commit ...
+
+[ -n "$SKIP_VERSION_BUMP" ] && exit 0
+
+VERSION_FILES="package.json package-lock.json desktop/package.json desktop/package-lock.json backend/package.json backend/package-lock.json mobile/package.json mobile/package-lock.json mobile/app.json"
+
+STAGED=$(git diff --cached --name-only)
+[ -z "$STAGED" ] && exit 0
+
+# If the commit only touches version files, do not bump again
+OTHER=$(echo "$STAGED" | grep -v -x -F "$(echo $VERSION_FILES | tr ' ' '\n')")
+[ -z "$OTHER" ] && exit 0
+
+# If the user already staged a manual bump of the root version, just sync (no extra bump)
+if echo "$STAGED" | grep -qx "package.json" && git diff --cached -U0 package.json | grep -q '^+  "version"'; then
+  node scripts/version.js sync || exit 0
+else
+  node scripts/version.js bump patch || exit 0
+fi
+
+for f in $VERSION_FILES; do
+  [ -f "$f" ] && git add "$f"
+done
+exit 0

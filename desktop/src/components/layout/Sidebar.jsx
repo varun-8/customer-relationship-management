@@ -75,8 +75,11 @@ export const Sidebar = ({
           shortLabel: 'Follow-ups',
           icon: Clock,
           badge: (followupCounts?.overdue > 0 || followupCounts?.today > 0)
-            ? (followupCounts.overdue > 0 ? `${followupCounts.overdue} overdue` : followupCounts.today)
+            ? (followupCounts.overdue > 0 ? String(followupCounts.overdue) : String(followupCounts.today))
             : null,
+          badgeTitle: followupCounts?.overdue > 0
+            ? `${followupCounts.overdue} overdue follow-up${followupCounts.overdue === 1 ? '' : 's'}`
+            : (followupCounts?.today > 0 ? `${followupCounts.today} follow-up${followupCounts.today === 1 ? '' : 's'} due today` : undefined),
           badgeColor: followupCounts?.overdue > 0 ? '#DC2626' : (isToneDown ? '#000000' : '#2563EB'),
         },
         {
@@ -217,7 +220,7 @@ export const Sidebar = ({
                     type="button"
                     onClick={() => setActiveTab(item.id)}
                     className={`sidebar-nav-item ${isActive ? 'sidebar-nav-item-active' : ''}`}
-                    title={isCollapsed ? item.label : undefined}
+                    title={isCollapsed ? (item.badgeTitle ? `${item.label} — ${item.badgeTitle}` : item.label) : item.badgeTitle}
                   >
                     <span className="sidebar-nav-item-indicator" />
                     <div className="sidebar-nav-icon-box">
@@ -344,6 +347,7 @@ export const Sidebar = ({
                 >
                   <Shield size={10} color="#38BDF8" />
                   <span>{userRole}</span>
+                  <span style={{ opacity: 0.6 }}>· v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''}</span>
                 </div>
               </div>
             )}

@@ -1,12 +1,47 @@
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const net = require('net');
 const { spawn, exec } = require('child_process');
 
+// ---- Resource profile -------------------------------------------------------------------------------------
+// "Low-end" mode is switched on automatically for PCs with <= 4 GB RAM or <= 2 CPU cores, and can be forced:
+//   VASANTHAM_LOW_END=1  -> always on        VASANTHAM_LOW_END=0  -> always off
+// It trims the memory ceiling, turns off animations / smooth scrolling and uses fewer background threads.
+const TOTAL_MEM_GB = os.totalmem() / 1024 ** 3;
+const CPU_CORES = (os.cpus() || []).length || 1;
+const LOW_END =
+  process.env.VASANTHAM_LOW_END === '1' ||
+  (process.env.VASANTHAM_LOW_END !== '0' && (TOTAL_MEM_GB <= 4.5 || CPU_CORES <= 2));
+process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || (LOW_END ? '2' : '4');
+
+// Disable hardware acceleration to eliminate Windows GPU crashes & shader disk-cache locking
+app.disableHardwareAcceleration();
+
 // Chromium switches to prevent Windows cache conflicts & GPU disk cache locking
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
+
+// ---- Low RAM / low CPU tuning ----
+// Cap V8 heap per renderer, drop features this CRM never uses, and avoid extra helper processes.
+app.commandLine.appendSwitch(
+  'js-flags',
+  LOW_END ? '--max-old-space-size=256 --max-semi-space-size=8' : '--max-old-space-size=384 --max-semi-space-size=16'
+);
+if (LOW_END) {
+  app.commandLine.appendSwitch('force-prefers-reduced-motion'); // CSS then disables animations/transitions
+  app.commandLine.appendSwitch('disable-smooth-scrolling');
+}
+app.commandLine.appendSwitch(
+  'disable-features',
+  'Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,CalculateNativeWinOcclusion,InterestFeedContentSuggestions'
+);
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('disable-component-update');
+app.commandLine.appendSwitch('disable-sync');
+app.commandLine.appendSwitch('disable-default-apps');
+app.commandLine.appendSwitch('no-pings');
 
 // Single Instance Lock: Prevent multiple Electron instances from colliding on cache files
 const gotTheLock = app.requestSingleInstanceLock();
@@ -31,7 +66,14 @@ function getLogFile() {
   if (!fs.existsSync(logDir)) {
     fs.mkdirSync(logDir, { recursive: true });
   }
-  return path.join(logDir, 'app.log');
+  const file = path.join(logDir, 'app.log');
+  // Keep the log small: rotate once it passes 2 MB (one previous file is kept)
+  try {
+    if (fs.existsSync(file) && fs.statSync(file).size > 2 * 1024 * 1024) {
+      fs.renameSync(file, path.join(logDir, 'app.log.1'));
+    }
+  } catch (e) {}
+  return file;
 }
 
 function log(...args) {
@@ -41,6 +83,13 @@ function log(...args) {
     fs.appendFileSync(getLogFile(), msg + '\n');
   } catch (e) {}
 }
+
+process.on('uncaughtException', (err) => {
+  log('💥 [Uncaught Exception in Main Process]:', err ? err.stack || err : 'Unknown error');
+});
+process.on('unhandledRejection', (reason) => {
+  log('💥 [Unhandled Rejection in Main Process]:', reason ? reason.stack || reason : 'Unknown reason');
+});
 
 // Helper to check if a TCP port is open / listening
 function isPortOpen(port, host = '127.0.0.1', timeoutMs = 1200) {
@@ -146,7 +195,18 @@ async function startBundledMongoDB() {
   const spawnMongod = (repair = false) => {
     const args = repair
       ? ['--dbpath', dbDataDir, '--repair']
-      : ['--dbpath', dbDataDir, '--port', '27017', '--bind_ip', '127.0.0.1'];
+      : [
+          '--dbpath', dbDataDir,
+          '--port', '27017',
+          '--bind_ip', '127.0.0.1',
+          // Default WiredTiger cache = 50% of system RAM; a showroom CRM needs a tiny fraction
+          '--wiredTigerCacheSizeGB', '0.25',
+          '--wiredTigerCollectionBlockCompressor', 'zstd',
+          '--setParameter', 'diagnosticDataCollectionEnabled=false',
+          '--slowms', '2000',
+          '--maxConns', '60', // a showroom has a handful of PCs/phones, not thousands of clients
+          '--quiet',
+        ];
 
     const proc = spawn(mongodPath, args, {
       windowsHide: true,
@@ -202,21 +262,73 @@ async function startBundledMongoDB() {
   }
 }
 
-function ensureWindowsFirewallRules() {
-  if (process.platform !== 'win32') return;
-  const ports = [5000, 27017];
-  ports.forEach((port) => {
-    try {
-      const ruleName = `Vasantham CRM Port ${port}`;
-      const checkCmd = `netsh advfirewall firewall show rule name="${ruleName}"`;
-      exec(checkCmd, (err, stdout) => {
-        if (err || !stdout || !stdout.includes(ruleName)) {
-          const addCmd = `netsh advfirewall firewall add rule name="${ruleName}" dir=in action=allow protocol=TCP localport=${port} profile=any`;
-          exec(addCmd, () => {});
-        }
-      });
-    } catch (e) {}
+// ---- Windows Firewall: let phones on the same Wi-Fi reach the CRM server (TCP 5000) -------------------------
+// Adding a firewall rule needs administrator rights, which a normally-installed app does not have, so a plain
+// `netsh add rule` silently fails and the phone can never connect. Instead we ask ONCE, explain why, and then
+// request elevation (Windows shows its standard UAC prompt). The rule only allows the local subnet.
+const FIREWALL_RULE = 'Vasantham CRM (mobile access)';
+const BACKEND_PORT = 5000;
+
+function firewallRuleExists() {
+  return new Promise((resolve) => {
+    exec(`netsh advfirewall firewall show rule name="${FIREWALL_RULE}"`, { windowsHide: true }, (err, stdout) => {
+      resolve(!err && typeof stdout === 'string' && stdout.includes(FIREWALL_RULE));
+    });
   });
+}
+
+function addFirewallRuleElevated() {
+  return new Promise((resolve) => {
+    const netshArgs =
+      `advfirewall firewall add rule name="${FIREWALL_RULE}" dir=in action=allow protocol=TCP ` +
+      `localport=${BACKEND_PORT} profile=any remoteip=localsubnet`;
+    const ps = `Start-Process -FilePath netsh -ArgumentList '${netshArgs}' -Verb RunAs -WindowStyle Hidden -Wait`;
+    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true });
+    child.on('error', () => resolve(false));
+    child.on('exit', () => resolve(true));
+  });
+}
+
+async function ensureFirewallAccess() {
+  if (process.platform !== 'win32' || process.env.VASANTHAM_SKIP_FIREWALL === '1') return;
+  try {
+    if (await firewallRuleExists()) return;
+
+    // Do not nag: after a "Not now" / UAC refusal, ask again only after 7 days
+    const stateFile = path.join(app.getPath('userData'), 'firewall-state.json');
+    let state = {};
+    try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (e) {}
+    if (state.declinedAt && Date.now() - state.declinedAt < 7 * 24 * 3600 * 1000) {
+      log('🛡️ [Firewall] Mobile access rule missing (user declined recently). Phones may not be able to connect.');
+      return;
+    }
+
+    const { response } = await dialog.showMessageBox(mainWindow || undefined, {
+      type: 'question',
+      title: 'Allow mobile app connection',
+      message: 'Allow the Vasantham CRM mobile app to connect to this PC?',
+      detail:
+        'To let phones on the same Wi-Fi network reach this CRM, Windows Firewall needs a rule for port 5000 ' +
+        '(local network only). Windows will ask for administrator approval once. ' +
+        'If you skip this, the desktop app still works but the mobile app will not be able to connect.',
+      buttons: ['Allow', 'Not now'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+
+    if (response !== 0) {
+      fs.writeFileSync(stateFile, JSON.stringify({ declinedAt: Date.now() }));
+      return;
+    }
+
+    await addFirewallRuleElevated();
+    const ok = await firewallRuleExists();
+    log(ok ? '🛡️ [Firewall] Mobile access rule created.' : '⚠️ [Firewall] Rule was not created (permission refused?).');
+    fs.writeFileSync(stateFile, JSON.stringify(ok ? {} : { declinedAt: Date.now() }));
+  } catch (e) {
+    log('⚠️ [Firewall] Could not configure firewall:', e.message);
+  }
 }
 
 // 2. Auto-Start Express Backend Server
@@ -255,9 +367,19 @@ async function startEmbeddedBackend() {
 
   const backendCwd = path.dirname(path.dirname(backendServerPath));
 
+  // Run Express inside the Electron main process: saves an entire extra Node runtime (~40-80 MB RAM)
+  // and removes one process spawn from startup. Falls back to a child process if require() fails.
   try {
-    // Spawn backend as isolated child process with Electron's embedded Node runtime
-    backendProcess = spawn(process.execPath, [backendServerPath], {
+    process.env.NODE_ENV = 'production';
+    require(backendServerPath);
+    log('🎉 [Backend API] Express server running in-process (shared runtime, low RAM).');
+    return;
+  } catch (reqErr) {
+    log(`⚠️ [Backend] In-process start failed (${reqErr.message}). Falling back to child process...`);
+  }
+
+  try {
+    backendProcess = spawn(process.execPath, ['--max-old-space-size=192', backendServerPath], {
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: '1',
@@ -270,41 +392,18 @@ async function startEmbeddedBackend() {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
-    if (backendProcess.stdout) {
-      backendProcess.stdout.on('data', (d) => {
-        const str = d.toString().trim();
-        if (str) log(`[Backend] ${str}`);
-      });
-    }
-
-    if (backendProcess.stderr) {
-      backendProcess.stderr.on('data', (d) => {
-        const str = d.toString().trim();
-        if (str) log(`[Backend stderr] ${str}`);
-      });
-    }
-
-    backendProcess.on('error', (err) => {
-      log(`⚠️ [Backend Spawn Error] ${err.message}. Falling back to in-process require...`);
-      try {
-        require(backendServerPath);
-        log('🎉 [Backend API] In-process Express server initialized!');
-      } catch (reqErr) {
-        log('❌ [Backend Require Error]', reqErr.message);
-      }
+    backendProcess.stdout?.on('data', (d) => {
+      const str = d.toString().trim();
+      if (str) log(`[Backend] ${str}`);
     });
-
-    backendProcess.on('exit', (code) => {
-      log(`⚠️ [Backend Child] Process exited with code ${code}`);
+    backendProcess.stderr?.on('data', (d) => {
+      const str = d.toString().trim();
+      if (str) log(`[Backend stderr] ${str}`);
     });
+    backendProcess.on('error', (err) => log('❌ [Backend Spawn Error]', err.message));
+    backendProcess.on('exit', (code) => log(`⚠️ [Backend Child] Process exited with code ${code}`));
   } catch (err) {
-    log(`⚠️ [Backend Spawn Exception] ${err.message}. Loading in-process...`);
-    try {
-      require(backendServerPath);
-      log('🎉 [Backend API] In-process Express server initialized!');
-    } catch (reqErr) {
-      log('❌ [Backend Require Error]', reqErr.message);
-    }
+    log('❌ [Backend Spawn Exception]', err.message);
   }
 }
 
@@ -330,6 +429,58 @@ function cleanupProcesses() {
   }
 }
 
+async function loadAppContent() {
+  if (!mainWindow) return;
+  const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
+  const distCandidates = [
+    path.join(__dirname, '../dist/index.html'),
+    path.join(app.getAppPath(), 'dist/index.html'),
+  ];
+  const distIndex = distCandidates.find((p) => fs.existsSync(p));
+
+  if (!app.isPackaged) {
+    // Dev mode: use the Vite dev server if it is up, otherwise fall back to the last production build
+    let devServerUp = true;
+    try {
+      await waitForUrl(devUrl, 6000);
+    } catch (e) {
+      devServerUp = false;
+    }
+    if (!mainWindow) return;
+    if (devServerUp) {
+      log(`🌐 [Electron] Loading Vite Dev Server: ${devUrl}`);
+      mainWindow.loadURL(devUrl);
+    } else if (distIndex) {
+      log(`⚠️ [Electron] Vite dev server not running at ${devUrl}. Loading built UI: ${distIndex}`);
+      mainWindow.loadFile(distIndex);
+    } else {
+      log(`❌ [Electron] No Vite dev server and no dist build. Run "npm run dev" (or "npm run build") in desktop/.`);
+      const msg =
+        '<html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;' +
+        'background:#0f172a;color:#e2e8f0;font-family:Segoe UI,sans-serif;text-align:center">' +
+        '<div><div style="font-size:20px;font-weight:600;margin-bottom:10px">UI not available</div>' +
+        '<div style="font-size:13px;opacity:.75">Start the app with <b>npm run dev</b> from the project root,<br>' +
+        'or run <b>npm run build</b> in desktop/ first.</div></div></body></html>';
+      mainWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(msg));
+    }
+    return;
+  }
+
+  if (distIndex) {
+    log(`📂 [Electron] Loading built UI: ${distIndex}`);
+    mainWindow.loadFile(distIndex);
+  } else {
+    log(`🌐 [Electron] Loading fallback URL: ${devUrl}`);
+    mainWindow.loadURL(devUrl);
+  }
+
+  // Ensure window is shown once UI load is initiated
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+    mainWindow.show();
+    mainWindow.focus();
+  }
+}
+
 function createWindow() {
   const iconPath = path.join(__dirname, '../public/logo.png');
   mainWindow = new BrowserWindow({
@@ -344,38 +495,52 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       webSecurity: false,
+      spellcheck: false,
+      backgroundThrottling: true,
     },
     show: false,
   });
 
   mainWindow.setTitle('Vasantham Tiles & Sanitary Wares — Customer CRM');
 
-  const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
-  const isDev = !app.isPackaged;
-
-  if (isDev) {
-    log(`🌐 [Electron] Loading Vite Dev Server: ${devUrl}`);
-    mainWindow.loadURL(devUrl);
-  } else {
-    const indexPath = path.join(__dirname, '../dist/index.html');
-    const altIndexPath = path.join(app.getAppPath(), 'dist/index.html');
-    if (fs.existsSync(indexPath)) {
-      mainWindow.loadFile(indexPath);
-    } else if (fs.existsSync(altIndexPath)) {
-      mainWindow.loadFile(altIndexPath);
-    } else {
-      mainWindow.loadURL(devUrl);
-    }
-  }
+  // Show a lightweight splash instantly; the real UI loads once the backend is healthy
+  const splash =
+    '<html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;' +
+    'background:#0f172a;color:#e2e8f0;font-family:Segoe UI,sans-serif;flex-direction:column;gap:12px">' +
+    '<div style="font-size:22px;font-weight:600">Vasantham CRM</div>' +
+    '<div style="font-size:13px;opacity:.7">Starting services…</div></body></html>';
+  mainWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(splash));
 
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
     log(`❌ [Electron Load Failure] URL: ${validatedURL}, Error: ${errorDescription} (${errorCode})`);
   });
 
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
-    mainWindow.focus();
+  mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
+    log(`[Renderer Console] [level ${level}] ${message} (${sourceId}:${line})`);
   });
+
+  mainWindow.webContents.on('render-process-gone', (event, details) => {
+    log(`❌ [Render Process Gone] Reason: ${details.reason}, ExitCode: ${details.exitCode}`);
+  });
+
+  mainWindow.on('close', () => {
+    log('🚪 [Window Event] mainWindow closing');
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+
+  // Fallback to guarantee the window is shown even if ready-to-show event is missed
+  setTimeout(() => {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  }, 1200);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http:') || url.startsWith('https:')) {
@@ -398,31 +563,16 @@ app.whenReady().then(async () => {
     log('🚀 Vasantham CRM Electron Application Launch');
     log('UserData path:', app.getPath('userData'));
     log('Log file path:', getLogFile());
+    log(`Resource profile: ${LOW_END ? 'LOW-END (memory/animation saver)' : 'standard'} — ${TOTAL_MEM_GB.toFixed(1)} GB RAM, ${CPU_CORES} CPU cores`);
     log('=======================================================');
 
-    // 0. Register Windows Firewall Rules for Ports 5000 & 27017
-    ensureWindowsFirewallRules();
+    // Open the window immediately (splash) so the app feels instant
+    createWindow();
 
-    // Run IP Auto-Sync & Firewall rule registration
-    const updateIpCandidatePaths = [
-      path.resolve(__dirname, '../../scripts/update-ip.js'),
-      path.resolve(__dirname, '../scripts/update-ip.js'),
-      path.join(process.resourcesPath, 'scripts', 'update-ip.js'),
-    ];
-    const updateIpScript = updateIpCandidatePaths.find((p) => fs.existsSync(p));
-    if (updateIpScript) {
-      try {
-        require(updateIpScript);
-      } catch (e) {}
-    }
-
-    // 1. Start MongoDB 6.0
+    // Start MongoDB 6.0, then Express backend
     await startBundledMongoDB();
-
-    // 2. Start Express Backend
     await startEmbeddedBackend();
 
-    // 3. Wait for Backend API readiness (up to 30 seconds)
     try {
       await waitForUrl('http://127.0.0.1:5000/api/health', 30000);
       log('✨ Backend API healthcheck passed successfully!');
@@ -430,16 +580,33 @@ app.whenReady().then(async () => {
       log('⚠️ API healthcheck timeout, opening UI...');
     }
 
-    // 4. Create App Window
-    createWindow();
+    loadAppContent();
+
+    // Non-critical work deferred until the UI is up (netsh spawns are slow and CPU-heavy at launch)
+    setTimeout(() => {
+      ensureFirewallAccess();
+      const updateIpCandidatePaths = [
+        path.resolve(__dirname, '../../scripts/update-ip.js'),
+        path.resolve(__dirname, '../scripts/update-ip.js'),
+        path.join(process.resourcesPath || '', 'scripts', 'update-ip.js'),
+      ];
+      const updateIpScript = updateIpCandidatePaths.find((p) => fs.existsSync(p));
+      if (updateIpScript) {
+        try {
+          require(updateIpScript);
+        } catch (e) {}
+      }
+    }, 8000);
   } catch (err) {
     log('❌ Initialization error:', err);
-    createWindow();
+    if (!mainWindow) createWindow();
+    loadAppContent();
   }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
+      loadAppContent();
     }
   });
 });

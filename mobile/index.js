@@ -1,9 +1,14 @@
+import './src/devDiagnostics';
 import { registerRootComponent } from 'expo';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import App from './App';
+import { ToastProvider } from './src/ui/Toast';
+import { Button } from './src/ui/Button';
+import { colors } from './src/ui/tokens';
 
+// Last line of defence: a render error shows a friendly recovery screen instead of a white screen / crash.
 class ErrorBoundary extends React.Component {
   state = { hasError: false, error: null };
 
@@ -22,14 +27,20 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorTitle}>Vasantham CRM</Text>
-          <Text style={styles.errorSubtitle}>
-            {this.state.error?.message || 'A runtime error occurred.'}
-          </Text>
-          <TouchableOpacity style={styles.reloadBtn} onPress={this.handleReload} activeOpacity={0.8}>
-            <Text style={styles.reloadBtnText}>Reload App</Text>
-          </TouchableOpacity>
+        <View style={styles.container}>
+          <View style={styles.card}>
+            <Text style={styles.emoji}>⚠️</Text>
+            <Text style={styles.title}>Something went wrong</Text>
+            <Text style={styles.subtitle}>
+              The app hit an unexpected problem. Your saved data on the desktop is safe.
+            </Text>
+            {this.state.error?.message ? (
+              <Text style={styles.detail} numberOfLines={3}>
+                {this.state.error.message}
+              </Text>
+            ) : null}
+            <Button title="Reload App" icon="refresh" onPress={this.handleReload} fullWidth style={{ marginTop: 18 }} />
+          </View>
         </View>
       );
     }
@@ -38,36 +49,34 @@ class ErrorBoundary extends React.Component {
 }
 
 const styles = StyleSheet.create({
-  errorContainer: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    justifyContent: 'center',
-    alignItems: 'center',
+  container: { flex: 1, backgroundColor: '#F4F7FB', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  card: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
     padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E6ECF4',
+    shadowColor: '#1E293B',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 4,
   },
-  errorTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#0F172A',
-    marginBottom: 8,
-  },
-  errorSubtitle: {
-    fontSize: 13,
-    color: '#DC2626',
+  emoji: { fontSize: 38, marginBottom: 10 },
+  title: { fontSize: 19, fontWeight: '900', color: colors.text, letterSpacing: -0.3 },
+  subtitle: { fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 19, marginTop: 6 },
+  detail: {
+    fontSize: 11.5,
+    color: '#B91C1C',
+    backgroundColor: '#FEF2F2',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 14,
+    alignSelf: 'stretch',
     textAlign: 'center',
-    marginBottom: 24,
-    lineHeight: 18,
-  },
-  reloadBtn: {
-    backgroundColor: '#0F766E',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  reloadBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-    fontSize: 14,
   },
 });
 
@@ -75,11 +84,12 @@ function Root() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <App />
+        <ToastProvider>
+          <App />
+        </ToastProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );
 }
 
 registerRootComponent(Root);
-

@@ -12,6 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { APP_VERSION } from '../../api/client';
 
 export function MobileSettingsModal({
   visible,
@@ -389,6 +390,7 @@ export function MobileSettingsModal({
               <Text style={styles.footerSub}>
                 Crafted for showroom operations & client relationship management.
               </Text>
+              <Text style={styles.footerSub}>Version {APP_VERSION}</Text>
             </View>
           </ScrollView>
 

@@ -29,6 +29,7 @@ import {
 import { api } from '../../services/api';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { useToneDown } from '../../context/ToneDownContext';
+import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
 export const DailyKpiView = () => {
   const { isToneDown } = useToneDown();
@@ -127,15 +128,11 @@ export const DailyKpiView = () => {
   }, [selectedDay, staffFilter]);
 
   // Live Auto-Sync with Mobile CRM entries (polls silently every 6 seconds when tab is visible)
-  useEffect(() => {
-    const liveTimer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        fetchKpiData();
-        fetchDayPerformance(selectedDay);
-      }
-    }, 6000);
-    return () => clearInterval(liveTimer);
-  }, [selectedDay, staffFilter, selectedMonth]);
+  useVisiblePolling(
+    () => Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]),
+    12000,
+    [selectedDay, staffFilter, selectedMonth]
+  );
 
 
   const handleExportCSV = () => {
@@ -580,8 +577,8 @@ export const DailyKpiView = () => {
               title="Filter performance by Sales Executive"
             >
               <option value="all">👥 All Sales Executives</option>
-              {staffList.map((name) => (
-                <option key={name} value={name}>
+              {staffList.map((name, nameIdx) => (
+                <option key={`${name}-${nameIdx}`} value={name}>
                   👤 {name}
                 </option>
               ))}
@@ -650,7 +647,7 @@ export const DailyKpiView = () => {
       ) : (
         <>
           {/* 2. Top Metric Cards (4 Cards) */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: isToneDown ? '10px' : '16px' }}>
+          <div className="stat-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: isToneDown ? '10px' : '16px' }}>
             {/* Walk-ins */}
             <div
               style={{
@@ -769,6 +766,7 @@ export const DailyKpiView = () => {
 
             return (
               <div
+                className="stat-row stat-row-strip"
                 style={{
                   backgroundColor: '#FFFFFF',
                   borderRadius: isToneDown ? '8px' : '16px',

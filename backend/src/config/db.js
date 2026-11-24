@@ -22,6 +22,9 @@ const connectDB = async () => {
     const conn = await mongoose.connect(mongoUri, {
       serverSelectionTimeoutMS: 5000,
       connectTimeoutMS: 5000,
+      maxPoolSize: 8, // default 100 — a showroom CRM never needs that many sockets
+      minPoolSize: 0,
+      maxIdleTimeMS: 60000,
       ...(isLocal ? { directConnection: true } : {}),
     });
     const dbType = isLocal ? 'Local MongoDB' : 'MongoDB Atlas Cloud';

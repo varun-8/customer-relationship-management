@@ -31,6 +31,7 @@ import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { useToneDown } from '../../context/ToneDownContext';
 import { useToast } from '../../context/ToastContext';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
+import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
 export const FollowupSheetView = ({ onEditCustomer }) => {
   const { isToneDown } = useToneDown();
@@ -165,14 +166,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
   }, [activeTab, temperatureFilter, salespersonFilter]);
 
   // Real-time automatic synchronization: silently poll every 5 seconds so mobile updates reflect immediately
-  useEffect(() => {
-    const liveTimer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        fetchFollowups(true);
-      }
-    }, 5000);
-    return () => clearInterval(liveTimer);
-  }, [activeTab, temperatureFilter, salespersonFilter, search]);
+  useVisiblePolling(() => fetchFollowups(true), 10000, [activeTab, temperatureFilter, salespersonFilter, search]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -225,6 +219,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* 1. Top Executive Summary Metric Cards */}
       <div
+        className="stat-row"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
@@ -470,8 +465,8 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
             }}
           >
             <option value="all">All Executives</option>
-            {staffList.map((name) => (
-              <option key={name} value={name}>
+            {staffList.map((name, nameIdx) => (
+              <option key={`${name}-${nameIdx}`} value={name}>
                 {name}
               </option>
             ))}

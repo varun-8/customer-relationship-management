@@ -4,13 +4,32 @@ const LostSale = require('../models/LostSale');
 const SalesTarget = require('../models/SalesTarget');
 const User = require('../models/User');
 
-// Helper to format Date to 'YYYY-MM-DD'
+// Helper to format Date to 'YYYY-MM-DD' in the server's LOCAL timezone.
+// (toISOString() is UTC and returns "yesterday" for the first hours of an IST day.)
+const pad2 = (n) => String(n).padStart(2, '0');
+const localDateString = (dateObj) => `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}`;
 const toDateString = (d) => {
-  if (!d) return new Date().toISOString().split('T')[0];
+  if (!d) return localDateString(new Date());
+  // Plain 'YYYY-MM-DD' strings are already calendar dates: keep as-is
+  if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
   const dateObj = typeof d === 'string' ? new Date(d) : d;
-  if (isNaN(dateObj.getTime())) return new Date().toISOString().split('T')[0];
-  return dateObj.toISOString().split('T')[0];
+  if (isNaN(dateObj.getTime())) return localDateString(new Date());
+  return localDateString(dateObj);
 };
+
+const isValidMonth = (m) => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+const prevMonthOf = (m) => {
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(y, mo - 2, 1);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+};
+const daysInMonthOf = (m) => {
+  const [y, mo] = m.split('-').map(Number);
+  return new Date(y, mo, 0).getDate();
+};
+
+const OPEN_STATUS = (st) => st !== 'Order Confirmed' && st !== 'Lost';
+const IS_QUOTE = (c) => c.status === 'Quotation' || c.status === 'Negotiation' || c.quotationValue > 0;
 
 /**
  * Helper: Extract Customer fields safely whether Map or Object
@@ -46,12 +65,20 @@ const extractCustomerData = (customerDoc) => {
 exports.getDashboardMetrics = async (req, res) => {
   try {
     const { month } = req.query;
+    if (month && !isValidMonth(month)) {
+      return res.status(400).json({ success: false, message: 'Invalid month. Use YYYY-MM (for example 2026-11).' });
+    }
     const targetMonth = month || toDateString(new Date()).substring(0, 7); // 'YYYY-MM'
+    const prevMonth = prevMonthOf(targetMonth);
     const todayStr = toDateString(new Date());
 
     // 0. Fetch live active showroom users strictly from User collection (Single Source of Truth)
     const liveUsers = await User.find({ active: { $ne: false } }).select('name role').sort({ name: 1 }).lean();
-    const liveStaffNames = liveUsers.map((u) => u.name);
+    // The performance matrix is for sales executives: leave owner/admin accounts out (unless no employees exist yet)
+    // (Roles in existing databases include legacy values such as 'superadmin', so exclude by name instead of allow-listing.)
+    const NON_SALES_ROLES = ['owner', 'admin', 'superadmin'];
+    const salesUsers = liveUsers.filter((u) => !NON_SALES_ROLES.includes(String(u.role || '').toLowerCase()));
+    const liveStaffNames = [...new Set((salesUsers.length > 0 ? salesUsers : liveUsers).map((u) => u.name))];
 
     // 1. Fetch Sales Target config for the month
     let targetDoc = await SalesTarget.findOne({ month: targetMonth });
@@ -68,11 +95,23 @@ exports.getDashboardMetrics = async (req, res) => {
     const enableStaffTargets = targetDoc.enableStaffTargets !== false;
 
     // 2. Fetch all active customers, KPIs, and Lost Sales
-    const [allCustomers, allKpis, allLostSales] = await Promise.all([
+    const [allCustomers, allKpis, allLostSales, prevKpis] = await Promise.all([
       Customer.find({ status: { $ne: 'archived' } }).lean(),
       DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).lean(),
       LostSale.find({ dateString: { $regex: `^${targetMonth}` } }).lean(),
+      DailyKPI.find({ dateString: { $regex: `^${prevMonth}` } }).lean(),
     ]);
+
+    // Accumulators for the smarter-dashboard widgets
+    const daysInMonth = daysInMonthOf(targetMonth);
+    const dayBuckets = {}; // 'YYYY-MM-DD' -> { sales, orders, walkins }
+    for (let i = 1; i <= daysInMonth; i += 1) {
+      dayBuckets[`${targetMonth}-${pad2(i)}`] = { sales: 0, orders: 0, walkins: 0, kSales: 0, kOrders: 0, kWalkins: 0 };
+    }
+    const statusMap = {}; // open pipeline by status
+    const sourceMap = {}; // lead source performance for target month
+    const openDeals = [];
+    const prev = { sales: 0, orders: 0, walkins: 0, quotes: 0 };
 
     // 3. Process Customer records for the target month
     let monthActualSales = 0;
@@ -126,6 +165,21 @@ exports.getDashboardMetrics = async (req, res) => {
       const isThisMonth = cMonth === targetMonth;
 
       if (isThisMonth) {
+        const bucket = dayBuckets[c.entryDate];
+        if (bucket) {
+          bucket.walkins += 1;
+          if (c.status === 'Order Confirmed') {
+            bucket.orders += 1;
+            bucket.sales += c.orderValue || c.quotationValue || 0;
+          }
+        }
+        const src = c.leadSource || 'Unknown';
+        if (!sourceMap[src]) sourceMap[src] = { source: src, leads: 0, orders: 0, revenue: 0 };
+        sourceMap[src].leads += 1;
+        if (c.status === 'Order Confirmed') {
+          sourceMap[src].orders += 1;
+          sourceMap[src].revenue += c.orderValue || c.quotationValue || 0;
+        }
         monthWalkinsCount += 1;
         if (c.status === 'Quotation' || c.status === 'Negotiation' || c.quotationValue > 0) {
           monthQuotesCount += 1;
@@ -158,10 +212,35 @@ exports.getDashboardMetrics = async (req, res) => {
         }
       }
 
+      // Previous-month comparison (customer records)
+      if (cMonth === prevMonth) {
+        prev.walkins += 1;
+        if (IS_QUOTE(c)) prev.quotes += 1;
+        if (c.status === 'Order Confirmed') {
+          prev.orders += 1;
+          prev.sales += c.orderValue || c.quotationValue || 0;
+        }
+      }
+
       // Pipeline Intelligence (All open active deals in CRM regardless of entry month)
-      if (c.status !== 'Order Confirmed' && c.status !== 'Lost') {
+      if (OPEN_STATUS(c.status)) {
         const dealVal = c.quotationValue || 0;
         totalPipelineValue += dealVal;
+
+        if (!statusMap[c.status]) statusMap[c.status] = { status: c.status, count: 0, value: 0 };
+        statusMap[c.status].count += 1;
+        statusMap[c.status].value += dealVal;
+
+        openDeals.push({
+          customerId: c.customerId,
+          customerName: c.customerName,
+          phone: c.phone,
+          salesperson: c.salesperson,
+          status: c.status,
+          quotationValue: dealVal,
+          nextFollowUp: c.nextFollowUp,
+          requirement: c.requirement,
+        });
 
         // Hot Pipeline: Deals in Negotiation stage or budget >= 1 Lakh
         if (c.status === 'Negotiation' || dealVal >= 100000) {
@@ -206,6 +285,38 @@ exports.getDashboardMetrics = async (req, res) => {
     const finalWalkinsCount = Math.max(monthWalkinsCount, kpiTotalVisits);
     const finalQuotesCount = Math.max(monthQuotesCount, kpiTotalQuotes);
 
+    // Daily trend: take the higher of CRM-derived vs staff-entered KPI figures per day
+    allKpis.forEach((k) => {
+      const b = dayBuckets[k.dateString];
+      if (!b) return;
+      b.kSales += Number(k.salesValue) || 0;
+      b.kOrders += Number(k.ordersCount) || 0;
+      b.kWalkins += Number(k.walkins?.visits) || 0;
+    });
+    const dailyTrend = Object.keys(dayBuckets).sort().map((date) => {
+      const b = dayBuckets[date];
+      return {
+        date,
+        sales: Math.max(b.sales, b.kSales),
+        orders: Math.max(b.orders, b.kOrders),
+        walkins: Math.max(b.walkins, b.kWalkins),
+      };
+    });
+
+    // Previous month: prefer the larger of CRM-derived and KPI-entered totals (same rule as the current month)
+    const prevKpiSales = prevKpis.reduce((a, k) => a + (Number(k.salesValue) || 0), 0);
+    const prevKpiOrders = prevKpis.reduce((a, k) => a + (Number(k.ordersCount) || 0), 0);
+    const prevKpiVisits = prevKpis.reduce((a, k) => a + (Number(k.walkins?.visits) || 0), 0);
+    const prevKpiQuotes = prevKpis.reduce((a, k) => a + (Number(k.walkins?.quotes) || 0), 0);
+    const previous = {
+      month: prevMonth,
+      actualSales: Math.max(prev.sales, prevKpiSales),
+      orders: Math.max(prev.orders, prevKpiOrders),
+      walkins: Math.max(prev.walkins, prevKpiVisits),
+      quotations: Math.max(prev.quotes, prevKpiQuotes),
+    };
+    previous.conversionRate = previous.walkins > 0 ? Number(((previous.orders / previous.walkins) * 100).toFixed(1)) : 0;
+
     // Compute Rates
     const salesTarget = targetDoc.showroomTarget || 2500000;
     const achievementPercent = salesTarget > 0 ? Number(((finalActualSales / salesTarget) * 100).toFixed(1)) : 0;
@@ -238,6 +349,38 @@ exports.getDashboardMetrics = async (req, res) => {
       };
     }).sort((a, b) => b.sales - a.sales);
 
+    // Forecast (only meaningful for the month in progress)
+    const isCurrentMonth = targetMonth === todayStr.substring(0, 7);
+    const isPastMonth = targetMonth < todayStr.substring(0, 7);
+    const daysElapsed = isCurrentMonth ? Math.max(1, Number(todayStr.substring(8, 10))) : (isPastMonth ? daysInMonth : 0);
+    const projectedSales = daysElapsed > 0 ? Math.round((finalActualSales / daysElapsed) * daysInMonth) : 0;
+    const daysLeft = isCurrentMonth ? Math.max(0, daysInMonth - daysElapsed) : 0;
+    const remainingToTarget = Math.max(0, salesTarget - finalActualSales);
+    const forecast = {
+      isCurrentMonth,
+      daysInMonth,
+      daysElapsed,
+      daysLeft,
+      projectedSales,
+      projectedAchievement: salesTarget > 0 ? Number(((projectedSales / salesTarget) * 100).toFixed(1)) : 0,
+      remainingToTarget,
+      requiredDailyRate: daysLeft > 0 ? Math.round(remainingToTarget / daysLeft) : 0,
+      currentDailyRate: daysElapsed > 0 ? Math.round(finalActualSales / daysElapsed) : 0,
+    };
+
+    const statusBreakdown = Object.values(statusMap).sort((a, b) => b.count - a.count);
+    const leadSources = Object.values(sourceMap).sort((a, b) => b.leads - a.leads).slice(0, 8);
+    const topOpportunities = openDeals.sort((a, b) => b.quotationValue - a.quotationValue).slice(0, 5);
+
+    const reasonMap = {};
+    allLostSales.forEach((l) => {
+      const r = (l.lostReason || 'Not specified').trim() || 'Not specified';
+      if (!reasonMap[r]) reasonMap[r] = { reason: r, count: 0, value: 0 };
+      reasonMap[r].count += 1;
+      reasonMap[r].value += Number(l.quoteValue) || 0;
+    });
+    const lostReasons = Object.values(reasonMap).sort((a, b) => b.count - a.count).slice(0, 5);
+
     // Sort overdue follow-ups by urgency (most overdue first)
     overdueFollowupList.sort((a, b) => b.daysOverdue - a.daysOverdue);
 
@@ -265,8 +408,22 @@ exports.getDashboardMetrics = async (req, res) => {
           hotPipelineValue,
           averageBillValue,
         },
+        previous,
+        forecast,
+        dailyTrend,
+        statusBreakdown,
+        leadSources,
+        topOpportunities,
+        lostReasons,
+        // Full totals so the UI can offer "View all" when a panel is capped at 5
+        counts: {
+          overdue: overdueFollowupList.length,
+          wins: recentDealWins.length,
+          openDeals: openDeals.length,
+        },
+        generatedAt: new Date().toISOString(),
         salespersonPerformance,
-        overdueFollowupsList: overdueFollowupList.slice(0, 6),
+        overdueFollowupsList: overdueFollowupList.slice(0, 5),
         recentDealWins: recentDealWins.slice(0, 5),
         lostSalesSummary: {
           totalLostDeals: allLostSales.length,

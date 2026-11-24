@@ -1,6 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, NativeModules } from 'react-native';
 
+// Real app version, kept in sync with the repo root by scripts/version.js
+let APP_VERSION = '1.0.0';
+try {
+  APP_VERSION = require('../../app.json').expo.version || APP_VERSION;
+} catch (e) {}
+export { APP_VERSION };
+
 const HOST_STORAGE_KEY = 'vasantham_api_host_url';
 const TOKEN_KEY = 'vasantham_mobile_jwt';
 const USER_STORAGE_KEY = 'vasantham_mobile_user';
@@ -377,7 +384,7 @@ export const apiClient = {
           deviceId,
           deviceName,
           platform: Platform.OS || 'android',
-          appVersion: '1.0.0',
+          appVersion: APP_VERSION,
           userProfile: userProfile ? {
             name: userProfile.name,
             role: userProfile.role,
@@ -673,7 +680,9 @@ export const apiClient = {
   },
 
   // Fetch active form configuration live from server
-  async getActiveForm() {
+  // `strict` = return null on network failure instead of FALLBACK_SCHEMA, so background syncs
+  // never overwrite a good live schema with the offline fallback.
+  async getActiveForm(strict = false) {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
@@ -690,17 +699,19 @@ export const apiClient = {
       }
     } catch (e) {}
 
-    return FALLBACK_SCHEMA;
+    return strict ? null : FALLBACK_SCHEMA;
   },
 
   // Fetch customers list LIVE from server (no local cache)
+  // Returns `null` when the server cannot be reached (so callers keep their current list and
+  // can show the offline state) and an array (possibly empty) on a successful response.
   async getCustomers(search = '') {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       const res = await fetch(`${base}/customers?search=${encodeURIComponent(search)}&limit=500`, { headers, signal: controller.signal });
       clearTimeout(timeoutId);
@@ -709,9 +720,9 @@ export const apiClient = {
       if (data.success && Array.isArray(data.data)) {
         return data.data;
       }
-      return [];
+      return null;
     } catch (e) {
-      return [];
+      return null;
     }
   },
 
@@ -760,7 +771,7 @@ export const apiClient = {
   },
 
   // Fetch dynamic branding & logo LIVE from server
-  async getBranding() {
+  async getBranding(strict = false) {
     try {
       const base = await this.getApiBase();
       const controller = new AbortController();
@@ -775,6 +786,7 @@ export const apiClient = {
       }
     } catch (e) {}
 
+    if (strict) return null;
     return {
       appName: 'Vasantham CRM',
       appShortName: 'Vasantham',

@@ -26,7 +26,6 @@ import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useToneDown } from '../../context/ToneDownContext';
-import { generatePdfReport, exportToCSV } from '../../utils/reportPdfGenerator';
 import { AiLostSalesReportModal } from '../lost-sales/AiLostSalesReportModal';
 
 
@@ -696,7 +695,7 @@ export const ReportsView = () => {
   ]);
 
   // Handle PDF Export / Print / Download
-  const handleGeneratePdf = (actionType = 'download') => {
+  const handleGeneratePdf = async (actionType = 'download') => {
     const activeReport = REPORT_TYPES.find((r) => r.id === activeReportId);
     if (!activeReport) return;
 
@@ -716,6 +715,8 @@ export const ReportsView = () => {
       .filter(Boolean)
       .join(' | ');
 
+    // Lazy-load jsPDF (~400KB) only when a PDF is actually requested
+    const { generatePdfReport } = await import('../../utils/reportPdfGenerator');
     generatePdfReport({
       reportTitle: activeReport.label,
       subtitle: activeReport.desc,
@@ -733,13 +734,14 @@ export const ReportsView = () => {
   };
 
   // Handle CSV Export
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
     const activeReport = REPORT_TYPES.find((r) => r.id === activeReportId);
     if (!activeReport || reportConfig.rows.length === 0) {
       toast.warning('No records to export.');
       return;
     }
 
+    const { exportToCSV } = await import('../../utils/reportPdfGenerator');
     exportToCSV(
       reportConfig.columns,
       reportConfig.rows,

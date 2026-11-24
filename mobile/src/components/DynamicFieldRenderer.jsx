@@ -10,6 +10,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { toLocalDateStr } from '../utils/date';
 
 // Helper: Indian currency words preview (e.g. 150000 -> "₹ 1.50 Lakhs")
 const formatIndianCurrencyWords = (num) => {
@@ -123,13 +124,13 @@ function MobileCalendarModal({ visible, value, onSelect, onClose }) {
   const handleQuickPreset = (offsetDays) => {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
-    const formatted = d.toISOString().split('T')[0];
+    const formatted = toLocalDateStr(d);
     setSelectedDate(formatted);
     onSelect(formatted);
     onClose();
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = toLocalDateStr();
 
   const calendarCells = [];
   for (let i = 0; i < firstDay; i++) {
@@ -761,10 +762,10 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
       case 'datetime': {
         const setQuickDate = (daysAhead) => {
           const target = new Date(Date.now() + daysAhead * 86400000);
-          handleChange(target.toISOString().split('T')[0]);
+          handleChange(toLocalDateStr(target));
         };
 
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = toLocalDateStr();
         const readableDate = formatReadableDate(value);
 
         return (
@@ -1286,7 +1287,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 13.5,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#1E293B',
     letterSpacing: -0.1,
   },
@@ -1312,13 +1313,13 @@ const styles = StyleSheet.create({
 
   // Standard Text Input
   inputContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBFCFE',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderColor: '#DDE5F0',
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: Platform.OS === 'ios' ? 12 : 9,
-    minHeight: 46,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -1326,6 +1327,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderColor: '#0F766E',
     borderWidth: 1.5,
+    shadowColor: '#0F766E',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 2,
   },
   inputContainerError: {
     borderColor: '#EF4444',
@@ -1384,11 +1390,11 @@ const styles = StyleSheet.create({
 
   // Currency
   currencyInputBox: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBFCFE',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    minHeight: 46,
+    borderColor: '#DDE5F0',
+    borderRadius: 12,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
   },

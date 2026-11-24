@@ -220,6 +220,7 @@ export const LostSalesView = ({ onNavigateTab }) => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', animation: 'tabFadeInUp 0.3s ease' }}>
       {/* 1. Minimalist Executive Metric Scorecards */}
       <div
+        className="stat-row"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
@@ -618,8 +619,8 @@ export const LostSalesView = ({ onNavigateTab }) => {
             }}
           >
             <option value="all">All Sales Executives</option>
-            {staffList.map((name) => (
-              <option key={name} value={name}>
+            {staffList.map((name, nameIdx) => (
+              <option key={`${name}-${nameIdx}`} value={name}>
                 👤 {name}
               </option>
             ))}

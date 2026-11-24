@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../../services/api';
+import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
 export const MobilePairingView = ({ isModal = false, onClose = null }) => {
   const [loading, setLoading] = useState(true);
@@ -82,13 +83,9 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
   useEffect(() => {
     fetchPairingInfo();
     fetchConnectedDevices();
-
-    const pollInterval = setInterval(() => {
-      fetchConnectedDevices();
-    }, 3000);
-
-    return () => clearInterval(pollInterval);
   }, []);
+
+  useVisiblePolling(fetchConnectedDevices, 4000);
 
   const currentApiUrl = `http://${selectedIp || '127.0.0.1'}:${customPort || 5000}/api`;
 

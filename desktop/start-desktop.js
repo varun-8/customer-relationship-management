@@ -179,15 +179,18 @@ async function main() {
   // 3. Launch Native Desktop Application Window (Electron EXE / WebView View)
   console.log('🖥️  [3/3] Opening Native Desktop Window (EXE / WebView Mode)...');
   
+  const electronEnv = {
+    ...process.env,
+    NODE_ENV: 'development',
+    VITE_DEV_SERVER_URL: 'http://localhost:5173',
+  };
+  delete electronEnv.ELECTRON_RUN_AS_NODE;
+
   const electronProc = spawn(/^win/.test(process.platform) ? 'npx.cmd' : 'npx', ['electron', '.'], {
     cwd: DESKTOP_DIR,
     stdio: 'inherit',
     shell: true,
-    env: {
-      ...process.env,
-      NODE_ENV: 'development',
-      VITE_DEV_SERVER_URL: 'http://localhost:5173',
-    },
+    env: electronEnv,
   });
   processes.push(electronProc);
 

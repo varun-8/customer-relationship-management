@@ -14,6 +14,10 @@ const settingsRoutes = require('./routes/settingsRoutes');
 const backupRoutes = require('./routes/backupRoutes');
 const aiReportRoutes = require('./routes/aiReportRoutes');
 
+const APP_VERSION = (() => {
+  try { return require('../package.json').version; } catch (e) { return '0.0.0'; }
+})();
+
 const app = express();
 
 // Middleware
@@ -40,6 +44,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'online',
     online: true,
+    version: APP_VERSION,
     dbConnected: mongoose.connection.readyState === 1,
     service: 'Vasantham Tiles & Sanitary Wares CRM Backend',
     timestamp: new Date(),
