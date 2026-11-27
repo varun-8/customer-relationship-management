@@ -1081,21 +1081,7 @@ export const ReportsView = () => {
         </div>
       </div>
 
-      {/* 3. Live Summary Metric Cards */}
-      {reportConfig.summaryCards?.length > 0 && (
-        <div className="stat-row report-stat-cards">
-          {reportConfig.summaryCards.map((card, idx) => (
-            <div key={idx} className="report-stat-card">
-              <div className="stat-card-label">{card.label}</div>
-              <div className="stat-card-value" style={{ color: card.color || '#0F172A' }}>
-                {card.value}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 4. Compact Export Action Bar */}
+      {/* 3. Compact Export Action Bar */}
       <div className="reports-action-bar">
         <div className="action-bar-left">
           <span className="record-count-pill">
