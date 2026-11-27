@@ -370,7 +370,7 @@ export const FormBuilderView = () => {
             boxShadow: '0 4px 15px rgba(0, 0, 0, 0.03)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '20px' }}>
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
                 Customer Form Canvas ({fields.length} Fields)

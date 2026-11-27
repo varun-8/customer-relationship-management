@@ -39,15 +39,18 @@ export const AiReportPromptModal = ({ promptInfo, onGenerate, onDismiss }) => {
     >
       <div
         className="modal-card"
+        role="dialog"
+        aria-modal="true"
         style={{
           position: 'relative',
           maxWidth: '820px',
           width: '95%',
+          maxHeight: '92vh',
+          overflowY: 'auto',
           backgroundColor: '#FFFFFF',
           borderRadius: '20px',
           border: '1px solid #E2E8F0',
           boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.35)',
-          overflow: 'hidden',
           color: '#0F172A',
         }}
         onClick={(e) => e.stopPropagation()}

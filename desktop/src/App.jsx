@@ -123,11 +123,17 @@ const MainAppContent = () => {
     }
   };
 
-  // Fast initial app loading transition
+  // Fast initial app loading transition + slow-boot recovery controls
   useEffect(() => {
     if (!authLoading) {
       setInitialLoading(false);
+      setLoadTakingLong(false);
+      return;
     }
+    const timer = setTimeout(() => {
+      setLoadTakingLong(true);
+    }, 4500);
+    return () => clearTimeout(timer);
   }, [authLoading]);
 
   const verifyServerConnection = useCallback(async (isManualRetry = false) => {

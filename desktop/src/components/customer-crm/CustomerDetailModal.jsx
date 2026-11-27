@@ -213,8 +213,8 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
         width: '100vw',
         height: '100vh',
         backgroundColor: 'rgba(15, 23, 42, 0.72)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
+        backdropFilter: 'blur(4px)',
+        WebkitBackdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -226,6 +226,8 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
     >
       <div
         className="modal-card"
+        role="dialog"
+        aria-modal="true"
         style={{
           maxWidth: '1080px',
           width: '92vw',
