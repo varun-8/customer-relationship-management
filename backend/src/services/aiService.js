@@ -273,6 +273,25 @@ function aggregateLostSalesData(lostSales = []) {
       ? Math.round(allPriceDiffs.reduce((a, b) => a + b, 0) / allPriceDiffs.length)
       : 0;
 
+  // Lost deals by customer type (e.g. Architect, Contractor, Retail)
+  const lostCustomerTypeMap = {};
+  lostSales.forEach((s) => {
+    const ct = s.customerType || 'Direct Client';
+    if (!lostCustomerTypeMap[ct]) {
+      lostCustomerTypeMap[ct] = { count: 0, totalValue: 0 };
+    }
+    lostCustomerTypeMap[ct].count += 1;
+    lostCustomerTypeMap[ct].totalValue += Number(s.quoteValue) || 0;
+  });
+  const lostByCustomerType = Object.entries(lostCustomerTypeMap)
+    .map(([customerType, data]) => ({
+      customerType,
+      count: data.count,
+      totalLostValue: data.totalValue,
+      sharePct: totalLostValue > 0 ? `${Math.round((data.totalValue / totalLostValue) * 100)}%` : '0%',
+    }))
+    .sort((a, b) => b.totalLostValue - a.totalLostValue);
+
   // Extract qualitative feedback themes without personal info
   const qualitativeFeedback = lostSales
     .filter((s) => s.notes && String(s.notes).trim().length > 3)
@@ -289,6 +308,7 @@ function aggregateLostSalesData(lostSales = []) {
     reasonsBreakdown,
     competitorBreakdown,
     productBreakdown,
+    lostByCustomerType,
     salespersonStats,
     avgOverallPriceGap,
     qualitativeFeedback,
@@ -303,16 +323,20 @@ function aggregateShowroomBusinessData({
   customers = [],
   lostSales = [],
   target = null,
+  prevPeriod = null,
+  prevKpis = [],
+  prevLostSales = [],
   reportType = 'monthly',
   period,
 }) {
-  // 1. KPI aggregates (Revenue, Orders, Walkins, Quotes, Followups)
+  // 1. KPI aggregates (Revenue, Orders, Walkins, Quotes, Followups, Engineer Calls)
   let totalRevenue = 0;
   let totalOrders = 0;
   let totalWalkins = 0;
   let totalQuotes = 0;
   let totalFollowups = 0;
   let repeatCustomersCount = 0;
+  let totalEngineerCalls = 0;
   const staffKpiMap = {};
 
   kpis.forEach((k) => {
@@ -322,6 +346,7 @@ function aggregateShowroomBusinessData({
     const quotes = Number(k.walkins?.quotes) || 0;
     const followups = Number(k.followUpsCount) || 0;
     const repeats = Number(k.oldCustomersCount) || 0;
+    const engCalls = Number(k.engineerCallsCount) || (k.engineerCalls ? 1 : 0);
 
     totalRevenue += rev;
     totalOrders += ords;
@@ -329,6 +354,7 @@ function aggregateShowroomBusinessData({
     totalQuotes += quotes;
     totalFollowups += followups;
     repeatCustomersCount += repeats;
+    totalEngineerCalls += engCalls;
 
     const sName = k.staffName || 'Unassigned';
     if (!staffKpiMap[sName]) {
@@ -350,36 +376,102 @@ function aggregateShowroomBusinessData({
   const targetRevenue = (target && Number(target.showroomTarget)) || defaultTarget;
   const targetAchievementPct = targetRevenue > 0 ? Math.round((totalRevenue / targetRevenue) * 100) : 0;
 
-  // 2. Customer Inquiries Breakdown
+  // 2. Customer Inquiries, Pipeline Value, Overdue Follow-ups & Product Demand
   const customerTypeMap = {};
   const customerStatusMap = {};
+  const customerRequirementsMap = {};
+  let openPipelineValue = 0;
+  let openPipelineCount = 0;
+  let overdueFollowupsCount = 0;
+  const todayStr = new Date().toISOString().substring(0, 10);
+
   customers.forEach((c) => {
     const d = c.data || {};
     const cType = d.customerType || c.customerType || 'Retail Homeowner';
     const cStatus = d.status || c.status || 'Active';
     customerTypeMap[cType] = (customerTypeMap[cType] || 0) + 1;
     customerStatusMap[cStatus] = (customerStatusMap[cStatus] || 0) + 1;
+
+    const lowerStatus = String(cStatus).toLowerCase();
+    const isClosed =
+      lowerStatus.includes('confirm') ||
+      lowerStatus.includes('won') ||
+      lowerStatus.includes('lost') ||
+      lowerStatus.includes('drop') ||
+      lowerStatus.includes('cancel');
+
+    const estVal = Number(d.estimatedValue || d.quoteValue || d.quotationValue || 0);
+    if (!isClosed) {
+      openPipelineCount += 1;
+      if (estVal > 0) openPipelineValue += estVal;
+      if (d.nextFollowUp && String(d.nextFollowUp).substring(0, 10) < todayStr) {
+        overdueFollowupsCount += 1;
+      }
+    }
+
+    const reqRaw = d.requirements || d.requirement || d.products;
+    const reqList = Array.isArray(reqRaw) ? reqRaw : reqRaw ? [reqRaw] : [];
+    reqList.forEach((r) => {
+      const label = String(r).trim();
+      if (label) customerRequirementsMap[label] = (customerRequirementsMap[label] || 0) + 1;
+    });
   });
 
   // 3. Lost Sales Breakdown (using existing helper)
   const lostSummary = aggregateLostSalesData(lostSales);
 
-  // 4. Staff Performance merged
+  // 4. Staff Performance merged with individual targets
+  const staffTargetLookup = {};
+  if (target && Array.isArray(target.staffTargets)) {
+    target.staffTargets.forEach((st) => {
+      if (st.staffName) staffTargetLookup[st.staffName.toLowerCase()] = Number(st.target) || 0;
+    });
+  }
+
   const staffPerformance = Object.entries(staffKpiMap).map(([name, data]) => {
     const lostByStaff = lostSales.filter((s) => s.salesperson === name);
     const lostRev = lostByStaff.reduce((sum, s) => sum + (Number(s.quoteValue) || 0), 0);
     const convPct = data.visits > 0 ? Math.round((data.orders / data.visits) * 100) : 0;
+    const staffTarget = staffTargetLookup[name.toLowerCase()] || 0;
+    const targetPct = staffTarget > 0 ? `${Math.round((data.revenue / staffTarget) * 100)}%` : null;
     return {
       staffName: name,
       walkinVisits: data.visits,
       quotesGiven: data.quotes,
       ordersClosed: data.orders,
       revenueGenerated: data.revenue,
+      ...(staffTarget > 0 ? { targetRevenue: staffTarget, targetAchievementPct: targetPct } : {}),
       lostDeals: lostByStaff.length,
       lostRevenue: lostRev,
       conversionRate: `${convPct}%`,
     };
   });
+
+  // 5. Previous Period Comparison (MoM / YoY delta)
+  let previousPeriodComparison = null;
+  if (prevPeriod && (prevKpis.length > 0 || prevLostSales.length > 0)) {
+    let prevRevenue = 0;
+    let prevWalkins = 0;
+    let prevOrders = 0;
+    prevKpis.forEach((k) => {
+      prevRevenue += Number(k.salesValue) || 0;
+      prevWalkins += Number(k.walkins?.visits) || 0;
+      prevOrders += Number(k.ordersCount) || Number(k.walkins?.orders) || 0;
+    });
+    const prevLostValue = prevLostSales.reduce((s, l) => s + (Number(l.quoteValue) || 0), 0);
+    const prevConv = prevWalkins > 0 ? ((prevOrders / prevWalkins) * 100).toFixed(1) : '0.0';
+    const revDeltaPct = prevRevenue > 0 ? Math.round(((totalRevenue - prevRevenue) / prevRevenue) * 100) : null;
+    previousPeriodComparison = {
+      prevPeriod,
+      prevRevenue,
+      revenueDeltaPct: revDeltaPct !== null ? `${revDeltaPct >= 0 ? '+' : ''}${revDeltaPct}%` : 'N/A',
+      prevWalkins,
+      prevOrders,
+      prevConversionRate: `${prevConv}%`,
+      prevLostDeals: prevLostSales.length,
+      prevLostValue,
+    };
+  }
 
   return {
     period,
@@ -393,14 +485,20 @@ function aggregateShowroomBusinessData({
     totalQuotes,
     totalFollowups,
     repeatCustomersCount,
+    totalEngineerCalls,
     visitToQuoteRate: `${visitToQuoteRate}%`,
     quoteToOrderRate: `${quoteToOrderRate}%`,
     overallConversionRate: `${overallConversionRate}%`,
     totalCustomerInquiries: customers.length,
+    openPipelineCount,
+    openPipelineValue,
+    overdueFollowupsCount,
     customerTypeBreakdown: customerTypeMap,
     customerStatusBreakdown: customerStatusMap,
+    customerRequirements: customerRequirementsMap,
     lostSalesSummary: lostSummary,
     staffPerformance,
+    previousPeriodComparison,
   };
 }
 
@@ -412,6 +510,9 @@ async function generateComprehensiveAiReport({
   customers = [],
   lostSales = [],
   target = null,
+  prevPeriod = null,
+  prevKpis = [],
+  prevLostSales = [],
   reportType = 'monthly',
   period,
 }) {
@@ -450,6 +551,9 @@ async function generateComprehensiveAiReport({
     customers,
     lostSales,
     target,
+    prevPeriod,
+    prevKpis,
+    prevLostSales,
     reportType,
     period,
   });
@@ -475,7 +579,12 @@ CRITICAL TONE & FORMAT RULES:
    - Emphasize speed-to-quote (under 90-minute digital WhatsApp quote dispatch with itemized wastage).
    - Address Mason / Plumber trade dynamics with ethical loyalty and technical laying guarantees.
 4. STRICT PRIVACY: Never mention individual customer names or phone numbers.
-5. STRICT JSON OUTPUT: Return strictly valid, parseable JSON matching the exact schema specified below.`;
+5. STRICT DATA GROUNDING: Only cite numbers, percentages, competitor names, and product categories that appear in the dataset below. Never invent or guess missing metrics.
+6. STRICT JSON OUTPUT: Return strictly valid, parseable JSON matching the exact schema specified below.`;
+
+  const prevCompareText = summary.previousPeriodComparison
+    ? `\n- Previous Period (${summary.previousPeriodComparison.prevPeriod}) Comparison: Revenue ₹${summary.previousPeriodComparison.prevRevenue.toLocaleString('en-IN')} (${summary.previousPeriodComparison.revenueDeltaPct}), Walk-ins ${summary.previousPeriodComparison.prevWalkins}, Conv ${summary.previousPeriodComparison.prevConversionRate}, Lost Value ₹${summary.previousPeriodComparison.prevLostValue.toLocaleString('en-IN')}`
+    : '';
 
   const userPrompt = `Generate the ${periodLabel} using this compact showroom operational dataset:
 
@@ -484,24 +593,31 @@ CRITICAL TONE & FORMAT RULES:
 - Sales Target: ₹${summary.targetRevenue.toLocaleString('en-IN')} (Achievement: ${summary.targetAchievementPct}%)
 - Total Orders Closed: ${summary.totalOrders} (Avg Order Value: ₹${summary.avgOrderValue.toLocaleString('en-IN')})
 - Walk-in Visits: ${summary.totalWalkins}
-- Quotations Given: ${summary.totalQuotes} (Visit-to-Quote: ${summary.visitToQuoteRate})
+- Quotations Given: ${summary.totalQuotes} (Visit-to-Quote: ${summary.visitToQuoteRate}, Quote-to-Order: ${summary.quoteToOrderRate})
 - Overall Walk-in Conversion: ${summary.overallConversionRate}
 - Customer Follow-ups Logged: ${summary.totalFollowups}
 - Repeat Customers Welcomed: ${summary.repeatCustomersCount}
+- Engineer / Contractor Calls Logged: ${summary.totalEngineerCalls}${prevCompareText}
 
-=== 2. CUSTOMER LEADS & INQUIRIES (${summary.totalCustomerInquiries} Total) ===
+=== 2. CUSTOMER LEADS, PIPELINE & DEMAND (${summary.totalCustomerInquiries} Total) ===
 - Customer Types: ${JSON.stringify(summary.customerTypeBreakdown)}
 - Pipeline Status: ${JSON.stringify(summary.customerStatusBreakdown)}
+- Open Pipeline: ${summary.openPipelineCount} active deals (Est. Value: ₹${summary.openPipelineValue.toLocaleString('en-IN')})
+- Overdue Follow-ups: ${summary.overdueFollowupsCount} open leads past nextFollowUp date
+- Product Demand Mix: ${JSON.stringify(summary.customerRequirements)}
 
 === 3. COMPETITIVE LEAKAGE & LOST DEALS ===
 - Total Lost Deals: ${summary.lostSalesSummary.totalDeals}
-- Total Lost Revenue Exposure: ₹${summary.lostSummary?.totalLostValue ? summary.lostSummary.totalLostValue.toLocaleString('en-IN') : summary.lostSalesSummary.totalLostValue.toLocaleString('en-IN')}
+- Total Lost Revenue Exposure: ₹${summary.lostSalesSummary.totalLostValue.toLocaleString('en-IN')}
 - Top Drop Reason: ${summary.lostSalesSummary.topLostReason}
 - Chief Competitor: ${summary.lostSalesSummary.topCompetitor}
 - Average Price Gap on Lost Deals: ₹${summary.lostSalesSummary.avgOverallPriceGap.toLocaleString('en-IN')}
+- Lost Deal Tiers: High (>₹1L): ${summary.lostSalesSummary.dealTiers.highValue.count} (₹${summary.lostSalesSummary.dealTiers.highValue.totalValue.toLocaleString('en-IN')}), Mid (₹35k-1L): ${summary.lostSalesSummary.dealTiers.midValue.count} (₹${summary.lostSalesSummary.dealTiers.midValue.totalValue.toLocaleString('en-IN')}), Retail (<₹35k): ${summary.lostSalesSummary.dealTiers.retailValue.count} (₹${summary.lostSalesSummary.dealTiers.retailValue.totalValue.toLocaleString('en-IN')})
+- Lost by Customer Type: ${JSON.stringify(summary.lostSalesSummary.lostByCustomerType)}
 - Root Causes Breakdown: ${JSON.stringify(summary.lostSalesSummary.reasonsBreakdown.slice(0, 5))}
 - Competitors Breakdown: ${JSON.stringify(summary.lostSalesSummary.competitorBreakdown.slice(0, 5))}
 - Product Categories Lost: ${JSON.stringify(summary.lostSalesSummary.productBreakdown.slice(0, 5))}
+- Anonymized Floor Notes (Sample): ${JSON.stringify(summary.lostSalesSummary.qualitativeFeedback.slice(0, 12))}
 
 === 4. STAFF PERFORMANCE SNAPSHOT ===
 ${JSON.stringify(summary.staffPerformance, null, 2)}
@@ -649,6 +765,7 @@ Return a pure JSON object adhering strictly to this schema:
         temperature: 0.3,
         topP: 0.9,
         maxOutputTokens: 8192,
+        responseMimeType: 'application/json',
       },
     };
 
@@ -840,6 +957,9 @@ function buildChatGPTWebPrompt({
   customers = [],
   lostSales = [],
   target = null,
+  prevPeriod = null,
+  prevKpis = [],
+  prevLostSales = [],
   reportType = 'monthly',
   period,
 }) {
@@ -848,6 +968,9 @@ function buildChatGPTWebPrompt({
     customers,
     lostSales,
     target,
+    prevPeriod,
+    prevKpis,
+    prevLostSales,
     reportType,
     period,
   });
@@ -896,15 +1019,17 @@ Use **CLEAR, SIMPLE WORDS** with a vibrant, modern layout:
 - **Total Revenue:** ₹${summary.totalRevenue.toLocaleString('en-IN')} / Target: ₹${summary.targetRevenue.toLocaleString('en-IN')} (${summary.targetAchievementPct}% achieved)
 - **Closed Orders:** ${summary.totalOrders} (Average Order Value: ₹${summary.avgOrderValue.toLocaleString('en-IN')})
 - **Walk-in Customer Visits:** ${summary.totalWalkins}
-- **Quotations Issued:** ${summary.totalQuotes} (Visit-to-Quote Rate: ${summary.visitToQuoteRate})
+- **Quotations Issued:** ${summary.totalQuotes} (Visit-to-Quote: ${summary.visitToQuoteRate} | Quote-to-Order: ${summary.quoteToOrderRate})
 - **Overall Walk-in Conversion:** ${summary.overallConversionRate}
-- **Follow-up Calls / Visits:** ${summary.totalFollowups}
+- **Follow-up Calls / Visits:** ${summary.totalFollowups} | **Engineer / Contractor Calls:** ${summary.totalEngineerCalls}
 - **Repeat Customers:** ${summary.repeatCustomersCount}
-- **Customer Inquiries Logged:** ${summary.totalCustomerInquiries}
+- **Customer Inquiries Logged:** ${summary.totalCustomerInquiries}${summary.previousPeriodComparison ? `\n- **Trend vs ${summary.previousPeriodComparison.prevPeriod}:** Revenue ₹${summary.previousPeriodComparison.prevRevenue.toLocaleString('en-IN')} (${summary.previousPeriodComparison.revenueDeltaPct}), Conv ${summary.previousPeriodComparison.prevConversionRate}, Lost Value ₹${summary.previousPeriodComparison.prevLostValue.toLocaleString('en-IN')}` : ''}
 
-#### 2. 👥 Customer Lead Types & Pipeline:
+#### 2. 👥 Customer Lead Types, Pipeline & Product Demand:
 - Customer Types: ${Object.entries(summary.customerTypeBreakdown).map(([k, v]) => `${k} (${v})`).join(', ') || 'Retail Homeowners'}
 - Deal Stages: ${Object.entries(summary.customerStatusBreakdown).map(([k, v]) => `${k} (${v})`).join(', ') || 'Active'}
+- Open Pipeline: ${summary.openPipelineCount} active leads (Est. Value: ₹${summary.openPipelineValue.toLocaleString('en-IN')}) | **Overdue Follow-ups:** ${summary.overdueFollowupsCount}
+- Product Demand Mix: ${Object.entries(summary.customerRequirements).map(([k, v]) => `${k} (${v})`).join(', ') || 'Not specified'}
 
 #### 3. 📉 Lost Sales & Competitive Leakage:
 - **Total Lost Deals:** ${summary.lostSalesSummary.totalDeals}
@@ -912,6 +1037,8 @@ Use **CLEAR, SIMPLE WORDS** with a vibrant, modern layout:
 - **Top Loss Reason:** ${summary.lostSalesSummary.topLostReason}
 - **Chief Competitor:** ${summary.lostSalesSummary.topCompetitor}
 - **Average Price Undercut:** ₹${summary.lostSalesSummary.avgOverallPriceGap.toLocaleString('en-IN')}
+- **Deal Size Tiers:** High (>₹1L): ${summary.lostSalesSummary.dealTiers.highValue.count} (₹${summary.lostSalesSummary.dealTiers.highValue.totalValue.toLocaleString('en-IN')}) | Mid (₹35k-1L): ${summary.lostSalesSummary.dealTiers.midValue.count} (₹${summary.lostSalesSummary.dealTiers.midValue.totalValue.toLocaleString('en-IN')}) | Retail (<₹35k): ${summary.lostSalesSummary.dealTiers.retailValue.count} (₹${summary.lostSalesSummary.dealTiers.retailValue.totalValue.toLocaleString('en-IN')})
+${summary.lostSalesSummary.lostByCustomerType.length > 0 ? `- **Lost by Customer Type:** ${summary.lostSalesSummary.lostByCustomerType.map((c) => `${c.customerType}: ${c.count} (₹${c.totalLostValue.toLocaleString('en-IN')}, ${c.sharePct})`).join(' | ')}\n` : ''}${summary.lostSalesSummary.qualitativeFeedback.length > 0 ? `- **Anonymized Floor Notes:** ${summary.lostSalesSummary.qualitativeFeedback.slice(0, 10).map((n) => `"${n}"`).join('; ')}\n` : ''}
 
 ${summary.lostSalesSummary.reasonsBreakdown.length > 0 ? `| Primary Drop Reason | Deals | Value Lost | % Share |\n|---|---|---|---|\n${reasonsTable}\n` : ''}
 ${summary.lostSalesSummary.competitorBreakdown.length > 0 ? `| Competing Dealer | Deals Won | Value Lost | Avg Price Gap |\n|---|---|---|---|\n${competitorTable}\n` : ''}

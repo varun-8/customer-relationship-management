@@ -56,6 +56,75 @@ exports.getReportStatus = async (req, res) => {
 };
 
 /**
+ * Compute the immediately preceding period string ('YYYY-MM' -> prev month, 'YYYY' -> prev year)
+ */
+function getPreviousPeriod(reportType, period) {
+  if (reportType === 'monthly' && /^\d{4}-\d{2}$/.test(period)) {
+    const [y, m] = period.split('-').map(Number);
+    const prevDate = new Date(Date.UTC(y, m - 2, 1));
+    return prevDate.toISOString().substring(0, 7);
+  }
+  if (/^\d{4}$/.test(period)) {
+    return String(Number(period) - 1);
+  }
+  return null;
+}
+
+/**
+ * Fetch all operational records for a period plus compact previous-period metrics for trend deltas
+ */
+async function fetchPeriodDataset(reportType, period) {
+  const dateRegex = new RegExp(`^${period}`);
+  const prevPeriod = getPreviousPeriod(reportType, period);
+  const prevRegex = prevPeriod ? new RegExp(`^${prevPeriod}`) : null;
+
+  const [kpiRecords, lostSaleRecords, customerDocs, salesTargetDocs, prevKpiRecords, prevLostSaleRecords] =
+    await Promise.all([
+      DailyKPI.find({ dateString: { $regex: dateRegex } }).lean(),
+      LostSale.find({ dateString: { $regex: dateRegex } }).lean(),
+      Customer.find({}).select('customerId data status createdAt').lean(),
+      SalesTarget.find({ month: reportType === 'monthly' ? period : { $regex: dateRegex } }).lean(),
+      prevRegex ? DailyKPI.find({ dateString: { $regex: prevRegex } }).select('salesValue ordersCount walkins').lean() : Promise.resolve([]),
+      prevRegex ? LostSale.find({ dateString: { $regex: prevRegex } }).select('quoteValue').lean() : Promise.resolve([]),
+    ]);
+
+  // Filter customers strictly matching the selected period (by entryDate or createdAt)
+  const periodCustomers = (customerDocs || []).filter((c) => {
+    const d = c.data || {};
+    const eDate = d.entryDate || (c.createdAt ? new Date(c.createdAt).toISOString().substring(0, 10) : '');
+    return eDate.startsWith(period);
+  });
+
+  // Aggregate SalesTarget across all matching months (fixes yearly report target summing)
+  let aggregatedTarget = null;
+  if (salesTargetDocs && salesTargetDocs.length > 0) {
+    const staffMap = {};
+    let totalShowroomTarget = 0;
+    salesTargetDocs.forEach((doc) => {
+      totalShowroomTarget += Number(doc.showroomTarget) || 0;
+      (doc.staffTargets || []).forEach((st) => {
+        if (st.disabled || !st.staffName) return;
+        staffMap[st.staffName] = (staffMap[st.staffName] || 0) + (Number(st.target) || 0);
+      });
+    });
+    aggregatedTarget = {
+      showroomTarget: totalShowroomTarget,
+      staffTargets: Object.entries(staffMap).map(([staffName, target]) => ({ staffName, target })),
+    };
+  }
+
+  return {
+    kpiRecords: kpiRecords || [],
+    lostSaleRecords: lostSaleRecords || [],
+    periodCustomers,
+    aggregatedTarget,
+    prevPeriod,
+    prevKpiRecords: prevKpiRecords || [],
+    prevLostSaleRecords: prevLostSaleRecords || [],
+  };
+}
+
+/**
  * POST /api/ai-reports/generate
  * Generates an AI comprehensive business report (all showroom data analyzed)
  */
@@ -69,27 +138,20 @@ exports.generateReport = async (req, res) => {
     const period =
       req.body.period || (reportType === 'monthly' ? currentMonth : currentYear);
 
-    const dateRegex = new RegExp(`^${period}`);
-
-    // Concurrently fetch all showroom operational records for strictly the selected period
-    const [kpiRecords, lostSaleRecords, customerDocs, salesTargetDoc] = await Promise.all([
-      DailyKPI.find({ dateString: { $regex: dateRegex } }).lean(),
-      LostSale.find({ dateString: { $regex: dateRegex } }).lean(),
-      Customer.find({}).lean(),
-      SalesTarget.findOne({ month: reportType === 'monthly' ? period : { $regex: dateRegex } }).lean(),
-    ]);
-
-    // Filter customers strictly matching the selected period (by entryDate or createdAt)
-    const periodCustomers = (customerDocs || []).filter((c) => {
-      const d = c.data || {};
-      const eDate = d.entryDate || (c.createdAt ? new Date(c.createdAt).toISOString().substring(0, 10) : '');
-      return eDate.startsWith(period);
-    });
+    const {
+      kpiRecords,
+      lostSaleRecords,
+      periodCustomers,
+      aggregatedTarget,
+      prevPeriod,
+      prevKpiRecords,
+      prevLostSaleRecords,
+    } = await fetchPeriodDataset(reportType, period);
 
     const hasAnyRecords =
-      (kpiRecords && kpiRecords.length > 0) ||
-      (lostSaleRecords && lostSaleRecords.length > 0) ||
-      (periodCustomers && periodCustomers.length > 0);
+      kpiRecords.length > 0 ||
+      lostSaleRecords.length > 0 ||
+      periodCustomers.length > 0;
 
     if (!hasAnyRecords) {
       return res.status(400).json({
@@ -100,10 +162,13 @@ exports.generateReport = async (req, res) => {
 
     // 2. Generate through AI Service (OpenAI ChatGPT or Gemini)
     const reportData = await aiService.generateComprehensiveAiReport({
-      kpis: kpiRecords || [],
-      customers: periodCustomers || [],
-      lostSales: lostSaleRecords || [],
-      target: salesTargetDoc || null,
+      kpis: kpiRecords,
+      customers: periodCustomers,
+      lostSales: lostSaleRecords,
+      target: aggregatedTarget,
+      prevPeriod,
+      prevKpis: prevKpiRecords,
+      prevLostSales: prevLostSaleRecords,
       reportType,
       period,
     });
@@ -198,25 +263,20 @@ exports.getChatGptPrompt = async (req, res) => {
     const period = req.query.period || (reportType === 'monthly' ? currentMonth : currentYear);
     const provider = (req.query.provider || 'chatgpt').toLowerCase();
 
-    const dateRegex = new RegExp(`^${period}`);
-
-    const [kpiRecords, lostSaleRecords, customerDocs, salesTargetDoc] = await Promise.all([
-      DailyKPI.find({ dateString: { $regex: dateRegex } }).lean(),
-      LostSale.find({ dateString: { $regex: dateRegex } }).lean(),
-      Customer.find({}).lean(),
-      SalesTarget.findOne({ month: reportType === 'monthly' ? period : { $regex: dateRegex } }).lean(),
-    ]);
-
-    const periodCustomers = (customerDocs || []).filter((c) => {
-      const d = c.data || {};
-      const eDate = d.entryDate || (c.createdAt ? new Date(c.createdAt).toISOString().substring(0, 10) : '');
-      return eDate.startsWith(period);
-    });
+    const {
+      kpiRecords,
+      lostSaleRecords,
+      periodCustomers,
+      aggregatedTarget,
+      prevPeriod,
+      prevKpiRecords,
+      prevLostSaleRecords,
+    } = await fetchPeriodDataset(reportType, period);
 
     const hasAnyRecords =
-      (kpiRecords && kpiRecords.length > 0) ||
-      (lostSaleRecords && lostSaleRecords.length > 0) ||
-      (periodCustomers && periodCustomers.length > 0);
+      kpiRecords.length > 0 ||
+      lostSaleRecords.length > 0 ||
+      periodCustomers.length > 0;
 
     if (!hasAnyRecords) {
       return res.status(400).json({
@@ -228,10 +288,13 @@ exports.getChatGptPrompt = async (req, res) => {
     const promptBuilder = provider === 'gemini' ? aiService.buildGeminiWebPrompt : aiService.buildChatGPTWebPrompt;
 
     const prompt = promptBuilder({
-      kpis: kpiRecords || [],
-      customers: periodCustomers || [],
-      lostSales: lostSaleRecords || [],
-      target: salesTargetDoc || null,
+      kpis: kpiRecords,
+      customers: periodCustomers,
+      lostSales: lostSaleRecords,
+      target: aggregatedTarget,
+      prevPeriod,
+      prevKpis: prevKpiRecords,
+      prevLostSales: prevLostSaleRecords,
       reportType,
       period,
     });

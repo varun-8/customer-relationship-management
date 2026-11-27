@@ -35,7 +35,7 @@ const runSeedingLogic = async () => {
   } else {
     // Update password & email to ensure credentials in .env always work
     owner.password = adminPassword;
-    if (!owner.email.includes(adminUsername)) {
+    if (owner.email !== adminEmail) {
       owner.email = adminEmail;
     }
     await owner.save();
