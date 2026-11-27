@@ -439,58 +439,75 @@ export const SettingsView = ({
     });
   };
 
-  // Export Customer Data to CSV
-  const handleExportCustomersCSV = () => {
-    if (!customers || customers.length === 0) {
-      alert('No customer records available to export.');
-      return;
-    }
-    const headers = ['Customer ID', 'Created Date', 'Customer Name', 'Phone', 'Customer Type', 'Status', 'Location', 'Quotation Value'];
-    const rows = customers.map((c) => {
-      const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
-      return [
-        `"${c.customerId || ''}"`,
-        `"${new Date(c.createdAt).toLocaleDateString()}"`,
-        `"${d.customerName || d.name || ''}"`,
-        `"${d.phone || d.mobile || ''}"`,
-        `"${d.customerType || ''}"`,
-        `"${c.status || ''}"`,
-        `"${d.location || ''}"`,
-        Number(d.quotationValue || d.orderValue || 0),
-      ];
-    });
+  // Export ALL Customer Data to CSV (fetches full list rather than just the current 10-row table page)
+  const handleExportCustomersCSV = async () => {
+    try {
+      const res = await api.getCustomers({ page: 1, limit: 10000 });
+      const allCustomers = (res?.success && Array.isArray(res.data)) ? res.data : (customers || []);
+      if (allCustomers.length === 0) {
+        alert('No customer records available to export.');
+        return;
+      }
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Vasantham_CRM_Customers_Export_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const headers = ['Customer ID', 'Created Date', 'Customer Name', 'Phone', 'Customer Type', 'Status', 'Location', 'Quotation Value'];
+      const rows = allCustomers.map((c) => {
+        const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
+        return [
+          escapeCsv(c.customerId || ''),
+          escapeCsv(c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''),
+          escapeCsv(d.customerName || d.name || ''),
+          escapeCsv(d.phone || d.mobile || ''),
+          escapeCsv(d.customerType || ''),
+          escapeCsv(c.status || ''),
+          escapeCsv(d.location || ''),
+          Number(d.quotationValue || d.orderValue || 0),
+        ];
+      });
+
+      const csvString = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `Vasantham_CRM_Customers_Export_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      alert(err.message || 'Failed to export customer CSV');
+    }
   };
 
-  // Export JSON Backup
-  const handleExportJSONBackup = () => {
-    const backupData = {
-      app: 'Vasantham CRM',
-      exportedAt: new Date().toISOString(),
-      branding,
-      sequenceConfig,
-      formSchema: activeForm,
-      whatsappTemplates: waTemplates,
-      customersCount: customers?.length || 0,
-      customers: customers || [],
-    };
-    const jsonStr = JSON.stringify(backupData, null, 2);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `Vasantham_CRM_Full_Backup_${new Date().toISOString().split('T')[0]}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  // Export Full JSON Backup (fetches all customers so backup isn't truncated to page 1)
+  const handleExportJSONBackup = async () => {
+    try {
+      const res = await api.getCustomers({ page: 1, limit: 10000 });
+      const allCustomers = (res?.success && Array.isArray(res.data)) ? res.data : (customers || []);
+      const backupData = {
+        app: 'Vasantham CRM',
+        exportedAt: new Date().toISOString(),
+        branding,
+        sequenceConfig,
+        formSchema: activeForm,
+        whatsappTemplates: waTemplates,
+        customersCount: allCustomers.length,
+        customers: allCustomers,
+      };
+      const jsonStr = JSON.stringify(backupData, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Vasantham_CRM_Full_Backup_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      alert(err.message || 'Failed to export JSON backup');
+    }
   };
 
   const tabs = [
@@ -503,18 +520,12 @@ export const SettingsView = ({
   ];
 
   const waStatusOptions = [
-    { key: 'followup', label: '👋 New Lead / Follow-up', color: '#2563EB', bg: '#EFF6FF' },
-    { key: 'quotation', label: '📄 Quotation Shared', color: '#0369A1', bg: '#E0F2FE' },
-    { key: 'negotiation', label: '🤝 Price Negotiation', color: '#B45309', bg: '#FEF3C7' },
-    { key: 'order_confirmed', label: '🎉 Order Confirmed', color: '#15803D', bg: '#DCFCE7' },
-    { key: 'lost', label: '🌸 Deal Lost / Re-engagement', color: '#991B1B', bg: '#FEE2E2' },
+    { key: 'followup', label: 'New Lead / Follow-up', color: '#2563EB', bg: '#EFF6FF' },
+    { key: 'quotation', label: 'Quotation Shared', color: '#0369A1', bg: '#E0F2FE' },
+    { key: 'negotiation', label: 'Price Negotiation', color: '#B45309', bg: '#FEF3C7' },
+    { key: 'order_confirmed', label: 'Order Confirmed', color: '#15803D', bg: '#DCFCE7' },
+    { key: 'lost', label: 'Deal Lost / Win-Back', color: '#991B1B', bg: '#FEE2E2' },
   ];
-
-  // Dynamic next customer ID display
-  const seqVal = sequenceConfig?.currentValue || customers?.length || 10;
-  const prefix = sequenceConfig?.prefix || 'CUS-';
-  const padding = sequenceConfig?.padding || 6;
-  const nextFormattedId = `${prefix}${String(seqVal + 1).padStart(padding, '0')}`;
 
   // Live preview message computation
   const previewTemplate = waTemplates[activeWaStatusKey] || DEFAULT_STATUS_TEMPLATES[activeWaStatusKey];
@@ -528,136 +539,74 @@ export const SettingsView = ({
     .replace(/\{quoteValue\}/g, '₹2,45,000');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* 1. Header Overview Cards */}
-      <div className="stat-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-        {/* Card 1: Branding */}
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '18px',
-            border: '1px solid #E2E8F0',
-            padding: '16px 20px',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-            userSelect: 'none',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              SHOWROOM IDENTITY {devModeUnlocked ? ' (DEV UNLOCKED)' : ''}
-            </span>
-            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: devModeUnlocked ? '#FEF3C7' : '#EFF6FF', color: devModeUnlocked ? '#D97706' : '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {devModeUnlocked ? <Terminal size={16} /> : <Palette size={16} />}
-            </div>
-          </div>
-          <div style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A', marginTop: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {appShortName || 'Vasantham CRM'}
-          </div>
-          <div style={{ fontSize: '12px', color: devModeUnlocked ? '#D97706' : '#64748B', marginTop: '2px', fontWeight: devModeUnlocked ? '700' : '400' }}>
-            {devModeUnlocked ? '🔓 Developer Mode Unlocked' : logoImage ? 'Custom Logo Uploaded' : 'System Icon Theme'}
-          </div>
-        </div>
-
-        {/* Card 2: Next Customer ID */}
-        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', padding: '16px 20px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>NEXT CUSTOMER ID</span>
-            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: '#F5F3FF', color: '#7C3AED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Hash size={16} />
-            </div>
-          </div>
-          <div style={{ fontSize: '18px', fontWeight: '900', color: '#7C3AED', marginTop: '6px', fontFamily: 'monospace' }}>
-            {nextFormattedId}
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-            Auto-increment sequence
-          </div>
-        </div>
-
-        {/* Card 3: Form Schema */}
-        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', padding: '16px 20px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>FORM SCHEMA</span>
-            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: '#ECFDF5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Layers size={16} />
-            </div>
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: '900', color: '#059669', marginTop: '6px' }}>
-            {activeForm?.fields ? `${activeForm.fields.filter((f) => f.active).length} Active Fields` : '23 Active Fields'}
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-            {activeForm?.name ? `${activeForm.name} (v${activeForm.version || 1})` : 'Showroom specification'}
-          </div>
-        </div>
-
-        {/* Card 4: Database Status */}
-        <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', padding: '16px 20px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>DATABASE ENGINE</span>
-            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Server size={16} />
-            </div>
-          </div>
-          <div style={{ fontSize: '16px', fontWeight: '900', color: '#D97706', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>Local MongoDB</span>
-            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-            127.0.0.1:27017 (Embedded)
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Accessible Navigation Tab Dock */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* 1. Clean Navigation Tab Dock */}
       <div
         role="tablist"
         aria-label="Settings Navigation"
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
+          justifyContent: 'space-between',
+          gap: '8px',
           backgroundColor: '#FFFFFF',
           padding: '6px',
-          borderRadius: '16px',
+          borderRadius: '14px',
           border: '1px solid #E2E8F0',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+          boxShadow: '0 2px 6px rgba(15, 23, 42, 0.02)',
           flexWrap: 'wrap',
         }}
       >
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeSettingsTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              role="tab"
-              aria-selected={isActive}
-              aria-controls={`panel-${tab.id}`}
-              id={`tab-${tab.id}`}
-              type="button"
-              onClick={() => setActiveSettingsTab(tab.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 20px',
-                borderRadius: '12px',
-                border: 'none',
-                backgroundColor: isActive ? '#2563EB' : 'transparent',
-                color: isActive ? '#FFFFFF' : '#475569',
-                fontWeight: isActive ? '800' : '600',
-                fontSize: '13px',
-                cursor: 'pointer',
-                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                outline: 'none',
-                boxShadow: isActive ? '0 2px 10px rgba(37, 99, 235, 0.25)' : 'none',
-              }}
-            >
-              <Icon size={16} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeSettingsTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                aria-selected={isActive}
+                aria-controls={`panel-${tab.id}`}
+                id={`tab-${tab.id}`}
+                type="button"
+                onClick={() => setActiveSettingsTab(tab.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '8px 15px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: isActive ? '#2563EB' : 'transparent',
+                  color: isActive ? '#FFFFFF' : '#475569',
+                  fontWeight: isActive ? '700' : '600',
+                  fontSize: '12.5px',
+                  cursor: 'pointer',
+                  outline: 'none',
+                }}
+              >
+                <Icon size={15} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {devModeUnlocked && (
+          <span
+            style={{
+              fontSize: '11px',
+              fontWeight: '700',
+              backgroundColor: '#FEF3C7',
+              color: '#B45309',
+              padding: '4px 10px',
+              borderRadius: '8px',
+              marginRight: '4px',
+            }}
+          >
+            Developer Mode Active
+          </span>
+        )}
       </div>
 
       {/* TAB 1: SHOWROOM BRANDING */}
@@ -668,163 +617,159 @@ export const SettingsView = ({
           aria-labelledby="tab-branding"
           style={{
             backgroundColor: '#FFFFFF',
-            borderRadius: '20px',
+            borderRadius: '16px',
             border: '1px solid #E2E8F0',
-            boxShadow: '0 4px 15px rgba(0, 0, 0, 0.03)',
-            padding: '24px',
+            padding: '22px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '20px',
+            gap: '18px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
-                Showroom Brand Identity & Visual Theme
+              <h2 style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
+                Showroom Branding
               </h2>
-              <p style={{ fontSize: '12.5px', color: '#64748B', margin: '4px 0 0' }}>
-                Configure software branding title, tagline, logo image upload, and accent styling.
+              <p style={{ fontSize: '12.5px', color: '#64748B', margin: '3px 0 0' }}>
+                Customize app title, navbar label, tagline, and showroom logo.
               </p>
             </div>
 
             {savedSuccess && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#15803D', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', padding: '6px 14px', borderRadius: '10px', fontWeight: '800', fontSize: '12.5px' }}>
-                <Check size={16} />
-                <span>Saved & Synced Live!</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#15803D', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', padding: '5px 12px', borderRadius: '8px', fontWeight: '700', fontSize: '12px' }}>
+                <Check size={15} />
+                <span>Saved</span>
               </div>
             )}
           </div>
 
           {error && (
-            <div style={{ padding: '12px 16px', borderRadius: '12px', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', fontSize: '13px', fontWeight: '600' }}>
+            <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', fontSize: '12.5px', fontWeight: '600' }}>
               {error}
             </div>
           )}
 
-          {/* Live Preview Card */}
+          {/* Compact Light Branding Preview */}
           <div
             style={{
-              padding: '20px',
-              borderRadius: '16px',
-              backgroundColor: '#0F172A',
-              color: '#FFFFFF',
+              padding: '14px 18px',
+              borderRadius: '12px',
+              backgroundColor: '#F8FAFC',
+              border: '1px solid #E2E8F0',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               flexWrap: 'wrap',
-              gap: '16px',
+              gap: '12px',
             }}
           >
-            <div>
-              <div style={{ fontSize: '11px', color: '#94A3B8', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '8px' }}>
-                Live Software Branding Preview
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+              <div
+                style={{
+                  width: '42px',
+                  height: '42px',
+                  borderRadius: '11px',
+                  background: logoImage ? '#FFFFFF' : 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+                  border: logoImage ? '1px solid #E2E8F0' : 'none',
+                  color: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  padding: logoImage ? '4px' : 0,
+                  flexShrink: 0,
+                }}
+              >
+                {logoImage ? (
+                  <img src={logoImage} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                ) : (
+                  renderLogo(22)
+                )}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                <div
-                  style={{
-                    width: '48px',
-                    height: '48px',
-                    borderRadius: '14px',
-                    background: logoImage ? '#FFFFFF' : 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
-                    color: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    overflow: 'hidden',
-                    padding: logoImage ? '4px' : 0,
-                  }}
-                >
-                  {logoImage ? (
-                    <img src={logoImage} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                  ) : (
-                    renderLogo(24)
-                  )}
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A' }}>
+                  {appName || 'Vasantham Tiles & Sanitary Wares'}
                 </div>
-                <div>
-                  <div style={{ fontSize: '17px', fontWeight: '800', color: '#FFFFFF' }}>
-                    {appName || 'Vasantham Tiles & Sanitary Wares'}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '2px' }}>
-                    {tagline || 'Tiles, Sanitary Wares, CP Fittings & Adhesives'}
-                  </div>
+                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '1px' }}>
+                  {tagline || 'Tiles, Sanitary Wares, CP Fittings & Adhesives'}
                 </div>
               </div>
             </div>
-            <span style={{ fontSize: '11px', fontWeight: '800', backgroundColor: 'rgba(255,255,255,0.1)', color: '#38BDF8', padding: '4px 10px', borderRadius: '8px' }}>
-              App Header & Mobile Sync Ready
+            <span style={{ fontSize: '11px', fontWeight: '700', backgroundColor: '#EFF6FF', color: '#1D4ED8', padding: '4px 10px', borderRadius: '8px' }}>
+              Live Preview
             </span>
           </div>
 
           {/* Form Fields */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
             <div>
-              <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'block', marginBottom: '6px' }}>
-                SHOWROOM BRAND TITLE *
+              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+                Showroom Brand Title *
               </label>
               <input
                 type="text"
                 value={appName}
                 onChange={(e) => setAppName(e.target.value)}
                 placeholder="e.g. Vasantham Tiles & Sanitary Wares"
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none' }}
+                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none' }}
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'block', marginBottom: '6px' }}>
-                SHORT APP NAME (NAVBAR)
+              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+                Short App Name (Navbar)
               </label>
               <input
                 type="text"
                 value={appShortName}
                 onChange={(e) => setAppShortName(e.target.value)}
                 placeholder="e.g. Vasantham CRM"
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none' }}
+                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none' }}
               />
             </div>
 
-            <div style={{ gridColumn: 'span 2' }}>
-              <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'block', marginBottom: '6px' }}>
-                TAGLINE / SUBTITLE
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+                Tagline / Subtitle
               </label>
               <input
                 type="text"
                 value={tagline}
                 onChange={(e) => setTagline(e.target.value)}
                 placeholder="e.g. Tiles, Sanitary Wares, CP Fittings & Adhesives"
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none' }}
+                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none' }}
               />
             </div>
 
             {/* Logo Image Upload */}
-            <div style={{ gridColumn: 'span 2', backgroundColor: '#F8FAFC', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '16px' }}>
-              <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'block', marginBottom: '8px' }}>
-                SHOWROOM LOGO IMAGE UPLOAD
+            <div style={{ gridColumn: '1 / -1', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0', padding: '14px' }}>
+              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '8px' }}>
+                Showroom Logo
               </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                 {logoImage && (
-                  <div style={{ width: '60px', height: '60px', borderRadius: '12px', border: '1px solid #CBD5E1', padding: '4px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: '52px', height: '52px', borderRadius: '10px', border: '1px solid #CBD5E1', padding: '4px', backgroundColor: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <img src={logoImage} alt="Uploaded logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                   </div>
                 )}
 
                 <label
                   style={{
-                    padding: '10px 18px',
-                    borderRadius: '10px',
+                    padding: '8px 14px',
+                    borderRadius: '9px',
                     backgroundColor: '#FFFFFF',
-                    border: '1.5px dashed #2563EB',
+                    border: '1px dashed #2563EB',
                     color: '#2563EB',
-                    fontSize: '12.5px',
-                    fontWeight: '800',
+                    fontSize: '12px',
+                    fontWeight: '700',
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
                   }}
                 >
-                  <Upload size={15} />
-                  <span>{logoImage ? 'Change Uploaded Logo Image' : 'Upload Showroom Logo File (PNG/JPG)'}</span>
+                  <Upload size={14} />
+                  <span>{logoImage ? 'Change Logo' : 'Upload Logo (PNG/JPG)'}</span>
                   <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
                 </label>
 
@@ -832,37 +777,36 @@ export const SettingsView = ({
                   <button
                     type="button"
                     onClick={() => setLogoImage('')}
-                    style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECDD3', color: '#991B1B', padding: '8px 14px', borderRadius: '10px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                    style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECDD3', color: '#991B1B', padding: '7px 12px', borderRadius: '9px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
                   >
-                    Remove Custom Logo
+                    Remove Logo
                   </button>
                 )}
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button
               type="button"
               onClick={handleSaveBranding}
               disabled={saving}
               style={{
-                background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
+                background: '#2563EB',
                 color: '#FFFFFF',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '10px 24px',
+                padding: '9px 20px',
                 fontSize: '13px',
-                fontWeight: '800',
+                fontWeight: '700',
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '8px',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)',
+                gap: '7px',
               }}
             >
               <Save size={15} />
-              <span>{saving ? 'Saving Branding...' : 'Save Branding & Theme'}</span>
+              <span>{saving ? 'Saving...' : 'Save Branding'}</span>
             </button>
           </div>
         </div>
@@ -877,88 +821,88 @@ export const SettingsView = ({
 
       {/* TAB 3: CUSTOMER ID SEQUENCE */}
       {activeSettingsTab === 'sequence' && (
-        <div role="tabpanel" id="panel-sequence" aria-labelledby="tab-sequence" style={{ backgroundColor: '#FFFFFF', borderRadius: '20px', border: '1px solid #E2E8F0', padding: '24px', boxShadow: '0 4px 15px rgba(0,0,0,0.03)' }}>
+        <div role="tabpanel" id="panel-sequence" aria-labelledby="tab-sequence" style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '22px' }}>
           <SequenceConfigModal isEmbedded={true} />
         </div>
       )}
 
       {/* TAB 4: BUSINESS PROFILE & STATUS-SPECIFIC WHATSAPP TEMPLATES */}
       {activeSettingsTab === 'business' && (
-        <form role="tabpanel" id="panel-business" aria-labelledby="tab-business" onSubmit={handleSaveBusinessProfile} style={{ backgroundColor: '#FFFFFF', borderRadius: '20px', border: '1px solid #E2E8F0', padding: '24px', boxShadow: '0 4px 15px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '16px' }}>
+        <form role="tabpanel" id="panel-business" aria-labelledby="tab-business" onSubmit={handleSaveBusinessProfile} style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '22px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
-                Showroom Business Profile & Customized WhatsApp Copy per Status
+              <h2 style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
+                Business Profile & WhatsApp Templates
               </h2>
-              <p style={{ fontSize: '12.5px', color: '#64748B', margin: '4px 0 0' }}>
-                GST details, contact phone, and custom high-conversion WhatsApp sales templates for each lead status.
+              <p style={{ fontSize: '12.5px', color: '#64748B', margin: '3px 0 0' }}>
+                Store contact details, GSTIN, and customized WhatsApp messages for each pipeline stage.
               </p>
             </div>
 
             {businessSavedSuccess && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#15803D', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', padding: '6px 14px', borderRadius: '10px', fontWeight: '800', fontSize: '12.5px' }}>
-                <Check size={16} />
-                <span>Saved Business & WhatsApp Templates!</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#15803D', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', padding: '5px 12px', borderRadius: '8px', fontWeight: '700', fontSize: '12px' }}>
+                <Check size={15} />
+                <span>Saved</span>
               </div>
             )}
           </div>
 
           {/* Business Info Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
             <div>
-              <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'block', marginBottom: '6px' }}>
-                SHOWROOM STORE PHONE / HELPLINE
+              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+                Store Phone / Helpline
               </label>
               <input
                 type="text"
                 value={storePhone}
                 onChange={(e) => setStorePhone(e.target.value)}
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid #CBD5E1', fontSize: '13px', color: '#0F172A' }}
+                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A' }}
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'block', marginBottom: '6px' }}>
-                SHOWROOM GSTIN NUMBER
+              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+                Store GSTIN Number
               </label>
               <input
                 type="text"
                 value={gstin}
                 onChange={(e) => setGstin(e.target.value)}
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid #CBD5E1', fontSize: '13px', color: '#0F172A', fontFamily: 'monospace' }}
+                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', fontFamily: 'monospace' }}
               />
             </div>
 
-            <div style={{ gridColumn: 'span 2' }}>
-              <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'block', marginBottom: '6px' }}>
-                SHOWROOM STORE ADDRESS
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+                Showroom Address
               </label>
               <input
                 type="text"
                 value={storeAddress}
                 onChange={(e) => setStoreAddress(e.target.value)}
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid #CBD5E1', fontSize: '13px', color: '#0F172A' }}
+                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A' }}
               />
             </div>
           </div>
 
           {/* Status-Driven WhatsApp Template Editor */}
-          <div style={{ backgroundColor: '#F8FAFC', borderRadius: '18px', border: '1.5px solid #CBD5E1', padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ backgroundColor: '#F8FAFC', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <MessageSquare size={18} color="#166534" />
-                <span style={{ fontSize: '14px', fontWeight: '800', color: '#0F172A' }}>
-                  Custom WhatsApp Sales Templates by Lead Status
+                <MessageSquare size={16} color="#166534" />
+                <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#0F172A' }}>
+                  WhatsApp Message Templates
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleResetWaTemplate}
-                style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '4px 10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', color: '#475569', display: 'flex', alignItems: 'center', gap: '4px' }}
-                title="Reset selected status template to high-conversion default"
+                style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '4px 10px', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer', color: '#475569', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                title="Reset selected status template to default"
               >
                 <RotateCcw size={12} />
-                <span>Reset to Default</span>
+                <span>Reset</span>
               </button>
             </div>
 
@@ -972,12 +916,12 @@ export const SettingsView = ({
                     type="button"
                     onClick={() => setActiveWaStatusKey(opt.key)}
                     style={{
-                      padding: '7px 14px',
-                      borderRadius: '10px',
-                      border: isActive ? `2px solid ${opt.color}` : '1px solid #CBD5E1',
+                      padding: '6px 12px',
+                      borderRadius: '9px',
+                      border: isActive ? `1.5px solid ${opt.color}` : '1px solid #CBD5E1',
                       backgroundColor: isActive ? opt.bg : '#FFFFFF',
                       color: isActive ? opt.color : '#475569',
-                      fontWeight: isActive ? '800' : '600',
+                      fontWeight: isActive ? '700' : '600',
                       fontSize: '12px',
                       cursor: 'pointer',
                     }}
@@ -989,43 +933,36 @@ export const SettingsView = ({
             </div>
 
             {/* Insert Dynamic Tag Pills */}
-            <div>
-              <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>
-                CLICK TO INSERT DYNAMIC CRM TAGS:
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '11px', fontWeight: '700', color: '#64748B' }}>
+                Insert Tag:
               </span>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                {['{customerName}', '{appName}', '{requirement}', '{quoteValue}', '{storePhone}'].map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => handleInsertTag(tag)}
-                    style={{ fontSize: '11.5px', fontWeight: '800', fontFamily: 'monospace', backgroundColor: '#FFFFFF', border: '1px solid #2563EB', color: '#2563EB', padding: '3px 8px', borderRadius: '6px', cursor: 'pointer' }}
-                  >
-                    + {tag}
-                  </button>
-                ))}
-              </div>
+              {['{customerName}', '{appName}', '{requirement}', '{quoteValue}', '{storePhone}'].map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => handleInsertTag(tag)}
+                  style={{ fontSize: '11px', fontWeight: '700', fontFamily: 'monospace', backgroundColor: '#FFFFFF', border: '1px solid #BFDBFE', color: '#2563EB', padding: '2px 7px', borderRadius: '6px', cursor: 'pointer' }}
+                >
+                  + {tag}
+                </button>
+              ))}
             </div>
 
             {/* Template Editor Textarea */}
-            <div>
-              <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'block', marginBottom: '6px' }}>
-                EDIT MESSAGE TEMPLATE FOR STATUS: <span style={{ color: '#2563EB' }}>{waStatusOptions.find(o => o.key === activeWaStatusKey)?.label}</span>
-              </label>
-              <textarea
-                rows={7}
-                value={waTemplates[activeWaStatusKey] || ''}
-                onChange={(e) => setWaTemplates({ ...waTemplates, [activeWaStatusKey]: e.target.value })}
-                style={{ width: '100%', padding: '12px', borderRadius: '12px', border: '1.5px solid #CBD5E1', fontSize: '13px', color: '#0F172A', fontFamily: 'monospace', backgroundColor: '#FFFFFF' }}
-              />
-            </div>
+            <textarea
+              rows={6}
+              value={waTemplates[activeWaStatusKey] || ''}
+              onChange={(e) => setWaTemplates({ ...waTemplates, [activeWaStatusKey]: e.target.value })}
+              style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '12.5px', color: '#0F172A', fontFamily: 'monospace', backgroundColor: '#FFFFFF' }}
+            />
 
             {/* Live Rendered Message Preview Box */}
-            <div style={{ backgroundColor: '#DCFCE7', borderRadius: '14px', border: '1px solid #86EFAC', padding: '14px 16px' }}>
-              <div style={{ fontSize: '11px', fontWeight: '800', color: '#166534', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>
-                💬 Live WhatsApp Message Preview (WhatsApp Render):
+            <div style={{ backgroundColor: '#F0FDF4', borderRadius: '10px', border: '1px solid #BBF7D0', padding: '12px 14px' }}>
+              <div style={{ fontSize: '11px', fontWeight: '700', color: '#166534', marginBottom: '4px' }}>
+                Preview ({waStatusOptions.find(o => o.key === activeWaStatusKey)?.label})
               </div>
-              <div style={{ fontSize: '12.5px', color: '#14532D', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
+              <div style={{ fontSize: '12.5px', color: '#14532D', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
                 {sampleRenderedMsg}
               </div>
             </div>
@@ -1117,13 +1054,13 @@ export const SettingsView = ({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <input
                   type="text"
                   value={backupPathInput}
                   onChange={(e) => setBackupPathInput(e.target.value)}
                   placeholder="e.g. C:\Vasantham_CRM_Backups"
-                  style={{ flex: 1, padding: '10px 14px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '13px', color: '#0F172A', fontFamily: 'monospace', backgroundColor: '#FFFFFF' }}
+                  style={{ flex: '1 1 240px', minWidth: 0, padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', fontFamily: 'monospace', backgroundColor: '#FFFFFF' }}
                 />
                 <button
                   type="button"
@@ -1180,7 +1117,7 @@ export const SettingsView = ({
 
             {/* Backup Files History Table */}
             {backupConfig?.backups && backupConfig.backups.length > 0 && (
-              <div style={{ border: '1px solid #E2E8F0', borderRadius: '12px', overflow: 'hidden', marginTop: '4px' }}>
+              <div style={{ border: '1px solid #E2E8F0', borderRadius: '12px', overflowX: 'auto', marginTop: '4px' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12.5px' }}>
                   <thead>
                     <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
@@ -1256,7 +1193,7 @@ export const SettingsView = ({
             </div>
 
             {/* Import Launchers */}
-            <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '8px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={() => setImportModalMode('csv')}

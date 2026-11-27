@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const lostSaleController = require('../controllers/lostSaleController');
+const { protect } = require('../middlewares/authMiddleware');
+
+router.use(protect);
 
 // Lost Sales Routes
 router.post('/', lostSaleController.createLostSale);

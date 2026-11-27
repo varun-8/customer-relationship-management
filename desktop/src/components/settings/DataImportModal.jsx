@@ -54,28 +54,37 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
           return;
         }
 
-        // Parse header and rows (handling quotes)
+        // RFC-4180 compliant CSV line parser (handles quoted commas, escaped quotes, empty cells, and UTF-8 BOM)
         const parseLine = (line) => {
-          const regex = /(?:,|\n|^)("(?:(?:"")*[^"]*)*"|[^",\n]*|(?:\n|$))/g;
           const values = [];
-          let match;
-          while ((match = regex.exec(line)) !== null) {
-            let str = match[1];
-            if (str === undefined || str === '') {
-              if (match.index === regex.lastIndex) break;
+          let current = '';
+          let inQuotes = false;
+          for (let j = 0; j < line.length; j++) {
+            const ch = line[j];
+            if (ch === '"') {
+              if (inQuotes && line[j + 1] === '"') {
+                current += '"';
+                j++;
+              } else {
+                inQuotes = !inQuotes;
+              }
+            } else if (ch === ',' && !inQuotes) {
+              values.push(current.trim());
+              current = '';
             } else {
-              str = str.replace(/^"|"$/g, '').replace(/""/g, '"').trim();
-              values.push(str);
+              current += ch;
             }
           }
+          values.push(current.trim());
           return values;
         };
 
-        const headers = lines[0].split(',').map((h) => h.replace(/^"|"$/g, '').trim().toLowerCase());
+        const cleanedHeaderLine = lines[0].replace(/^\uFEFF/, '');
+        const headers = parseLine(cleanedHeaderLine).map((h) => h.toLowerCase());
         const rows = [];
 
         for (let i = 1; i < lines.length; i++) {
-          const rawVals = lines[i].split(',').map((v) => v.replace(/^"|"$/g, '').trim());
+          const rawVals = parseLine(lines[i]);
           if (rawVals.length === 0 || rawVals.every((v) => !v)) continue;
 
           const rowData = {};

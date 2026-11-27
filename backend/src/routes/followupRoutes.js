@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const followupController = require('../controllers/followupController');
+const { protect } = require('../middlewares/authMiddleware');
+
+router.use(protect);
 
 // Follow-ups Routes
 router.get('/', followupController.getFollowupsList);

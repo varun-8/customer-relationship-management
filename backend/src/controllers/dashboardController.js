@@ -445,7 +445,8 @@ exports.updateSalesTargets = async (req, res) => {
     const { month, showroomTarget, enableStaffTargets = true, staffTargets = [] } = req.body;
     const targetMonth = month || toDateString(new Date()).substring(0, 7);
 
-    if (!showroomTarget || Number(showroomTarget) < 0) {
+    const numericTarget = Number(showroomTarget);
+    if (showroomTarget === undefined || showroomTarget === null || showroomTarget === '' || !Number.isFinite(numericTarget) || numericTarget < 0) {
       return res.status(400).json({ success: false, message: 'Valid showroom target is required' });
     }
 

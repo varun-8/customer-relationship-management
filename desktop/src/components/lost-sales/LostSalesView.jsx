@@ -348,162 +348,45 @@ export const LostSalesView = ({ onNavigateTab }) => {
         </div>
       </div>
 
-      {/* 2. Optional Minimalist Analytics Drawer Toggle */}
-      {analytics && analytics.totalLostDeals > 0 && (
-        <div
-          style={{
-            background: '#FFFFFF',
-            borderRadius: '14px',
-            border: '1px solid #E2E8F0',
-            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.03)',
-            overflow: 'hidden',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setShowAnalytics(!showAnalytics)}
-            style={{
-              width: '100%',
-              padding: '12px 18px',
-              background: 'transparent',
-              border: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              cursor: 'pointer',
-              fontSize: '13px',
-              fontWeight: '800',
-              color: '#0F172A',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <BarChart3 size={16} color="#2563EB" />
-              <span>Lost Sales Root Cause & Competitor Intelligence Analysis</span>
-              <span style={{ fontSize: '11.5px', background: '#EFF6FF', color: '#2563EB', padding: '2px 8px', borderRadius: '6px', fontWeight: '700' }}>
-                {analytics.totalLostDeals} deals analyzed
-              </span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#64748B', fontSize: '12px', fontWeight: '600' }}>
-              <span>{showAnalytics ? 'Hide Analytics' : 'View Breakdown'}</span>
-              {showAnalytics ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </div>
-          </button>
-
-          {showAnalytics && (
-            <div
-              style={{
-                padding: '16px 18px 20px',
-                borderTop: '1px solid #F1F5F9',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                gap: '16px',
-                background: '#FAFAFA',
-              }}
-            >
-              {/* Breakdown 1: Root Causes */}
-              <div style={{ background: '#FFFFFF', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: '12px' }}>
-                  Root Cause Breakdown
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {(analytics.reasonsBreakdown || []).slice(0, 4).map((r) => (
-                    <div key={r.reason}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
-                        <span style={{ fontWeight: '700', color: '#0F172A' }}>{r.reason}</span>
-                        <span style={{ color: '#64748B' }}>{r.percentage}% ({r.count})</span>
-                      </div>
-                      <div style={{ width: '100%', height: '6px', background: '#F1F5F9', borderRadius: '3px', overflow: 'hidden' }}>
-                        <div style={{ width: `${r.percentage}%`, height: '100%', background: '#DC2626', borderRadius: '3px' }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Breakdown 2: Top Competitors */}
-              <div style={{ background: '#FFFFFF', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: '12px' }}>
-                  Competing Showrooms
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {(analytics.competitorLeaderboard || []).slice(0, 4).map((c, i) => (
-                    <div key={c.competitor} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px', padding: '6px 8px', background: '#F8FAFC', borderRadius: '8px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ width: '18px', height: '18px', borderRadius: '50%', background: '#E2E8F0', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: '800' }}>
-                          {i + 1}
-                        </span>
-                        <span style={{ fontWeight: '700', color: '#0F172A' }}>{c.competitor}</span>
-                      </div>
-                      <span style={{ fontWeight: '800', color: '#DC2626' }}>₹{c.totalValue.toLocaleString('en-IN')}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Breakdown 3: Product Leakage */}
-              <div style={{ background: '#FFFFFF', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
-                <div style={{ fontSize: '12px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: '12px' }}>
-                  Category Revenue Loss
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  {['Tile', 'Sanitary', 'CP', 'Adhesive'].map((pName) => {
-                    const pData = productBreakdown.find((p) => p.product === pName) || { count: 0, value: 0 };
-                    return (
-                      <div key={pName} style={{ padding: '8px 10px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #F1F5F9' }}>
-                        <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '700' }}>{pName}</div>
-                        <div style={{ fontSize: '14px', fontWeight: '900', color: '#0F172A', marginTop: '2px' }}>₹{pData.value.toLocaleString('en-IN')}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 3. Sleek Executive Filter & Search Intel Toolbar */}
+      {/* 2. Clean Filter & Action Toolbar */}
       <div
         className="control-bar-container"
         style={{
           background: '#FFFFFF',
-          borderRadius: '16px',
+          borderRadius: '14px',
           border: '1px solid #E2E8F0',
-          borderLeft: '4px solid #DC2626',
-          boxShadow: '0 4px 16px -2px rgba(15, 23, 42, 0.05), 0 2px 4px -1px rgba(15, 23, 42, 0.03)',
-          padding: '16px 20px',
+          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+          padding: '12px 16px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '14px',
+          gap: '10px',
         }}
       >
-        {/* Left Filter Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-          {/* Search Box */}
-          <form onSubmit={handleSearchSubmit} style={{ position: 'relative', width: '280px' }}>
-            <Search size={16} style={{ position: 'absolute', left: '12px', top: '11px', color: '#64748B' }} />
+        {/* Left: Search & Category Filter Pills */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: '1 1 320px', minWidth: 0 }}>
+          <form onSubmit={handleSearchSubmit} style={{ position: 'relative', flex: '1 1 200px', minWidth: '160px', maxWidth: '280px' }}>
+            <Search size={15} style={{ position: 'absolute', left: '11px', top: '10px', color: '#64748B' }} />
             <input
               type="text"
-              placeholder="Search lost leads, competitors, reason..."
+              placeholder="Search customer, rival, reason..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{
                 width: '100%',
-                paddingLeft: '36px',
-                paddingRight: search ? '32px' : '12px',
-                paddingTop: '9px',
-                paddingBottom: '9px',
+                paddingLeft: '34px',
+                paddingRight: search ? '28px' : '12px',
+                paddingTop: '8px',
+                paddingBottom: '8px',
                 backgroundColor: '#F8FAFC',
-                border: '1.5px solid #CBD5E1',
-                borderRadius: '11px',
-                fontSize: '13px',
-                fontWeight: '700',
+                border: '1px solid #CBD5E1',
+                borderRadius: '10px',
+                fontSize: '12.5px',
+                fontWeight: '600',
                 color: '#0F172A',
                 outline: 'none',
                 boxSizing: 'border-box',
-                transition: 'all 0.15s ease',
               }}
             />
             {search && (
@@ -512,13 +395,13 @@ export const LostSalesView = ({ onNavigateTab }) => {
                 onClick={() => { setSearch(''); fetchData(); }}
                 style={{
                   position: 'absolute',
-                  right: '10px',
-                  top: '9px',
+                  right: '8px',
+                  top: '8px',
                   background: 'none',
                   border: 'none',
                   color: '#94A3B8',
                   cursor: 'pointer',
-                  fontSize: '13px',
+                  fontSize: '12px',
                   fontWeight: '700',
                 }}
               >
@@ -527,23 +410,24 @@ export const LostSalesView = ({ onNavigateTab }) => {
             )}
           </form>
 
-          {/* Product Category Filter Tabs */}
+          {/* Clean Product Category Tabs */}
           <div
             style={{
               display: 'flex',
-              gap: '4px',
+              gap: '2px',
               backgroundColor: '#F1F5F9',
-              padding: '4px 5px',
-              borderRadius: '12px',
+              padding: '3px',
+              borderRadius: '10px',
               border: '1px solid #E2E8F0',
+              flexWrap: 'wrap',
             }}
           >
             {[
-              { id: 'all', label: 'All', icon: '📊' },
-              { id: 'Tile', label: 'Tiles', icon: '🧱' },
-              { id: 'Sanitary', label: 'Sanitary', icon: '🚿' },
-              { id: 'CP', label: 'CP Fittings', icon: '🚰' },
-              { id: 'Adhesive', label: 'Adhesives', icon: '🧪' },
+              { id: 'all', label: 'All' },
+              { id: 'Tile', label: 'Tiles' },
+              { id: 'Sanitary', label: 'Sanitary' },
+              { id: 'CP', label: 'CP Fittings' },
+              { id: 'Adhesive', label: 'Adhesives' },
             ].map((p) => {
               const isSelected = productFilter === p.id;
               return (
@@ -552,91 +436,64 @@ export const LostSalesView = ({ onNavigateTab }) => {
                   type="button"
                   onClick={() => setProductFilter(p.id)}
                   style={{
-                    padding: '6px 12px',
-                    borderRadius: '8px',
+                    padding: '5px 10px',
+                    borderRadius: '7px',
                     border: 'none',
                     backgroundColor: isSelected ? '#FFFFFF' : 'transparent',
-                    color: isSelected ? '#1E40AF' : '#64748B',
-                    fontWeight: isSelected ? '800' : '600',
-                    fontSize: '12.5px',
+                    color: isSelected ? '#0F172A' : '#64748B',
+                    fontWeight: isSelected ? '700' : '600',
+                    fontSize: '12px',
                     cursor: 'pointer',
-                    boxShadow: isSelected ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    transition: 'all 0.15s ease',
+                    boxShadow: isSelected ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
                   }}
                 >
-                  <span style={{ fontSize: '12px' }}>{p.icon}</span>
-                  <span>{p.label}</span>
+                  {p.label}
                 </button>
               );
             })}
           </div>
-
-          {/* Record Counter Pill */}
-          <span
-            style={{
-              fontSize: '12px',
-              color: '#475569',
-              fontWeight: '800',
-              backgroundColor: '#FEF2F2',
-              border: '1px solid #FECDD3',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-            }}
-          >
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#DC2626' }} />
-            Records: <strong style={{ color: '#991B1B' }}>{lostSales.length}</strong>
-          </span>
         </div>
 
-        {/* Right Filter & Action Group */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          {/* Sales Staff Select */}
+        {/* Right: Filters & Primary Action */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <select
             value={staffFilter}
             onChange={(e) => setStaffFilter(e.target.value)}
             style={{
-              padding: '9px 32px 9px 14px',
-              borderRadius: '11px',
-              border: '1.5px solid #CBD5E1',
-              fontSize: '12.5px',
+              padding: '7px 28px 7px 11px',
+              borderRadius: '9px',
+              border: '1px solid #CBD5E1',
+              fontSize: '12px',
               fontWeight: '700',
               color: '#0F172A',
               backgroundColor: '#FFFFFF',
               backgroundImage: `url("data:image/svg+xml;utf8,<svg fill='%23475569' height='16' viewBox='0 0 24 24' width='16' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/></svg>")`,
               backgroundRepeat: 'no-repeat',
-              backgroundPosition: 'right 10px center',
+              backgroundPosition: 'right 8px center',
               appearance: 'none',
               WebkitAppearance: 'none',
               outline: 'none',
               cursor: 'pointer',
-              minWidth: '160px',
             }}
           >
-            <option value="all">All Sales Executives</option>
+            <option value="all">All Executives</option>
             {staffList.map((name, nameIdx) => (
               <option key={`${name}-${nameIdx}`} value={name}>
-                👤 {name}
+                {name}
               </option>
             ))}
           </select>
 
-          {/* Month Selector */}
           <input
             type="month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
             style={{
-              padding: '8px 12px',
-              borderRadius: '11px',
-              border: '1.5px solid #CBD5E1',
+              padding: '6px 10px',
+              borderRadius: '9px',
+              border: '1px solid #CBD5E1',
               backgroundColor: '#FFFFFF',
-              fontSize: '12.5px',
+              fontSize: '12px',
               color: '#0F172A',
               fontWeight: '700',
               outline: 'none',
@@ -644,55 +501,50 @@ export const LostSalesView = ({ onNavigateTab }) => {
             }}
           />
 
-          {/* Refresh Button */}
           <button
             type="button"
             onClick={fetchData}
-            title="Refresh Intelligence Data"
+            title="Refresh"
             style={{
-              padding: '9px 14px',
-              borderRadius: '11px',
-              border: '1.5px solid #CBD5E1',
+              padding: '7px 11px',
+              borderRadius: '9px',
+              border: '1px solid #CBD5E1',
               backgroundColor: '#FFFFFF',
               color: '#334155',
-              fontSize: '12.5px',
+              fontSize: '12px',
               fontWeight: '700',
               cursor: 'pointer',
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
-              transition: 'all 0.15s ease',
+              gap: '5px',
             }}
           >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+            <RefreshCw size={13} className={loading ? 'spin' : ''} />
             <span>Refresh</span>
           </button>
 
-          {/* Export CSV Button */}
           <button
             type="button"
             onClick={handleExportCSV}
             title="Export CSV"
             style={{
-              padding: '9px 15px',
-              borderRadius: '11px',
-              border: '1.5px solid #CBD5E1',
+              padding: '7px 12px',
+              borderRadius: '9px',
+              border: '1px solid #CBD5E1',
               backgroundColor: '#FFFFFF',
               color: '#0F766E',
-              fontSize: '12.5px',
-              fontWeight: '800',
+              fontSize: '12px',
+              fontWeight: '700',
               cursor: 'pointer',
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
-              transition: 'all 0.15s ease',
+              gap: '5px',
             }}
           >
-            <Download size={14} />
-            <span>Export CSV</span>
+            <Download size={13} />
+            <span>CSV</span>
           </button>
 
-          {/* Primary Action Button: Log Lost Sale */}
           <button
             type="button"
             onClick={() => {
@@ -700,105 +552,158 @@ export const LostSalesView = ({ onNavigateTab }) => {
               setShowModal(true);
             }}
             style={{
-              padding: '9px 18px',
-              borderRadius: '11px',
+              padding: '8px 14px',
+              borderRadius: '9px',
               border: 'none',
-              background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
+              background: '#0F172A',
               color: '#FFFFFF',
-              fontSize: '13px',
-              fontWeight: '800',
+              fontSize: '12.5px',
+              fontWeight: '700',
               cursor: 'pointer',
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '7px',
-              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.25)',
-              transition: 'all 0.15s ease',
+              gap: '6px',
             }}
           >
-            <Plus size={16} />
+            <Plus size={15} />
             <span>Log Lost Sale</span>
           </button>
         </div>
       </div>
 
-      {/* 4. Lost Sales Ledger Table Card */}
+      {/* 3. Lost Quotations Table Card (with Integrated Breakdown Toggle) */}
       <div
         style={{
           background: '#FFFFFF',
           borderRadius: '16px',
           border: '1px solid #E2E8F0',
-          boxShadow: '0 4px 20px -2px rgba(15, 23, 42, 0.04), 0 2px 6px -1px rgba(15, 23, 42, 0.02)',
+          boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
           overflow: 'hidden',
         }}
       >
         <div
           style={{
-            padding: '16px 22px',
-            borderBottom: '1px solid #F1F5F9',
+            padding: '14px 20px',
+            borderBottom: '1px solid #E2E8F0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: '#FAFAFB',
+            flexWrap: 'wrap',
+            gap: '10px',
+            background: '#F8FAFC',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <FileX size={17} color="#DC2626" />
+            <span style={{ fontWeight: '800', fontSize: '14.5px', color: '#0F172A' }}>
+              Lost Quotations Ledger
+            </span>
+            <span
               style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                background: '#0F172A',
-                color: '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                fontSize: '11px',
+                background: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                color: '#475569',
+                padding: '2px 8px',
+                borderRadius: '10px',
+                fontWeight: '700',
               }}
             >
-              <FileX size={16} />
-            </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontWeight: '800', fontSize: '14px', color: '#0F172A' }}>
-                  Lost Quotations Ledger
-                </span>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    background: '#EEF2F6',
-                    color: '#475569',
-                    padding: '2px 8px',
-                    borderRadius: '12px',
-                    fontWeight: '700',
-                  }}
-                >
-                  {lostSales.length} {lostSales.length === 1 ? 'deal' : 'deals'}
-                </span>
-              </div>
-              <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '1px' }}>
-                Detailed breakdown of lost quotes, showroom competitors, price gaps, and win-back prospects
-              </div>
-            </div>
+              {lostSales.length} {lostSales.length === 1 ? 'deal' : 'deals'}
+            </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div
+          {analytics && analytics.totalLostDeals > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAnalytics(!showAnalytics)}
               style={{
-                fontSize: '12px',
-                color: '#64748B',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                background: '#FFFFFF',
                 padding: '6px 12px',
                 borderRadius: '8px',
-                border: '1px solid #E2E8F0',
+                border: '1px solid #CBD5E1',
+                background: showAnalytics ? '#EFF6FF' : '#FFFFFF',
+                color: showAnalytics ? '#1D4ED8' : '#334155',
+                fontSize: '12px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
               }}
             >
-              <span style={{ color: '#94A3B8' }}>Total Value:</span>
-              <strong style={{ color: '#0F172A', fontWeight: '800' }}>₹{totalLostValue.toLocaleString('en-IN')}</strong>
+              <BarChart3 size={14} />
+              <span>{showAnalytics ? 'Hide Breakdown' : 'Analysis Breakdown'}</span>
+              {showAnalytics ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
+          )}
+        </div>
+
+        {/* Collapsible Root Cause & Competitor Breakdown Inside Card */}
+        {showAnalytics && analytics && analytics.totalLostDeals > 0 && (
+          <div
+            style={{
+              padding: '16px 20px',
+              borderBottom: '1px solid #E2E8F0',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
+              gap: '14px',
+              background: '#FAFAFA',
+            }}
+          >
+            {/* Breakdown 1: Root Causes */}
+            <div style={{ background: '#FFFFFF', padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+              <div style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '10px' }}>
+                Root Causes
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {(analytics.reasonsBreakdown || []).slice(0, 4).map((r) => (
+                  <div key={r.reason}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '3px' }}>
+                      <span style={{ fontWeight: '700', color: '#0F172A' }}>{r.reason}</span>
+                      <span style={{ color: '#64748B' }}>{r.percentage}% ({r.count})</span>
+                    </div>
+                    <div style={{ width: '100%', height: '5px', background: '#F1F5F9', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ width: `${r.percentage}%`, height: '100%', background: '#DC2626', borderRadius: '3px' }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Breakdown 2: Top Competitors */}
+            <div style={{ background: '#FFFFFF', padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+              <div style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '10px' }}>
+                Competing Showrooms
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {(analytics.competitorLeaderboard || []).slice(0, 4).map((c, i) => (
+                  <div key={c.competitor} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px', padding: '5px 8px', background: '#F8FAFC', borderRadius: '7px' }}>
+                    <span style={{ fontWeight: '700', color: '#0F172A' }}>{i + 1}. {c.competitor}</span>
+                    <span style={{ fontWeight: '800', color: '#DC2626' }}>₹{c.totalValue.toLocaleString('en-IN')}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Breakdown 3: Product Leakage */}
+            <div style={{ background: '#FFFFFF', padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+              <div style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '10px' }}>
+                Category Revenue Loss
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                {['Tile', 'Sanitary', 'CP', 'Adhesive'].map((pName) => {
+                  const pData = productBreakdown.find((p) => p.product === pName) || { count: 0, value: 0 };
+                  return (
+                    <div key={pName} style={{ padding: '7px 10px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #F1F5F9' }}>
+                      <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '700' }}>{pName}</div>
+                      <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#0F172A', marginTop: '1px' }}>₹{pData.value.toLocaleString('en-IN')}</div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {error && lostSales.length === 0 ? (
           <div style={{ padding: '24px' }}>
@@ -810,34 +715,33 @@ export const LostSalesView = ({ onNavigateTab }) => {
             />
           </div>
         ) : lostSales.length === 0 ? (
-          <div style={{ padding: '60px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '16px', background: '#F1F5F9', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <FileX size={28} />
+          <div style={{ padding: '52px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: '#F1F5F9', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <FileX size={24} />
             </div>
-            <div style={{ fontWeight: '800', fontSize: '16px', color: '#0F172A' }}>No lost sales logged for {selectedMonth}</div>
-            <p style={{ fontSize: '12.5px', color: '#64748B', maxWidth: '400px', margin: 0, lineHeight: 1.5 }}>
-              Record lost customer quotes to track competitor showroom pricing, identify price sensitivities, and reactivate win-back deals.
+            <div style={{ fontWeight: '800', fontSize: '15px', color: '#0F172A' }}>No lost sales logged for {selectedMonth}</div>
+            <p style={{ fontSize: '12.5px', color: '#64748B', maxWidth: '380px', margin: 0, lineHeight: 1.5 }}>
+              Record dropped quotes to track rival pricing and reopen win-back opportunities.
             </p>
             <button
               type="button"
               onClick={() => setShowModal(true)}
               style={{
-                marginTop: '8px',
-                padding: '9px 20px',
+                marginTop: '6px',
+                padding: '8px 18px',
                 borderRadius: '8px',
                 border: 'none',
                 background: '#0F172A',
                 color: '#FFFFFF',
-                fontSize: '13px',
+                fontSize: '12.5px',
                 fontWeight: '700',
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                boxShadow: '0 2px 6px rgba(15, 23, 42, 0.15)',
               }}
             >
-              <Plus size={15} />
+              <Plus size={14} />
               <span>Record Lost Sale</span>
             </button>
           </div>
@@ -846,12 +750,12 @@ export const LostSalesView = ({ onNavigateTab }) => {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
               <thead>
                 <tr style={{ background: '#F8FAFC', borderBottom: '1.5px solid #E2E8F0', color: '#475569' }}>
-                  <th style={{ padding: '12px 18px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Date</th>
-                  <th style={{ padding: '12px 18px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Customer</th>
-                  <th style={{ padding: '12px 18px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Lost To</th>
-                  <th style={{ padding: '12px 18px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Quote Value</th>
-                  <th style={{ padding: '12px 18px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status</th>
-                  <th style={{ padding: '12px 18px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'right' }}>Actions</th>
+                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Date</th>
+                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Customer</th>
+                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Lost To & Reason</th>
+                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Quote Value</th>
+                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</th>
+                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -859,35 +763,36 @@ export const LostSalesView = ({ onNavigateTab }) => {
                   const isWinBack = s.status === 'win_back';
                   const initial = (s.customerName || 'C').charAt(0).toUpperCase();
                   const custType = s.customerType || s.customerRef?.customerType || 'Direct Client';
+                  const subMeta = [
+                    s.customerId ? `#${s.customerId}` : null,
+                    custType,
+                    s.salesperson ? `Rep: ${s.salesperson}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
 
                   return (
                     <tr
                       key={s._id}
                       onClick={() => setDetailRecord(s)}
-                      title="Click to view full lost deal intelligence & details"
+                      title="Click to view full deal details"
                       style={{
                         borderBottom: idx < lostSales.length - 1 ? '1px solid #F1F5F9' : 'none',
-                        transition: 'background-color 0.12s ease',
                         cursor: 'pointer',
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#F8FAFC')}
-                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                     >
                       {/* Date */}
-                      <td style={{ padding: '13px 18px', color: '#64748B', fontSize: '12.5px', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <Calendar size={13} color="#94A3B8" />
-                          <span style={{ fontWeight: '600' }}>{formatDateLabel(s.dateString)}</span>
-                        </div>
+                      <td style={{ padding: '12px 16px', color: '#64748B', fontSize: '12.5px', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontWeight: '600' }}>{formatDateLabel(s.dateString)}</span>
                       </td>
 
                       {/* Customer */}
-                      <td style={{ padding: '13px 18px' }}>
+                      <td style={{ padding: '12px 16px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                           <div
                             style={{
-                              width: '32px',
-                              height: '32px',
+                              width: '30px',
+                              height: '30px',
                               borderRadius: '8px',
                               background: '#F1F5F9',
                               color: '#334155',
@@ -895,7 +800,7 @@ export const LostSalesView = ({ onNavigateTab }) => {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              fontSize: '12.5px',
+                              fontSize: '12px',
                               fontWeight: '800',
                               flexShrink: 0,
                             }}
@@ -903,63 +808,50 @@ export const LostSalesView = ({ onNavigateTab }) => {
                             {initial}
                           </div>
                           <div>
-                            <div style={{ fontWeight: '800', color: '#0F172A', fontSize: '13.5px' }}>
+                            <div style={{ fontWeight: '700', color: '#0F172A', fontSize: '13.5px' }}>
                               {s.customerName}
                             </div>
-                            <div style={{ fontSize: '11px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', flexWrap: 'wrap' }}>
-                              {s.customerId && (
-                                <span style={{ color: '#475569', fontFamily: 'monospace', fontWeight: '700' }}>
-                                  #{s.customerId}
-                                </span>
-                              )}
-                              <span>•</span>
-                              <span>{custType}</span>
-                              {s.salesperson && (
-                                <>
-                                  <span>•</span>
-                                  <span>Rep: {s.salesperson}</span>
-                                </>
-                              )}
+                            <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '1px' }}>
+                              {subMeta}
                             </div>
                           </div>
                         </div>
                       </td>
 
-                      {/* Lost To */}
-                      <td style={{ padding: '13px 18px', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <Building2 size={13} color="#94A3B8" />
-                          <span style={{ fontWeight: '700', color: '#1E293B', fontSize: '13px' }}>
-                            {s.competitor || 'Local Dealer'}
-                          </span>
+                      {/* Lost To & Reason */}
+                      <td style={{ padding: '12px 16px' }}>
+                        <div style={{ fontWeight: '700', color: '#0F172A', fontSize: '13px' }}>
+                          {s.competitor || 'Local Dealer'}
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '1px' }}>
+                          {s.lostReason || 'Pricing'}
                         </div>
                       </td>
 
                       {/* Quote Value */}
-                      <td style={{ padding: '13px 18px', whiteSpace: 'nowrap' }}>
-                        <div style={{ fontWeight: '800', color: '#0F172A', fontSize: '14px', fontVariantNumeric: 'tabular-nums' }}>
+                      <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontWeight: '800', color: '#0F172A', fontSize: '13.5px', fontVariantNumeric: 'tabular-nums' }}>
                           ₹{(s.quoteValue || 0).toLocaleString('en-IN')}
                         </div>
                       </td>
 
                       {/* Status */}
-                      <td style={{ padding: '13px 18px', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
                         {isWinBack ? (
                           <span
                             style={{
                               fontSize: '11px',
-                              fontWeight: '800',
+                              fontWeight: '700',
                               color: '#047857',
                               background: '#ECFDF5',
                               border: '1px solid #A7F3D0',
-                              padding: '3px 9px',
-                              borderRadius: '12px',
+                              padding: '2px 8px',
+                              borderRadius: '10px',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px',
                             }}
                           >
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10B981' }} />
                             Win-Back
                           </span>
                         ) : (
@@ -970,21 +862,17 @@ export const LostSalesView = ({ onNavigateTab }) => {
                               color: '#475569',
                               background: '#F8FAFC',
                               border: '1px solid #E2E8F0',
-                              padding: '3px 9px',
-                              borderRadius: '12px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
+                              padding: '2px 8px',
+                              borderRadius: '10px',
                             }}
                           >
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#94A3B8' }} />
                             Lost
                           </span>
                         )}
                       </td>
 
                       {/* Actions */}
-                      <td style={{ padding: '13px 18px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                           <button
                             type="button"
@@ -992,7 +880,7 @@ export const LostSalesView = ({ onNavigateTab }) => {
                               e.stopPropagation();
                               setDetailRecord(s);
                             }}
-                            title="View Deal Intelligence"
+                            title="View Details"
                             style={{
                               width: '28px',
                               height: '28px',
@@ -1004,13 +892,6 @@ export const LostSalesView = ({ onNavigateTab }) => {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              transition: 'all 0.15s ease',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = '#F1F5F9';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = '#FFFFFF';
                             }}
                           >
                             <Eye size={13} />
@@ -1030,20 +911,11 @@ export const LostSalesView = ({ onNavigateTab }) => {
                                 background: '#ECFDF5',
                                 color: '#047857',
                                 fontSize: '11px',
-                                fontWeight: '800',
+                                fontWeight: '700',
                                 cursor: 'pointer',
-                                transition: 'all 0.15s ease',
-                              }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.background = '#047857';
-                                e.currentTarget.style.color = '#FFFFFF';
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.background = '#ECFDF5';
-                                e.currentTarget.style.color = '#047857';
                               }}
                             >
-                              ⚡ Win-Back
+                              Win-Back
                             </button>
                           )}
                           <button

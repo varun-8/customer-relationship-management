@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const backupController = require('../controllers/backupController');
+const { protect } = require('../middlewares/authMiddleware');
+const { requireOwnerAdminOrMenu } = require('../middlewares/roleMiddleware');
+
+router.use(protect, requireOwnerAdminOrMenu('settings'));
 
 // GET /api/backup/config - Get backup directory, retention policy, and backup file list
 router.get('/config', backupController.getBackupConfigInfo);

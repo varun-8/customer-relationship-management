@@ -344,12 +344,14 @@ export const exportToCSV = (columns, rows, fileName = 'Report.csv') => {
       .join(',')
   );
 
-  const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rowData].join('\n');
-  const encodedUri = encodeURI(csvContent);
+  const csvString = '\uFEFF' + [headers, ...rowData].join('\n');
+  const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
+  link.setAttribute('href', url);
   link.setAttribute('download', fileName);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };

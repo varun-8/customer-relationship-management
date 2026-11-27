@@ -1,26 +1,28 @@
 const express = require('express');
 const router = express.Router();
 const settingsController = require('../controllers/settingsController');
+const { protect } = require('../middlewares/authMiddleware');
+const { requireOwnerOrAdmin } = require('../middlewares/roleMiddleware');
 
 // POST /api/settings/wipe-data
-router.post('/wipe-data', settingsController.wipeDatabase);
+router.post('/wipe-data', protect, requireOwnerOrAdmin, settingsController.wipeDatabase);
 
 // GET /api/settings/mobile-pairing
-router.get('/mobile-pairing', settingsController.getMobilePairingInfo);
+router.get('/mobile-pairing', protect, settingsController.getMobilePairingInfo);
 
-// POST /api/settings/device-heartbeat
+// POST /api/settings/device-heartbeat (intentionally open for pre-login QR pairing heartbeats)
 router.post('/device-heartbeat', settingsController.recordDeviceHeartbeat);
 
 // GET /api/settings/connected-devices
-router.get('/connected-devices', settingsController.getConnectedDevices);
+router.get('/connected-devices', protect, settingsController.getConnectedDevices);
 
 // DELETE /api/settings/connected-devices/:deviceId
-router.delete('/connected-devices/:deviceId', settingsController.disconnectDevice);
+router.delete('/connected-devices/:deviceId', protect, settingsController.disconnectDevice);
 
 // AI Intelligence Configuration (Developer Mode)
-router.get('/ai-config', settingsController.getAiConfig);
-router.post('/ai-config', settingsController.updateAiConfig);
-router.post('/ai-config/test', settingsController.testAiConfig);
+router.get('/ai-config', protect, requireOwnerOrAdmin, settingsController.getAiConfig);
+router.post('/ai-config', protect, requireOwnerOrAdmin, settingsController.updateAiConfig);
+router.post('/ai-config/test', protect, requireOwnerOrAdmin, settingsController.testAiConfig);
 
 module.exports = router;
 

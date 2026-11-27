@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const aiReportController = require('../controllers/aiReportController');
+const { protect } = require('../middlewares/authMiddleware');
+const { requireOwnerAdminOrMenu } = require('../middlewares/roleMiddleware');
+
+router.use(protect, requireOwnerAdminOrMenu('reports'));
 
 // Status & quota lock check
 router.get('/status', aiReportController.getReportStatus);
