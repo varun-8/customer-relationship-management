@@ -45,7 +45,9 @@ const extractCustomerData = (customerDoc) => {
  * Helper: Automatically compute KPI metrics from CRM Customers for a given date
  */
 const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
-  const allCustomers = await Customer.find({ status: { $ne: 'archived' } }).lean();
+  const allCustomers = await Customer.find({ status: { $ne: 'archived' } })
+    .select('customerId data status createdAt updatedAt')
+    .lean();
 
   const matched = [];
   allCustomers.forEach((doc) => {
@@ -391,11 +393,16 @@ exports.getDailyTrends = async (req, res) => {
     const [year, mon] = targetMonth.split('-').map(Number);
     const daysInMonth = new Date(year, mon, 0).getDate();
 
-    // Fetch all customers & saved KPIs for this month
+    // Fetch all customers & saved KPIs for this month (lean + field projection)
     const [allCustomers, savedKpis] = await Promise.all([
-      Customer.find({ status: { $ne: 'archived' } }),
-      DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }),
+      Customer.find({ status: { $ne: 'archived' } }).select('customerId data status createdAt updatedAt').lean(),
+      DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).lean(),
     ]);
+
+    const normalizedStaffFilter = staffName && staffName !== 'all' ? staffName.toLowerCase() : null;
+    const extractedCustomers = allCustomers
+      .map(extractCustomerData)
+      .filter((c) => !normalizedStaffFilter || c.salesperson.toLowerCase().includes(normalizedStaffFilter));
 
     const dailyTrends = [];
 
@@ -405,13 +412,10 @@ exports.getDailyTrends = async (req, res) => {
       // Check saved KPI
       const daySavedKpis = savedKpis.filter((k) => k.dateString === dayStr && (!staffName || staffName === 'all' || k.staffName === staffName));
 
-      // Check CRM customers
-      const dayCustomers = allCustomers.filter((doc) => {
-        const c = extractCustomerData(doc);
-        const isDateMatch = c.entryDate === dayStr || toDateString(c.createdAt) === dayStr;
-        const isStaffMatch = !staffName || staffName === 'all' || c.salesperson.toLowerCase().includes(staffName.toLowerCase());
-        return isDateMatch && isStaffMatch;
-      });
+      // Check pre-extracted CRM customers
+      const dayCustomers = extractedCustomers.filter(
+        (c) => c.entryDate === dayStr || toDateString(c.createdAt) === dayStr
+      );
 
       let salesValue = 0;
       let ordersCount = 0;
@@ -479,10 +483,10 @@ exports.getKPISummary = async (req, res) => {
     const { startDate, endDate, month, staffName } = req.query;
     const currentMonth = month || toDateString(new Date()).substring(0, 7);
 
-    // Fetch both saved KPIs and all CRM records
+    // Fetch both saved KPIs and all CRM records (lean + field projection)
     const [allCustomers, savedKpis] = await Promise.all([
-      Customer.find({ status: { $ne: 'archived' } }),
-      DailyKPI.find({ dateString: { $regex: `^${currentMonth}` } }),
+      Customer.find({ status: { $ne: 'archived' } }).select('customerId data status createdAt updatedAt').lean(),
+      DailyKPI.find({ dateString: { $regex: `^${currentMonth}` } }).lean(),
     ]);
 
     let totalSalesValue = 0;

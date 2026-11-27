@@ -142,41 +142,46 @@ const REPORT_TYPES = [
     id: 'executive',
     label: 'Executive Revenue Report',
     shortLabel: 'Executive Revenue',
+    hint: 'Confirmed bills & order value',
     icon: TrendingUp,
     color: '#2563EB',
-    desc: 'High-level showroom sales revenue, quotation totals, and conversion rates',
+    desc: 'Confirmed showroom revenue, closed order volume, and average deal size',
   },
   {
     id: 'customers',
     label: 'Customer Leads & Pipeline',
     shortLabel: 'Leads & Pipeline',
+    hint: 'Stages, types & sources',
     icon: Users,
     color: '#059669',
-    desc: 'Detailed breakdown of customer leads by stage, value, and source',
+    desc: 'Customer pipeline breakdown by inquiry stage, category, and lead source',
   },
   {
     id: 'followups',
     label: 'Follow-up Activity & Schedule',
     shortLabel: 'Follow-up Logs',
+    hint: 'Pending & overdue calls',
     icon: Clock,
     color: '#D97706',
-    desc: 'Pending call logs, appointment schedules, and overdue follow-up tasks',
+    desc: 'Pending callbacks, scheduled appointments, and overdue follow-up tasks',
   },
   {
     id: 'lost',
     label: 'Lost Sales & Competitor Intel',
     shortLabel: 'Lost Sales Intel',
+    hint: 'Drop reasons & rivals',
     icon: FileX,
     color: '#E11D48',
-    desc: 'Dropped quotations, lost revenue totals, and competitor reason analysis',
+    desc: 'Dropped quotations, lost deal reasons, and competitor comparison',
   },
   {
     id: 'staff',
     label: 'Staff Performance Matrix',
     shortLabel: 'Staff Matrix',
+    hint: 'Leads, wins & conv %',
     icon: Award,
     color: '#0EA5E9',
-    desc: 'Sales executive conversion metrics, deal volume, and activity contribution',
+    desc: 'Sales executive conversion rates, deal volume, and team leaderboard',
   },
 ];
 
@@ -752,104 +757,11 @@ export const ReportsView = () => {
 
   const currentReportObj = REPORT_TYPES.find((r) => r.id === activeReportId);
 
+  const previewRows = useMemo(() => reportConfig.rows.slice(0, 50), [reportConfig.rows]);
+
   return (
     <div className="reports-container">
-      {/* 0. Top Common Page Header with Global AI Report Button */}
-      <div
-        className="reports-top-header"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '20px',
-          flexWrap: 'wrap',
-          gap: '14px',
-        }}
-      >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ fontSize: '22px', fontWeight: '800', color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
-              Reports & Analytics
-            </h1>
-            <span
-              style={{
-                fontSize: '11.5px',
-                fontWeight: '700',
-                padding: '3px 10px',
-                borderRadius: '12px',
-                backgroundColor: '#F1F5F9',
-                color: '#475569',
-              }}
-            >
-              Showroom Intelligence
-            </span>
-          </div>
-          <p style={{ fontSize: '13px', color: '#64748B', margin: '4px 0 0' }}>
-            Export operational showroom data or generate executive AI strategic insights.
-          </p>
-        </div>
-
-        {/* Global Common AI Report Button */}
-        <button
-          type="button"
-          onClick={() => setShowAiModal(true)}
-          style={{
-            padding: '10px 18px',
-            borderRadius: '12px',
-            border: '1px solid rgba(196, 181, 253, 0.5)',
-            background: 'linear-gradient(135deg, #7C3AED 0%, #6366F1 50%, #4F46E5 100%)',
-            color: '#FFFFFF',
-            fontSize: '13px',
-            fontWeight: '800',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '9px',
-            boxShadow: '0 4px 14px rgba(124, 58, 237, 0.3)',
-            transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'translateY(-1px)';
-            e.currentTarget.style.boxShadow = '0 6px 18px rgba(124, 58, 237, 0.42)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'translateY(0)';
-            e.currentTarget.style.boxShadow = '0 4px 14px rgba(124, 58, 237, 0.3)';
-          }}
-          title="Open AI Showroom Business Report"
-        >
-          <div
-            style={{
-              width: '24px',
-              height: '24px',
-              borderRadius: '7px',
-              backgroundColor: 'rgba(255, 255, 255, 0.2)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Sparkles size={14} color="#FFFFFF" />
-          </div>
-          <span>AI Report</span>
-          <span
-            style={{
-              fontSize: '10px',
-              fontWeight: '800',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-              backgroundColor: 'rgba(255, 255, 255, 0.2)',
-              color: '#FFFFFF',
-              padding: '2px 7px',
-              borderRadius: '6px',
-            }}
-          >
-            Monthly & Annual
-          </span>
-        </button>
-      </div>
-
-      {/* 1. Header Navigation Bar */}
+      {/* 1. Report Category Selector Bar */}
       <div className="reports-nav-header">
         <div className="reports-nav-grid">
           {REPORT_TYPES.map((report) => {
@@ -876,7 +788,7 @@ export const ReportsView = () => {
                 </div>
                 <div className="report-card-text">
                   <div className="report-card-title">{report.shortLabel}</div>
-                  <div className="report-card-subtitle">{report.label}</div>
+                  <div className="report-card-subtitle">{report.hint}</div>
                 </div>
               </button>
             );
@@ -892,14 +804,35 @@ export const ReportsView = () => {
               <SlidersHorizontal size={14} color="#2563EB" />
             </div>
             <div>
-              <div className="filter-bar-title">Report Filters & Criteria</div>
-              <div className="filter-bar-subtitle">
-                Targeting <strong>{currentReportObj.label}</strong> ({reportConfig.rows.length} {reportConfig.rows.length === 1 ? 'record' : 'records'})
-              </div>
+              <div className="filter-bar-title">Filters</div>
+              <div className="filter-bar-subtitle">{currentReportObj.desc}</div>
             </div>
           </div>
 
           <div className="filter-bar-actions">
+            <button
+              type="button"
+              onClick={() => setShowAiModal(true)}
+              style={{
+                padding: '7px 14px',
+                borderRadius: '9px',
+                border: '1px solid rgba(196, 181, 253, 0.5)',
+                background: 'linear-gradient(135deg, #7C3AED 0%, #4F46E5 100%)',
+                color: '#FFFFFF',
+                fontSize: '12px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                boxShadow: '0 2px 8px rgba(124, 58, 237, 0.25)',
+              }}
+              title="Open AI Showroom Business Report (Monthly & Annual)"
+            >
+              <Sparkles size={13} color="#FFFFFF" />
+              <span>AI Business Report</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -918,7 +851,7 @@ export const ReportsView = () => {
               title="Reset Filters to Default"
             >
               <RefreshCw size={13} className={loading ? 'spin-anim' : ''} />
-              <span>Reset Filters</span>
+              <span>Reset</span>
             </button>
           </div>
         </div>
@@ -1148,110 +1081,175 @@ export const ReportsView = () => {
         </div>
       </div>
 
-      {/* 3. Executive Report Generator Hub Plate (Ultra-Minimalist & Spacious) */}
-      <div className="report-generator-hub-card">
-        <div className="hub-card-content">
-          <div className="hub-card-left">
-            <div className="hub-badge" style={{ backgroundColor: `${currentReportObj.color}15`, color: currentReportObj.color }}>
-              <FileText size={14} />
-              <span>Report Ready for Export</span>
-            </div>
-            <h3 className="hub-title">{currentReportObj.label}</h3>
-            <p className="hub-desc">{currentReportObj.desc}</p>
-
-            {/* Active Parameters Pill Strip */}
-            <div className="hub-params-strip">
-              <div className="hub-param-tag">
-                <Calendar size={12} />
-                <span>Date: {datePreset.replace(/_/g, ' ').toUpperCase()}</span>
-              </div>
-              <div className="hub-param-tag">
-                <UserCheck size={12} />
-                <span>Staff: {selectedStaff}</span>
-              </div>
-              {selectedCustomerType !== 'all' && (
-                <div className="hub-param-tag">
-                  <Users size={12} />
-                  <span>Type: {selectedCustomerType}</span>
-                </div>
-              )}
-              {selectedStatus !== 'all' && (
-                <div className="hub-param-tag">
-                  <Filter size={12} />
-                  <span>Status: {selectedStatus}</span>
-                </div>
-              )}
-              {selectedRequirement !== 'all' && (
-                <div className="hub-param-tag">
-                  <Layers size={12} />
-                  <span>Req: {selectedRequirement}</span>
-                </div>
-              )}
-              {selectedLeadSource !== 'all' && (
-                <div className="hub-param-tag">
-                  <Compass size={12} />
-                  <span>Source: {selectedLeadSource}</span>
-                </div>
-              )}
-              <div className="hub-param-tag count-tag">
-                <span>{reportConfig.rows.length} {reportConfig.rows.length === 1 ? 'Record' : 'Records'} Included</span>
+      {/* 3. Live Summary Metric Cards */}
+      {reportConfig.summaryCards?.length > 0 && (
+        <div className="stat-row report-stat-cards">
+          {reportConfig.summaryCards.map((card, idx) => (
+            <div key={idx} className="report-stat-card">
+              <div className="stat-card-label">{card.label}</div>
+              <div className="stat-card-value" style={{ color: card.color || '#0F172A' }}>
+                {card.value}
               </div>
             </div>
-
-            <div className="hub-specs-note">
-              <FileText size={13} color="#64748B" />
-              <span>Format: Minimalist A4 Vector PDF • Custom Branding Header • Auto Summary Footers</span>
-            </div>
-          </div>
-
-
-          <div className="hub-card-right">
-            <button
-              type="button"
-              onClick={() => handleGeneratePdf('download')}
-              className="hub-btn-primary"
-              disabled={loading || reportConfig.rows.length === 0}
-            >
-              <Download size={18} />
-              <span>Generate & Download PDF</span>
-            </button>
-
-            <div className="hub-btn-secondary-grid">
-              <button
-                type="button"
-                onClick={() => handleGeneratePdf('preview')}
-                className="hub-btn-outline"
-                disabled={loading || reportConfig.rows.length === 0}
-                title="Preview PDF Document in New Tab"
-              >
-                <Eye size={15} />
-                <span>Preview PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleGeneratePdf('print')}
-                className="hub-btn-outline"
-                disabled={loading || reportConfig.rows.length === 0}
-                title="Send Report Directly to Printer"
-              >
-                <Printer size={15} />
-                <span>Print Report</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="hub-btn-outline btn-csv"
-                disabled={loading || reportConfig.rows.length === 0}
-                title="Download Raw Data as CSV Spreadsheet"
-              >
-                <FileSpreadsheet size={15} />
-                <span>Export CSV</span>
-              </button>
-            </div>
-          </div>
+          ))}
         </div>
+      )}
+
+      {/* 4. Compact Export Action Bar */}
+      <div className="reports-action-bar">
+        <div className="action-bar-left">
+          <span className="record-count-pill">
+            {reportConfig.rows.length} {reportConfig.rows.length === 1 ? 'Record' : 'Records'}
+          </span>
+          {loading ? (
+            <span className="loading-badge">Loading records...</span>
+          ) : (
+            <span className="loading-badge">
+              {reportConfig.rows.length > 50
+                ? `Showing first 50 rows on screen · All ${reportConfig.rows.length} included in exports`
+                : 'Ready to preview, print, or export'}
+            </span>
+          )}
+        </div>
+
+        <div className="action-bar-right">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="btn-report-outline btn-csv"
+            disabled={loading || reportConfig.rows.length === 0}
+            title="Download Raw Data as CSV Spreadsheet"
+          >
+            <FileSpreadsheet size={15} />
+            <span>CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleGeneratePdf('preview')}
+            className="btn-report-outline"
+            disabled={loading || reportConfig.rows.length === 0}
+            title="Preview PDF Document"
+          >
+            <Eye size={15} />
+            <span>Preview</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleGeneratePdf('print')}
+            className="btn-report-outline"
+            disabled={loading || reportConfig.rows.length === 0}
+            title="Print Report"
+          >
+            <Printer size={15} />
+            <span>Print</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleGeneratePdf('download')}
+            className="btn-report-primary"
+            disabled={loading || reportConfig.rows.length === 0}
+          >
+            <Download size={15} />
+            <span>Download PDF</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 5. Live Report Preview Table */}
+      <div className="report-table-wrapper">
+        {loading ? (
+          <div className="reports-loading-state">
+            <RefreshCw size={24} color="#2563EB" className="spin-anim" />
+            <span style={{ fontSize: '13px', color: '#64748B', fontWeight: '600' }}>
+              Loading showroom report data...
+            </span>
+          </div>
+        ) : reportConfig.rows.length === 0 ? (
+          <div className="reports-empty-state">
+            <FileText size={28} color="#94A3B8" />
+            <h4>No matching records found</h4>
+            <p>
+              Try switching the date preset (e.g. All Time) or resetting active filters to view report data.
+            </p>
+          </div>
+        ) : (
+          <div style={{ width: '100%', overflowX: 'auto', maxHeight: '460px', overflowY: 'auto' }}>
+            <table className="report-data-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '44px', textAlign: 'center' }}>#</th>
+                  {reportConfig.columns.map((col) => (
+                    <th key={col.dataKey} style={{ textAlign: col.align || 'left', whiteSpace: 'nowrap' }}>
+                      {col.header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {previewRows.map((row, idx) => (
+                  <tr key={idx}>
+                    <td className="row-index" style={{ textAlign: 'center' }}>
+                      {idx + 1}
+                    </td>
+                    {reportConfig.columns.map((col) => {
+                      const val = row[col.dataKey];
+                      const isStatusCol = col.dataKey === 'status' || col.dataKey === 'statusBadge' || col.dataKey === 'priority';
+                      let badgeClass = '';
+                      if (isStatusCol && val) {
+                        const s = String(val).toLowerCase();
+                        if (s.includes('confirm') || s.includes('won') || s.includes('completed')) badgeClass = 'status-won';
+                        else if (s.includes('lost') || s.includes('overdue') || s.includes('high')) badgeClass = 'status-lost';
+                        else if (s.includes('quot') || s.includes('negot') || s.includes('medium')) badgeClass = 'status-quoted';
+                        else badgeClass = 'status-new';
+                      }
+
+                      return (
+                        <td
+                          key={col.dataKey}
+                          style={{
+                            textAlign: col.align || 'left',
+                            fontWeight: col.dataKey === 'quoteFormatted' ? '700' : undefined,
+                            color: col.dataKey === 'quoteFormatted' && val !== '-' ? '#059669' : undefined,
+                            whiteSpace: col.dataKey === 'phone' || col.dataKey === 'customerId' || col.dataKey === 'quoteFormatted' ? 'nowrap' : undefined,
+                          }}
+                        >
+                          {isStatusCol ? (
+                            <span className={`report-status-badge ${badgeClass}`}>{val}</span>
+                          ) : (
+                            val ?? '-'
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+              {reportConfig.footRow && (
+                <tfoot>
+                  <tr style={{ backgroundColor: '#F8FAFC', borderTop: '2px solid #CBD5E1', fontWeight: '800' }}>
+                    <td />
+                    {reportConfig.footRow.map((cell, cIdx) => (
+                      <td
+                        key={cIdx}
+                        style={{
+                          textAlign: reportConfig.columns[cIdx]?.align || 'left',
+                          padding: '12px 14px',
+                          color: cIdx === reportConfig.footRow.length - 1 ? '#059669' : '#0F172A',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        )}
       </div>
 
       {/* AI Lost Sales Strategic Intelligence Report Modal */}

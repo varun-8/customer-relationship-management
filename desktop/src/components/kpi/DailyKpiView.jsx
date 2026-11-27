@@ -56,24 +56,11 @@ export const DailyKpiView = () => {
   useEffect(() => {
     const fetchStaff = async () => {
       try {
-        const [usersRes, customersRes] = await Promise.all([
-          api.getUsers(),
-          api.getCustomers(),
-        ]);
-
+        const usersRes = await api.getUsers();
         const userNames = (usersRes && usersRes.success && Array.isArray(usersRes.data))
-          ? usersRes.data.filter((u) => u.active !== false).map((u) => u.name)
+          ? usersRes.data.filter((u) => u.active !== false).map((u) => u.name).filter(Boolean)
           : [];
-
-        const customerSalespeople = (customersRes && customersRes.success && Array.isArray(customersRes.data))
-          ? customersRes.data.map((c) => {
-              const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
-              return d.salesperson;
-            }).filter(Boolean)
-          : [];
-
-        const combined = Array.from(new Set([...userNames, ...customerSalespeople])).filter(Boolean);
-        setStaffList(combined);
+        setStaffList(Array.from(new Set(userNames)));
       } catch (e) {
         console.warn('Staff fetch error in DailyKpiView:', e);
       }

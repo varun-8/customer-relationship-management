@@ -37,14 +37,6 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const switchRole = async (targetRole) => {
-    if (targetRole === 'owner') {
-      await login('owner@vasantham.com', 'admin123');
-    } else {
-      await login('employee@vasantham.com', 'employee123');
-    }
-  };
-
   const logout = () => {
     localStorage.removeItem('vasantham_crm_token');
     setUser(null);
@@ -60,7 +52,6 @@ export const AuthProvider = ({ children }) => {
         loading,
         login,
         logout,
-        switchRole,
         isOwner,
         isEmployee,
       }}
