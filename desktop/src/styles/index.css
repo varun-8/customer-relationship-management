@@ -3561,9 +3561,18 @@ button:focus-visible {
   .app-sidebar .sidebar-nav-item-label,
   .app-sidebar .sidebar-nav-badge,
   .app-sidebar .sidebar-profile-meta,
-  .app-sidebar .sidebar-logout-btn,
+  .app-sidebar .sidebar-collapse-toggle,
   .app-sidebar .sidebar-bottom-toggle-btn span {
     display: none !important;
+  }
+
+  .app-sidebar .sidebar-brand-wrapper {
+    justify-content: center !important;
+    padding: 14px 8px !important;
+  }
+
+  .app-sidebar .sidebar-brand {
+    justify-content: center !important;
   }
 
   .app-sidebar .sidebar-nav-item {
@@ -3572,8 +3581,17 @@ button:focus-visible {
   }
 
   .app-sidebar .sidebar-profile-card {
+    flex-direction: column !important;
     justify-content: center !important;
-    padding: 6px 0 !important;
+    align-items: center !important;
+    padding: 8px 4px !important;
+    gap: 8px !important;
+  }
+
+  .app-sidebar .sidebar-logout-btn {
+    display: flex !important;
+    width: 100% !important;
+    justify-content: center !important;
   }
 
   .metrics-row-5 {

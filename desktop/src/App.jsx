@@ -53,6 +53,52 @@ const MainAppContent = () => {
   const allowedMenus = getEffectiveAllowedMenus(user);
   const canAccess = (tabId) => canUserAccessTab(user, tabId);
 
+  // Global keyboard shortcuts: Ctrl+N (Add Customer), Ctrl+K (Search Customers), Esc (Close Modals)
+  useEffect(() => {
+    if (!user) return;
+    const handleGlobalKeys = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+        if (canAccess('customers')) {
+          e.preventDefault();
+          setShowAddCustomerModal(true);
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (canAccess('customers')) {
+          e.preventDefault();
+          setActiveTab('customers');
+          setTimeout(() => {
+            const searchEl = document.getElementById('crm-customer-search-input');
+            if (searchEl) {
+              searchEl.focus();
+              searchEl.select();
+            }
+          }, 60);
+        }
+      } else if (e.key === 'Escape') {
+        if (showAddCustomerModal) setShowAddCustomerModal(false);
+        else if (editingCustomer) setEditingCustomer(null);
+        else if (viewingCustomer) setViewingCustomer(null);
+        else if (showMobileSimulator) setShowMobileSimulator(false);
+        else if (showAiReportModalFromPrompt) {
+          setShowAiReportModalFromPrompt(false);
+          setAiReportModalConfig(null);
+        } else if (aiPromptInfo) {
+          setAiPromptInfo(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeys);
+    return () => window.removeEventListener('keydown', handleGlobalKeys);
+  }, [
+    user,
+    showAddCustomerModal,
+    editingCustomer,
+    viewingCustomer,
+    showMobileSimulator,
+    showAiReportModalFromPrompt,
+    aiPromptInfo,
+  ]);
+
   // Automatically enforce allowed tab for employees
   useEffect(() => {
     if (isEmployee && !canUserAccessTab(user, activeTab) && allowedMenus.length > 0) {
@@ -276,6 +322,8 @@ const MainAppContent = () => {
           onRefresh={handleManualRefresh}
           isRefreshing={isRefreshing}
           lastSyncTime={lastSyncTime}
+          showTargetPill={isOwner}
+          onOpenDashboard={() => setActiveTab('dashboard')}
         />
 
         <div className="app-content" ref={contentRef}>
@@ -283,9 +331,9 @@ const MainAppContent = () => {
           <ErrorBoundary>
             <Suspense
               fallback={
-                <div style={{ padding: '16px 0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ height: 84, borderRadius: 14, background: '#f1f5f9' }} />
-                  <div style={{ height: 260, borderRadius: 14, background: '#f8fafc', border: '1px solid #e2e8f0' }} />
+                <div className="tab-skeleton-pulse" style={{ padding: '16px 0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ height: 84, borderRadius: 14, background: '#e2e8f0' }} />
+                  <div style={{ height: 260, borderRadius: 14, background: '#f1f5f9', border: '1px solid #e2e8f0' }} />
                 </div>
               }
             >

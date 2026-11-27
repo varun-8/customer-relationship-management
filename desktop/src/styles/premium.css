@@ -70,30 +70,94 @@
 .app-content.cw-lt640 .stat-row.stat-row-strip { --stat-min: 140px; }
 
 /* ============================================================================
-   3. Multi-column layouts collapse gracefully on small screens
-      (inline-styled grids are matched by attribute so no component needs rewriting)
+   3. Multi-column layouts, toolbars & filter bars collapse gracefully on small screens
+      (inline-styled grids are matched by attribute so every page adapts automatically)
    ============================================================================ */
 .app-content.cw-lt900 [style*='grid-template-columns: 320px 1fr'] { grid-template-columns: 1fr !important; }
 
+.app-content.cw-lt760 [style*='grid-template-columns: 1fr 1fr 1fr'],
+.app-content.cw-lt760 [style*='grid-template-columns: 1fr 1fr 2fr'],
+.app-content.cw-lt760 [style*='grid-template-columns: repeat(3, 1fr)'] {
+  grid-template-columns: 1fr !important;
+}
+
 .app-content.cw-lt680 [style*='grid-template-columns: 1fr 1fr'],
-.app-content.cw-lt680 [style*='grid-template-columns: 2fr 1fr'] { grid-template-columns: 1fr !important; }
-.app-content.cw-lt680 [style*='grid-template-columns: repeat(4, 1fr)'] { grid-template-columns: repeat(2, 1fr) !important; }
+.app-content.cw-lt680 [style*='grid-template-columns: 2fr 1fr'],
+.app-content.cw-lt680 [style*='grid-template-columns: repeat(2, 1fr)'] {
+  grid-template-columns: 1fr !important;
+}
+.app-content.cw-lt680 [style*='grid-template-columns: repeat(4, 1fr)'] {
+  grid-template-columns: repeat(2, 1fr) !important;
+}
+
+/* Wide auto-fit cards (e.g., DailyKPI 420px chart cards) collapse before overflowing */
+.app-content.cw-lt560 [style*='minmax(420px'],
+.app-content.cw-lt560 [style*='minmax(280px'] {
+  grid-template-columns: 1fr !important;
+}
+
+.app-content.cw-lt460 [style*='grid-template-columns: repeat(4, 1fr)'],
+.app-content.cw-lt460 [style*='grid-template-columns: repeat(auto-'] {
+  grid-template-columns: 1fr !important;
+}
+
+/* Toolbars, pagination & action strips wrap cleanly without overlapping */
+.app-content .control-bar-container > div,
+.app-content .filter-bar-header,
+.app-content .filter-bar-actions,
+.app-content .pagination-container {
+  flex-wrap: wrap !important;
+  gap: 8px 12px;
+}
+
+/* Compact spacing for narrow viewports */
+.app-content.cw-lt640 .reports-nav-grid {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)) !important;
+}
+.app-content.cw-lt640 .filter-controls-body {
+  grid-template-columns: 1fr !important;
+  padding: 14px !important;
+  gap: 12px !important;
+}
+.app-content.cw-lt640 .filter-bar-header {
+  padding: 10px 14px !important;
+}
 
 /* Dialogs live outside the page content, so they follow the window width */
 @media (max-width: 760px) {
   [role='dialog'] [style*='grid-template-columns: 1fr 1fr'],
   .modal-card [style*='grid-template-columns: 1fr 1fr'],
   [role='dialog'] [style*='grid-template-columns: 2fr 1fr'],
-  .modal-card [style*='grid-template-columns: 2fr 1fr'] { grid-template-columns: 1fr !important; }
+  .modal-card [style*='grid-template-columns: 2fr 1fr'],
+  [role='dialog'] [style*='grid-template-columns: 1fr 1fr 1fr'],
+  .modal-card [style*='grid-template-columns: 1fr 1fr 1fr'],
+  [role='dialog'] [style*='grid-template-columns: 1fr 1fr 2fr'],
+  .modal-card [style*='grid-template-columns: 1fr 1fr 2fr'],
+  [role='dialog'] [style*='grid-template-columns: repeat(2, 1fr)'],
+  .modal-card [style*='grid-template-columns: repeat(2, 1fr)'] { grid-template-columns: 1fr !important; }
   [role='dialog'] [style*='grid-template-columns: repeat(4, 1fr)'],
   .modal-card [style*='grid-template-columns: repeat(4, 1fr)'],
   [role='dialog'] [style*='grid-template-columns: repeat(3, 1fr)'],
   .modal-card [style*='grid-template-columns: repeat(3, 1fr)'] { grid-template-columns: repeat(2, 1fr) !important; }
 }
 
+@media (max-width: 520px) {
+  [role='dialog'] [style*='grid-template-columns: repeat(4, 1fr)'],
+  .modal-card [style*='grid-template-columns: repeat(4, 1fr)'],
+  [role='dialog'] [style*='grid-template-columns: repeat(3, 1fr)'],
+  .modal-card [style*='grid-template-columns: repeat(3, 1fr)'] { grid-template-columns: 1fr !important; }
+}
+
 /* Wide tables scroll inside their card instead of stretching the page */
 .app-content table { font-variant-numeric: tabular-nums; }
-.app-content [style*='overflow-x: auto'] { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.app-content [style*='overflow-x: auto'],
+.app-content .table-card-container,
+.app-content .table-responsive {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
 
 /* ============================================================================
    4. Visual polish (colour-neutral)
@@ -151,11 +215,21 @@ button:disabled { cursor: not-allowed; }
 .app-content thead th {
   position: sticky;
   top: 0;
-  z-index: 4;
+  z-index: 5;
   background-color: #f8fafc;
+  box-shadow: inset 0 -1px 0 #e2e8f0;
 }
 .app-content tbody tr { transition: background-color 0.12s ease; }
 .app-content tbody tr:hover { background-color: #f8fafc; }
+
+/* Lightweight pulsing skeleton for lazy-loaded tab transitions */
+@keyframes tabSkeletonPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.48; }
+}
+.tab-skeleton-pulse {
+  animation: tabSkeletonPulse 1.35s ease-in-out infinite;
+}
 
 /* Respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {

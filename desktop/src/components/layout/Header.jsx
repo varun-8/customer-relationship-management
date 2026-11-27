@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, RefreshCw, WifiOff, QrCode, Smartphone } from 'lucide-react';
+import { Plus, RefreshCw, WifiOff, QrCode, Smartphone, Target } from 'lucide-react';
 import { api } from '../../services/api';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
@@ -16,8 +16,11 @@ export const Header = ({
   onRefresh,
   isRefreshing = false,
   lastSyncTime,
+  showTargetPill = false,
+  onOpenDashboard,
 }) => {
   const [activeDeviceCount, setActiveDeviceCount] = useState(0);
+  const [targetProgress, setTargetProgress] = useState(null);
 
   const checkDevices = async () => {
     try {
@@ -28,11 +31,27 @@ export const Header = ({
     } catch (e) {}
   };
 
+  const fetchTargetProgress = async () => {
+    if (!showTargetPill) return;
+    try {
+      const d = new Date();
+      const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const res = await api.getExecutiveDashboard({ month });
+      const kpi = res?.data?.kpi;
+      if (kpi && Number(kpi.salesTarget) > 0) {
+        const pct = Math.round((Number(kpi.salesValue || 0) / Number(kpi.salesTarget)) * 100);
+        setTargetProgress({ pct, salesValue: Number(kpi.salesValue || 0), salesTarget: Number(kpi.salesTarget) });
+      }
+    } catch (e) {}
+  };
+
   useEffect(() => {
     checkDevices();
-  }, []);
+    fetchTargetProgress();
+  }, [showTargetPill]);
 
   useVisiblePolling(checkDevices, 15000);
+  useVisiblePolling(fetchTargetProgress, 60000);
 
   return (
     <header className="app-header">
@@ -54,7 +73,33 @@ export const Header = ({
         </p>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        {/* Owner Monthly Target Progress Pill */}
+        {showTargetPill && targetProgress && onOpenDashboard && (
+          <button
+            type="button"
+            onClick={onOpenDashboard}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: targetProgress.pct >= 100 ? '#ECFDF5' : targetProgress.pct >= 60 ? '#FEFCE8' : '#F8FAFC',
+              border: `1px solid ${targetProgress.pct >= 100 ? '#A7F3D0' : targetProgress.pct >= 60 ? '#FDE68A' : '#E2E8F0'}`,
+              padding: '7px 12px',
+              borderRadius: '8px',
+              fontSize: '12px',
+              fontWeight: '700',
+              color: targetProgress.pct >= 100 ? '#047857' : targetProgress.pct >= 60 ? '#B45309' : '#334155',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+            }}
+            title={`Monthly Target Progress: ₹${targetProgress.salesValue.toLocaleString('en-IN')} / ₹${targetProgress.salesTarget.toLocaleString('en-IN')} — Click to open Dashboard`}
+          >
+            <Target size={14} color={targetProgress.pct >= 100 ? '#059669' : targetProgress.pct >= 60 ? '#D97706' : '#2563EB'} />
+            <span>Target: {targetProgress.pct}%</span>
+          </button>
+        )}
+
         {/* Mobile App QR Pairing Shortcut with Live Connected Badge */}
         {onOpenPairingModal && (
           <button

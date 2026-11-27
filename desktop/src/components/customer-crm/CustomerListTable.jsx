@@ -310,8 +310,9 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
           <div style={{ position: 'relative', flex: '1 1 220px', minWidth: '180px', maxWidth: '340px' }}>
             <Search size={15} style={{ position: 'absolute', left: '12px', top: '11px', color: '#94A3B8' }} />
             <input
+              id="crm-customer-search-input"
               type="text"
-              placeholder="Search by customer name, ID, phone..."
+              placeholder="Search by customer name, ID, phone... (Ctrl+K)"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{

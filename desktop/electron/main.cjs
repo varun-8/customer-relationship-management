@@ -489,8 +489,8 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 900,
-    minWidth: 1024,
-    minHeight: 700,
+    minWidth: 800,
+    minHeight: 600,
     title: 'Vasantham Tiles & Sanitary Wares — Customer CRM',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     backgroundColor: '#0f172a',

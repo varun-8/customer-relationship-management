@@ -7,12 +7,17 @@ import {
   ShieldCheck,
   Trash2,
   Sparkles,
+  QrCode,
+  Wifi,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../../services/api';
+import { useBranding } from '../../context/BrandingContext';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
 export const MobilePairingView = ({ isModal = false, onClose = null }) => {
+  const { primaryColor } = useBranding();
+  const accentColor = primaryColor || '#2563EB';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [pairingData, setPairingData] = useState(null);
@@ -108,7 +113,7 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
   };
 
   return (
-    <div style={{ width: '100%', maxWidth: '1200px', margin: '0 auto', paddingBottom: '24px' }}>
+    <div style={{ width: '100%', paddingBottom: '24px' }}>
       {/* Toast alert if a new device pairs */}
       {newPairAlert && (
         <div
@@ -186,32 +191,57 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
           </button>
         </div>
       ) : (
-        /* Minimalist 2-Column Layout */
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-          
+        /* Theme-Matched 2-Column Responsive Layout */
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+            gap: '20px',
+            alignItems: 'stretch',
+          }}
+        >
           {/* LEFT COLUMN: Clean QR Code & API Endpoint */}
           <div
             style={{
               backgroundColor: '#FFFFFF',
-              borderRadius: '20px',
-              padding: '24px',
+              borderRadius: '18px',
+              padding: '22px',
               border: '1px solid #E2E8F0',
-              boxShadow: '0 4px 20px -2px rgba(0, 0, 0, 0.04)',
+              boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
+              minWidth: 0,
             }}
           >
             <div>
               {/* Card Header */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
-                <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0F172A', margin: 0 }}>
-                    Pairing QR Code
-                  </h3>
-                  <p style={{ fontSize: '12.5px', color: '#64748B', margin: '2px 0 0 0' }}>
-                    Scan with Vasantham Mobile App camera
-                  </p>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '18px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '11px',
+                      backgroundColor: '#EFF6FF',
+                      border: '1px solid #DBEAFE',
+                      color: accentColor,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <QrCode size={19} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <h3 style={{ fontSize: '15.5px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
+                      Pairing QR Code
+                    </h3>
+                    <p style={{ fontSize: '12px', color: '#64748B', margin: '2px 0 0 0' }}>
+                      Scan using Vasantham Mobile App
+                    </p>
+                  </div>
                 </div>
 
                 <button
@@ -220,12 +250,12 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                   style={{
                     backgroundColor: '#F8FAFC',
                     border: '1px solid #E2E8F0',
-                    color: '#64748B',
-                    borderRadius: '8px',
-                    padding: '6px 10px',
-                    fontSize: '11.5px',
-                    fontWeight: '600',
-                    display: 'flex',
+                    color: '#475569',
+                    borderRadius: '9px',
+                    padding: '6px 11px',
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    display: 'inline-flex',
                     alignItems: 'center',
                     gap: '5px',
                     cursor: 'pointer',
@@ -236,18 +266,18 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                 </button>
               </div>
 
-              {/* Minimalist Centered QR Code Container */}
+              {/* Clean Theme-Matched QR Frame */}
               <div
                 style={{
-                  backgroundColor: '#0F172A',
+                  background: 'linear-gradient(180deg, #F8FAFC 0%, #EFF6FF 100%)',
+                  border: '1.5px solid #E2E8F0',
                   borderRadius: '16px',
-                  padding: '24px',
+                  padding: '22px 16px',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginBottom: '20px',
-                  boxShadow: '0 8px 24px -4px rgba(15, 23, 42, 0.25)',
+                  marginBottom: '18px',
                 }}
               >
                 <div
@@ -255,12 +285,13 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                     padding: '14px',
                     backgroundColor: '#FFFFFF',
                     borderRadius: '14px',
-                    boxShadow: '0 10px 25px rgba(0, 0, 0, 0.3)',
+                    border: `2px solid ${accentColor}22`,
+                    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
                   }}
                 >
                   <QRCodeSVG
                     value={dynamicQrPayload}
-                    size={190}
+                    size={184}
                     level="H"
                     includeMargin={false}
                     fgColor="#0F172A"
@@ -274,12 +305,12 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
-                    padding: '3px 10px',
-                    borderRadius: '12px',
-                    backgroundColor: 'rgba(34, 197, 94, 0.15)',
-                    border: '1px solid rgba(34, 197, 94, 0.3)',
-                    color: '#4ADE80',
-                    fontSize: '11px',
+                    padding: '4px 12px',
+                    borderRadius: '20px',
+                    backgroundColor: '#ECFDF5',
+                    border: '1px solid #A7F3D0',
+                    color: '#047857',
+                    fontSize: '11.5px',
                     fontWeight: '700',
                   }}
                 >
@@ -288,17 +319,16 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                       width: '6px',
                       height: '6px',
                       borderRadius: '50%',
-                      backgroundColor: '#4ADE80',
-                      boxShadow: '0 0 6px #4ADE80',
+                      backgroundColor: '#10B981',
                     }}
                   />
-                  Ready for instant scan
+                  Ready for Instant Scan
                 </div>
               </div>
 
               {/* Single Copyable Endpoint Input */}
-              <div style={{ marginBottom: '16px' }}>
-                <label style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', display: 'block', marginBottom: '6px', letterSpacing: '0.03em' }}>
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ fontSize: '11px', fontWeight: '800', color: '#475569', display: 'block', marginBottom: '6px', letterSpacing: '0.03em' }}>
                   SERVER API ENDPOINT
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -308,14 +338,15 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                     value={currentApiUrl}
                     style={{
                       flex: 1,
+                      minWidth: 0,
                       backgroundColor: '#F8FAFC',
-                      border: '1px solid #E2E8F0',
+                      border: '1px solid #CBD5E1',
                       borderRadius: '10px',
-                      padding: '9px 12px',
+                      padding: '8px 12px',
                       fontSize: '12.5px',
                       fontFamily: 'monospace',
                       fontWeight: '600',
-                      color: '#1E293B',
+                      color: '#0F172A',
                       outline: 'none',
                     }}
                   />
@@ -323,18 +354,17 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                     type="button"
                     onClick={handleCopyUrl}
                     style={{
-                      backgroundColor: copied ? '#059669' : '#2563EB',
+                      backgroundColor: copied ? '#059669' : accentColor,
                       color: '#FFFFFF',
                       border: 'none',
                       borderRadius: '10px',
                       padding: '9px 14px',
-                      fontSize: '12.5px',
-                      fontWeight: '600',
+                      fontSize: '12px',
+                      fontWeight: '700',
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '5px',
-                      transition: 'all 0.15s ease',
                       flexShrink: 0,
                     }}
                   >
@@ -344,18 +374,18 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                 </div>
               </div>
 
-              {/* Network Settings Selectors (Subtle Inline Grid) */}
+              {/* Network Settings Selectors */}
               <div
                 style={{
                   backgroundColor: '#F8FAFC',
                   borderRadius: '12px',
                   padding: '12px 14px',
-                  border: '1px solid #F1F5F9',
+                  border: '1px solid #E2E8F0',
                 }}
               >
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px' }}>
-                  <div>
-                    <label style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', display: 'block', marginBottom: '4px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <label style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '4px' }}>
                       PC WI-FI IP
                     </label>
                     <select
@@ -383,8 +413,8 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                     </select>
                   </div>
 
-                  <div>
-                    <label style={{ fontSize: '10.5px', fontWeight: '700', color: '#64748B', display: 'block', marginBottom: '4px' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <label style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '4px' }}>
                       PORT
                     </label>
                     <input
@@ -405,6 +435,25 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Subtle Pairing Guide Strip */}
+            <div
+              style={{
+                marginTop: '14px',
+                padding: '9px 12px',
+                borderRadius: '10px',
+                backgroundColor: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '11.5px',
+                color: '#475569',
+              }}
+            >
+              <Wifi size={14} color={accentColor} style={{ flexShrink: 0 }} />
+              <span>1. Join same Wi-Fi · 2. Open Mobile App · 3. Scan QR code above</span>
             </div>
           </div>
 
