@@ -144,21 +144,19 @@ export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) =>
         width: '100vw',
         height: '100vh',
         backgroundColor: 'rgba(15, 23, 42, 0.72)',
-        backdropFilter: 'blur(4px)',
-        WebkitBackdropFilter: 'blur(4px)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 9999,
-        padding: '16px',
+        padding: '20px',
         margin: 0,
       }}
       onClick={onClose}
     >
       <div
         className="modal-card"
-        role="dialog"
-        aria-modal="true"
         style={{
           maxWidth: '560px',
           width: '100%',
@@ -286,16 +284,15 @@ export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) =>
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        flexWrap: 'wrap',
                         backgroundColor: s.disabled ? '#F1F5F9' : '#FFFFFF',
                         border: '1px solid #E2E8F0',
                         borderRadius: '12px',
                         padding: '10px 14px',
-                        gap: '10px 12px',
+                        gap: '12px',
                         opacity: s.disabled ? 0.7 : 1,
                       }}
                     >
-                      <div style={{ fontWeight: '800', fontSize: '13px', color: '#0F172A', flex: '1 1 130px', minWidth: '120px' }}>
+                      <div style={{ fontWeight: '800', fontSize: '13px', color: '#0F172A', flex: 1 }}>
                         {s.staffName}
                       </div>
 

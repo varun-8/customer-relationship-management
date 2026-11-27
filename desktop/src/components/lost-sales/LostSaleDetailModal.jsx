@@ -59,9 +59,6 @@ export const LostSaleDetailModal = ({ record, onClose, onEdit, onReopen }) => {
       onClick={onClose}
     >
       <div
-        className="modal-card"
-        role="dialog"
-        aria-modal="true"
         style={{
           backgroundColor: '#FFFFFF',
           borderRadius: '16px',

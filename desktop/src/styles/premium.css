@@ -122,9 +122,6 @@
 .app-content.cw-lt640 .filter-bar-header {
   padding: 10px 14px !important;
 }
-.app-content.cw-lt640 {
-  padding: 0 12px 16px !important;
-}
 
 /* Dialogs live outside the page content, so they follow the window width */
 @media (max-width: 760px) {
@@ -148,20 +145,7 @@
   [role='dialog'] [style*='grid-template-columns: repeat(4, 1fr)'],
   .modal-card [style*='grid-template-columns: repeat(4, 1fr)'],
   [role='dialog'] [style*='grid-template-columns: repeat(3, 1fr)'],
-  .modal-card [style*='grid-template-columns: repeat(3, 1fr)'],
-  [role='dialog'] [style*='grid-template-columns: repeat(3, minmax'],
-  .modal-card [style*='grid-template-columns: repeat(3, minmax'] { grid-template-columns: 1fr !important; }
-}
-
-/* Short viewport heights (e.g. Electron 800x600 minimum size): tighten modal outer padding & height */
-@media (max-height: 680px) {
-  .modal-card {
-    max-height: 94vh !important;
-  }
-  .modal-card > div:first-child {
-    padding-top: 12px !important;
-    padding-bottom: 12px !important;
-  }
+  .modal-card [style*='grid-template-columns: repeat(3, 1fr)'] { grid-template-columns: 1fr !important; }
 }
 
 /* Wide tables scroll inside their card instead of stretching the page */

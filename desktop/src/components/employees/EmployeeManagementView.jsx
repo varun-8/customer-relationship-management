@@ -205,7 +205,7 @@ export const EmployeeManagementView = () => {
         }}
       >
         {/* Search Bar */}
-        <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: '340px', display: 'flex', alignItems: 'center' }}>
+        <div style={{ position: 'relative', width: '100%', maxWidth: '340px', display: 'flex', alignItems: 'center' }}>
           <Search size={15} style={{ position: 'absolute', left: '12px', color: '#94A3B8' }} />
           <input
             type="text"
@@ -236,8 +236,8 @@ export const EmployeeManagementView = () => {
         </div>
 
         {/* Filter Pills & View Switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '4px', background: '#F1F5F9', padding: '3px', borderRadius: '10px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', gap: '4px', background: '#F1F5F9', padding: '3px', borderRadius: '10px' }}>
             {[
               { id: 'all', label: 'All', count: totalUsers },
               { id: 'employee', label: 'Sales Execs', count: employeeCount },

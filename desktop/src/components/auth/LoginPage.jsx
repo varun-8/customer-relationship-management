@@ -47,8 +47,7 @@ export const LoginPage = () => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '20px',
-        overflowY: 'auto',
+        padding: '24px',
         fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
         userSelect: 'none',
       }}
@@ -57,12 +56,11 @@ export const LoginPage = () => {
         style={{
           width: '100%',
           maxWidth: '400px',
-          margin: 'auto',
           backgroundColor: '#FFFFFF',
           borderRadius: '24px',
           border: '1px solid rgba(226, 232, 240, 0.9)',
           boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.03)',
-          padding: '36px 32px',
+          padding: '40px 36px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
