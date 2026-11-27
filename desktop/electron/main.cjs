@@ -22,6 +22,8 @@ app.disableHardwareAcceleration();
 
 // Chromium switches to prevent Windows cache conflicts & GPU disk cache locking
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
+app.commandLine.appendSwitch('disk-cache-size', '33554432');
+app.commandLine.appendSwitch('media-cache-size', '16777216');
 
 // ---- Low RAM / low CPU tuning ----
 // Cap V8 heap per renderer, drop features this CRM never uses, and avoid extra helper processes.
@@ -204,6 +206,7 @@ async function startBundledMongoDB() {
           '--wiredTigerCollectionBlockCompressor', 'zstd',
           '--setParameter', 'diagnosticDataCollectionEnabled=false',
           '--slowms', '2000',
+          '--syncdelay', '60',
           '--maxConns', '60', // a showroom has a handful of PCs/phones, not thousands of clients
           '--quiet',
         ];
@@ -519,8 +522,27 @@ function createWindow() {
     log(`[Renderer Console] [level ${level}] ${message} (${sourceId}:${line})`);
   });
 
+  mainWindow.on('unresponsive', () => {
+    log('⚠️ [Window Event] mainWindow became unresponsive');
+  });
+
+  mainWindow.on('responsive', () => {
+    log('✅ [Window Event] mainWindow became responsive again');
+  });
+
   mainWindow.webContents.on('render-process-gone', (event, details) => {
     log(`❌ [Render Process Gone] Reason: ${details.reason}, ExitCode: ${details.exitCode}`);
+    if (mainWindow && !mainWindow.isDestroyed() && details.reason !== 'clean-exit') {
+      log('🔄 [Render Process Crash Recovery] Reloading application content...');
+      loadAppContent();
+    }
+  });
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
   });
 
   mainWindow.on('close', () => {

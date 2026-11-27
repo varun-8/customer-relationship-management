@@ -1,6 +1,6 @@
 {
   "name": "vasantham-crm-backend",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Backend API for Vasantham Tiles & Sanitary Wares Customer CRM",
   "main": "src/server.js",
   "scripts": {

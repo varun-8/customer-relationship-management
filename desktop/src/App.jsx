@@ -76,30 +76,10 @@ const MainAppContent = () => {
     }
   };
 
-  // Manage smooth initial app loading transition
-  useEffect(() => {
-    const minTimer = setTimeout(() => {
-      if (!authLoading) {
-        setInitialLoading(false);
-      }
-    }, 800);
-
-    const longTimer = setTimeout(() => {
-      setLoadTakingLong(true);
-    }, 6000);
-
-    return () => {
-      clearTimeout(minTimer);
-      clearTimeout(longTimer);
-    };
-  }, [authLoading]);
-
+  // Fast initial app loading transition
   useEffect(() => {
     if (!authLoading) {
-      const timer = setTimeout(() => {
-        setInitialLoading(false);
-      }, 400);
-      return () => clearTimeout(timer);
+      setInitialLoading(false);
     }
   }, [authLoading]);
 
@@ -130,8 +110,10 @@ const MainAppContent = () => {
     return () => clearInterval(interval);
   }, [verifyServerConnection]);
 
-  // Automatic Daily Auto-Backup on Desktop App Launch (Runs once daily)
+  // Automatic Daily Auto-Backup on Desktop App Launch (Runs once daily after owner logs in)
   useEffect(() => {
+    if (!user || !isOwner) return;
+
     const triggerStartupAutoBackup = async () => {
       try {
         const res = await api.runAutoBackup(false);
@@ -144,7 +126,7 @@ const MainAppContent = () => {
     };
 
     triggerStartupAutoBackup();
-  }, [toast]);
+  }, [user, isOwner, toast]);
 
   // Prompt admin ONCE at the start of every month / year to generate the Showroom AI Report
   useEffect(() => {
@@ -296,8 +278,9 @@ const MainAppContent = () => {
 
         <div className="app-content" ref={contentRef}>
           <div key={`${activeTab}-${refreshKey}`} className="tab-view-transition workspace-section">
-          <Suspense fallback={null}>
-            {activeTab === 'dashboard' && (
+          <ErrorBoundary>
+            <Suspense fallback={null}>
+              {activeTab === 'dashboard' && (
               <ExecutiveDashboardView
                 onViewAll={(kind) => {
                   // 'overdue' -> follow-up sheet; 'wins' -> customers filtered to confirmed orders; 'deals' -> all customers
@@ -354,6 +337,7 @@ const MainAppContent = () => {
             {activeTab === 'sequence' && <SequenceConfigModal />}
             {activeTab === 'versions' && <FormVersionHistoryModal />}
           </Suspense>
+          </ErrorBoundary>
           </div>
         </div>
       </main>
