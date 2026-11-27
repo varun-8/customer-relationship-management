@@ -32,6 +32,10 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  allowedMenus: {
+    type: [String],
+    default: ['customers', 'followups', 'mobile-pairing', 'lost'],
+  },
   createdAt: {
     type: Date,
     default: Date.now,

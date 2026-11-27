@@ -20,6 +20,7 @@ import { useBranding } from '../../context/BrandingContext';
 import { useCustomer } from '../../context/CustomerContext';
 import { useToneDown } from '../../context/ToneDownContext';
 import { LogoutConfirmationModal } from '../auth/LogoutConfirmationModal';
+import { getEffectiveAllowedMenus } from '../../constants/menuPermissions';
 
 export const Sidebar = ({
   activeTab,
@@ -37,7 +38,7 @@ export const Sidebar = ({
   // Dynamic customer count badge
   const totalCustomers = pagination?.total || customers?.length || 0;
 
-  const allowedEmployeeTabIds = ['customers', 'followups', 'mobile-pairing', 'lost'];
+  const allowedEmployeeTabIds = getEffectiveAllowedMenus(user);
 
   const rawNavigationGroups = [
     {

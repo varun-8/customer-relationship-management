@@ -8,6 +8,23 @@ try {
 }
 const bcrypt = require('bcryptjs');
 
+const VALID_MENU_IDS = new Set([
+  'dashboard',
+  'customers',
+  'reports',
+  'kpi',
+  'followups',
+  'lost',
+  'employees',
+  'mobile-pairing',
+  'settings',
+]);
+
+const sanitizeAllowedMenus = (menus) => {
+  if (!Array.isArray(menus)) return undefined;
+  return [...new Set(menus.filter((id) => typeof id === 'string' && VALID_MENU_IDS.has(id)))];
+};
+
 /**
  * @desc Get all showroom employees and owners from User collection
  * @route GET /api/users
@@ -33,7 +50,7 @@ const getUsers = async (req, res) => {
  */
 const createUser = async (req, res) => {
   try {
-    const { name, email, password, role = 'employee', phone, active = true } = req.body;
+    const { name, email, password, role = 'employee', phone, active = true, allowedMenus } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Staff name is required' });
@@ -54,6 +71,8 @@ const createUser = async (req, res) => {
       return res.status(400).json({ success: false, message: `A user with email/username "${normalizedEmail}" already exists` });
     }
 
+    const sanitizedMenus = sanitizeAllowedMenus(allowedMenus);
+
     const newUser = await User.create({
       name: name.trim(),
       email: normalizedEmail,
@@ -61,6 +80,7 @@ const createUser = async (req, res) => {
       role: role === 'owner' ? 'owner' : 'employee',
       phone: phone ? phone.trim() : '',
       active: Boolean(active),
+      ...(sanitizedMenus !== undefined ? { allowedMenus: sanitizedMenus } : {}),
     });
 
     const userObj = newUser.toObject();
@@ -84,7 +104,7 @@ const createUser = async (req, res) => {
 const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, email, password, role, phone, active } = req.body;
+    const { name, email, password, role, phone, active, allowedMenus } = req.body;
 
     const user = await User.findById(id);
     if (!user) {
@@ -113,6 +133,11 @@ const updateUser = async (req, res) => {
     }
     if (phone !== undefined) user.phone = phone ? phone.trim() : '';
     if (active !== undefined) user.active = Boolean(active);
+
+    const sanitizedMenus = sanitizeAllowedMenus(allowedMenus);
+    if (sanitizedMenus !== undefined) {
+      user.allowedMenus = sanitizedMenus;
+    }
 
     // If a new password was provided
     if (password && password.trim().length >= 6) {

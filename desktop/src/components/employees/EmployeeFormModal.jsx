@@ -20,6 +20,11 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import {
+  ALL_DESKTOP_MENUS,
+  ALL_DESKTOP_MENU_IDS,
+  DEFAULT_EMPLOYEE_MENUS,
+} from '../../constants/menuPermissions';
 
 export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
   const toast = useToast();
@@ -31,6 +36,7 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
   const [role, setRole] = useState('employee');
   const [phone, setPhone] = useState('');
   const [active, setActive] = useState(true);
+  const [allowedMenus, setAllowedMenus] = useState(DEFAULT_EMPLOYEE_MENUS);
 
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -43,6 +49,9 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
       setRole(employee.role || 'employee');
       setPhone(employee.phone || '');
       setActive(employee.active !== false);
+      setAllowedMenus(
+        Array.isArray(employee.allowedMenus) ? employee.allowedMenus : DEFAULT_EMPLOYEE_MENUS
+      );
       setPassword(''); // Blank unless user explicitly types new password
     } else {
       setName('');
@@ -51,8 +60,15 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
       setRole('employee');
       setPhone('');
       setActive(true);
+      setAllowedMenus(DEFAULT_EMPLOYEE_MENUS);
     }
   }, [employee]);
+
+  const toggleMenuAccess = (menuId) => {
+    setAllowedMenus((prev) =>
+      prev.includes(menuId) ? prev.filter((id) => id !== menuId) : [...prev, menuId]
+    );
+  };
 
   const generateRandomPassword = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$';
@@ -89,6 +105,7 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
       role,
       phone: phone.trim(),
       active,
+      allowedMenus: role === 'owner' ? ALL_DESKTOP_MENU_IDS : allowedMenus,
     };
 
     if (password && password.trim().length >= 6) {
@@ -510,6 +527,98 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
                 </div>
               </div>
             </div>
+
+            {/* Desktop Menu Access Permissions (for Sales Executive / Employee) */}
+            {role === 'employee' && (
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: '14px',
+                  background: '#F8FAFC',
+                  border: '1px solid #E2E8F0',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#334155', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                      Desktop Menu Access ({allowedMenus.length}/{ALL_DESKTOP_MENUS.length})
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
+                      Only selected tabs will be visible and accessible when this employee logs in.
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setAllowedMenus(ALL_DESKTOP_MENU_IDS)}
+                      style={{
+                        padding: '4px 9px',
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        borderRadius: '7px',
+                        border: '1px solid #CBD5E1',
+                        background: '#FFFFFF',
+                        color: '#2563EB',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAllowedMenus(DEFAULT_EMPLOYEE_MENUS)}
+                      style={{
+                        padding: '4px 9px',
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        borderRadius: '7px',
+                        border: '1px solid #CBD5E1',
+                        background: '#FFFFFF',
+                        color: '#475569',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Default
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  {ALL_DESKTOP_MENUS.map((menu) => {
+                    const checked = allowedMenus.includes(menu.id);
+                    return (
+                      <label
+                        key={menu.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '8px 10px',
+                          borderRadius: '10px',
+                          border: checked ? '1.5px solid #93C5FD' : '1px solid #E2E8F0',
+                          background: checked ? '#EFF6FF' : '#FFFFFF',
+                          cursor: 'pointer',
+                          fontSize: '12.5px',
+                          fontWeight: checked ? '700' : '600',
+                          color: checked ? '#1D4ED8' : '#475569',
+                          userSelect: 'none',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleMenuAccess(menu.id)}
+                          style={{ width: '15px', height: '15px', accentColor: '#2563EB', cursor: 'pointer' }}
+                        />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {menu.label}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Action Footer */}

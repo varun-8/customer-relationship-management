@@ -6,6 +6,24 @@
 /* ============================================================================
    1. Page container (lets rules react to the real content width, sidebar open or collapsed)
    ============================================================================ */
+.app-main {
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.app-header {
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+
+.page-header-intro {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
 .app-content {
   min-width: 0;
 }
@@ -14,6 +32,7 @@
 .app-content > .workspace-section,
 .app-content > .tab-view-transition {
   width: 100%;
+  min-width: 0;
   max-width: 1840px;
   margin-inline: auto;
 }
@@ -128,7 +147,13 @@ button:disabled { cursor: not-allowed; }
 }
 .dash-side-panel:hover { box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05); }
 
-/* Tables: row hover + stable digits */
+/* Tables: sticky headers + row hover + stable digits */
+.app-content thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background-color: #f8fafc;
+}
 .app-content tbody tr { transition: background-color 0.12s ease; }
 .app-content tbody tr:hover { background-color: #f8fafc; }
 

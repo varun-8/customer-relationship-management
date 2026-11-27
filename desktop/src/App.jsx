@@ -14,6 +14,7 @@ import { CustomerListTable } from './components/customer-crm/CustomerListTable';
 import { AppLoadingScreen } from './components/common/AppLoadingScreen';
 import { LoginPage } from './components/auth/LoginPage';
 import { api } from './services/api';
+import { getEffectiveAllowedMenus, canUserAccessTab } from './constants/menuPermissions';
 
 // Code-split heavy views so they are only parsed/loaded when first opened (lower RAM + faster startup)
 const SettingsView = lazy(() => import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView })));
@@ -49,15 +50,15 @@ const MainAppContent = () => {
   const [showAiReportModalFromPrompt, setShowAiReportModalFromPrompt] = useState(false);
   const [aiReportModalConfig, setAiReportModalConfig] = useState(null);
 
+  const allowedMenus = getEffectiveAllowedMenus(user);
+  const canAccess = (tabId) => canUserAccessTab(user, tabId);
+
   // Automatically enforce allowed tab for employees
   useEffect(() => {
-    if (isEmployee) {
-      const allowed = ['customers', 'followups', 'mobile-pairing', 'lost'];
-      if (!allowed.includes(activeTab)) {
-        setActiveTab('customers');
-      }
+    if (isEmployee && !canUserAccessTab(user, activeTab) && allowedMenus.length > 0) {
+      setActiveTab(allowedMenus[0]);
     }
-  }, [isEmployee, activeTab]);
+  }, [isEmployee, user, activeTab, allowedMenus]);
 
   // Server health monitoring
   const [isOnline, setIsOnline] = useState(true);
@@ -184,6 +185,7 @@ const MainAppContent = () => {
   const [headerClickCount, setHeaderClickCount] = useState(0);
 
   const handleHeaderTitleClick = () => {
+    if (!isOwner) return;
     if (activeTab === 'settings' || activeTab === 'builder') {
       const nextCount = headerClickCount + 1;
       setHeaderClickCount(nextCount);
@@ -269,7 +271,7 @@ const MainAppContent = () => {
           isOnline={isOnline}
           isChecking={isCheckingServer}
           onRetryConnection={() => verifyServerConnection(true)}
-          onOpenPairingModal={() => setActiveTab('mobile-pairing')}
+          onOpenPairingModal={canAccess('mobile-pairing') ? () => setActiveTab('mobile-pairing') : undefined}
           onTitleClick={handleHeaderTitleClick}
           onRefresh={handleManualRefresh}
           isRefreshing={isRefreshing}
@@ -279,63 +281,96 @@ const MainAppContent = () => {
         <div className="app-content" ref={contentRef}>
           <div key={`${activeTab}-${refreshKey}`} className="tab-view-transition workspace-section">
           <ErrorBoundary>
-            <Suspense fallback={null}>
-              {activeTab === 'dashboard' && (
-              <ExecutiveDashboardView
-                onViewAll={(kind) => {
-                  // 'overdue' -> follow-up sheet; 'wins' -> customers filtered to confirmed orders; 'deals' -> all customers
-                  if (kind === 'overdue') {
-                    setActiveTab('followups');
-                  } else {
-                    setStatus(kind === 'wins' ? 'Order Confirmed' : 'all');
-                    setActiveTab('customers');
-                  }
-                }}
-              />
-            )}
+            <Suspense
+              fallback={
+                <div style={{ padding: '16px 0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ height: 84, borderRadius: 14, background: '#f1f5f9' }} />
+                  <div style={{ height: 260, borderRadius: 14, background: '#f8fafc', border: '1px solid #e2e8f0' }} />
+                </div>
+              }
+            >
+              {isEmployee && allowedMenus.length === 0 ? (
+                <div
+                  style={{
+                    background: '#FFFFFF',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '16px',
+                    padding: '40px 28px',
+                    textAlign: 'center',
+                    maxWidth: '480px',
+                    margin: '48px auto',
+                    boxShadow: '0 4px 20px rgba(15, 23, 42, 0.05)',
+                  }}
+                >
+                  <h2 style={{ fontSize: '18px', fontWeight: '800', color: '#0F172A', margin: '0 0 8px' }}>
+                    No Desktop Menu Access Assigned
+                  </h2>
+                  <p style={{ fontSize: '13.5px', color: '#64748B', margin: 0, lineHeight: '1.5' }}>
+                    Your account does not currently have permission to view any desktop tabs. Please contact the Showroom Owner to enable menu access under Showroom Staff.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {activeTab === 'dashboard' && canAccess('dashboard') && (
+                    <ExecutiveDashboardView
+                      onViewAll={(kind) => {
+                        // 'overdue' -> follow-up sheet; 'wins' -> customers filtered to confirmed orders; 'deals' -> all customers
+                        if (kind === 'overdue') {
+                          if (canAccess('followups')) setActiveTab('followups');
+                        } else if (canAccess('customers')) {
+                          setStatus(kind === 'wins' ? 'Order Confirmed' : 'all');
+                          setActiveTab('customers');
+                        }
+                      }}
+                    />
+                  )}
 
-            {activeTab === 'customers' && (
-              <CustomerListTable
-                onAddCustomer={() => setShowAddCustomerModal(true)}
-                onEditCustomer={(customer) => setEditingCustomer(customer)}
-                onViewCustomer={(customer) => setViewingCustomer(customer)}
-              />
-            )}
+                  {activeTab === 'customers' && canAccess('customers') && (
+                    <CustomerListTable
+                      onAddCustomer={() => setShowAddCustomerModal(true)}
+                      onEditCustomer={(customer) => setEditingCustomer(customer)}
+                      onViewCustomer={(customer) => setViewingCustomer(customer)}
+                    />
+                  )}
 
-            {activeTab === 'reports' && <ReportsView />}
-            {activeTab === 'kpi' && <DailyKpiView />}
-            {activeTab === 'followups' && (
-              <FollowupSheetView onEditCustomer={(customer) => setEditingCustomer(customer)} />
-            )}
-            {activeTab === 'lost' && <LostSalesView onNavigateTab={(tab) => setActiveTab(tab)} />}
-            {activeTab === 'employees' && <EmployeeManagementView />}
-            {activeTab === 'mobile-pairing' && <MobilePairingView />}
-            {activeTab === 'builder' && (
-              <SettingsView
-                initialTab="builder"
-                onOpenPairingModal={() => setActiveTab('mobile-pairing')}
-                devModeUnlocked={devModeUnlocked}
-                onUnlockDevMode={() => setDevModeUnlocked(true)}
-                onLockDevMode={() => {
-                  setDevModeUnlocked(false);
-                  toast.info('Developer Mode locked & hidden');
-                }}
-              />
-            )}
-            {activeTab === 'settings' && (
-              <SettingsView
-                initialTab="branding"
-                onOpenPairingModal={() => setActiveTab('mobile-pairing')}
-                devModeUnlocked={devModeUnlocked}
-                onUnlockDevMode={() => setDevModeUnlocked(true)}
-                onLockDevMode={() => {
-                  setDevModeUnlocked(false);
-                  toast.info('Developer Mode locked & hidden');
-                }}
-              />
-            )}
-            {activeTab === 'sequence' && <SequenceConfigModal />}
-            {activeTab === 'versions' && <FormVersionHistoryModal />}
+                  {activeTab === 'reports' && canAccess('reports') && <ReportsView />}
+                  {activeTab === 'kpi' && canAccess('kpi') && <DailyKpiView />}
+                  {activeTab === 'followups' && canAccess('followups') && (
+                    <FollowupSheetView onEditCustomer={(customer) => setEditingCustomer(customer)} />
+                  )}
+                  {activeTab === 'lost' && canAccess('lost') && (
+                    <LostSalesView onNavigateTab={(tab) => canAccess(tab) && setActiveTab(tab)} />
+                  )}
+                  {activeTab === 'employees' && canAccess('employees') && <EmployeeManagementView />}
+                  {activeTab === 'mobile-pairing' && canAccess('mobile-pairing') && <MobilePairingView />}
+                  {activeTab === 'builder' && canAccess('builder') && (
+                    <SettingsView
+                      initialTab="builder"
+                      onOpenPairingModal={() => canAccess('mobile-pairing') && setActiveTab('mobile-pairing')}
+                      devModeUnlocked={devModeUnlocked}
+                      onUnlockDevMode={() => setDevModeUnlocked(true)}
+                      onLockDevMode={() => {
+                        setDevModeUnlocked(false);
+                        toast.info('Developer Mode locked & hidden');
+                      }}
+                    />
+                  )}
+                  {activeTab === 'settings' && canAccess('settings') && (
+                    <SettingsView
+                      initialTab="branding"
+                      onOpenPairingModal={() => canAccess('mobile-pairing') && setActiveTab('mobile-pairing')}
+                      devModeUnlocked={devModeUnlocked}
+                      onUnlockDevMode={() => setDevModeUnlocked(true)}
+                      onLockDevMode={() => {
+                        setDevModeUnlocked(false);
+                        toast.info('Developer Mode locked & hidden');
+                      }}
+                    />
+                  )}
+                  {activeTab === 'sequence' && canAccess('sequence') && <SequenceConfigModal />}
+                  {activeTab === 'versions' && canAccess('versions') && <FormVersionHistoryModal />}
+                </>
+              )}
           </Suspense>
           </ErrorBoundary>
           </div>

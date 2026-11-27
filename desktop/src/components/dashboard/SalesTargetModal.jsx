@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Target, IndianRupee, Users, Check, AlertTriangle, ToggleLeft, ToggleRight } from 'lucide-react';
 import { api } from '../../services/api';
 
@@ -135,35 +136,48 @@ export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) =>
     }
   };
 
-  return (
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return createPortal(
     <div
+      className="modal-backdrop"
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.7)',
-        backdropFilter: 'blur(6px)',
+        inset: 0,
+        width: '100vw',
+        height: '100vh',
+        backgroundColor: 'rgba(15, 23, 42, 0.72)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 9999,
         padding: '20px',
+        margin: 0,
       }}
       onClick={onClose}
     >
       <div
+        className="modal-card"
         style={{
           maxWidth: '560px',
           width: '100%',
           maxHeight: '90vh',
+          margin: 'auto',
           display: 'flex',
           flexDirection: 'column',
           borderRadius: '20px',
           overflow: 'hidden',
           backgroundColor: '#FFFFFF',
-          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.3)',
+          boxShadow: '0 25px 60px -12px rgba(15, 23, 42, 0.55)',
+          animation: 'modalCardScaleIn 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -352,6 +366,7 @@ export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) =>
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

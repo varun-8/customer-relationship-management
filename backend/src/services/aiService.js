@@ -292,11 +292,16 @@ function aggregateLostSalesData(lostSales = []) {
     }))
     .sort((a, b) => b.totalLostValue - a.totalLostValue);
 
-  // Extract qualitative feedback themes without personal info
+  // Extract qualitative feedback themes without personal info, prioritized by deal value descending
   const qualitativeFeedback = lostSales
     .filter((s) => s.notes && String(s.notes).trim().length > 3)
+    .sort((a, b) => (Number(b.quoteValue) || 0) - (Number(a.quoteValue) || 0))
     .slice(0, 35)
-    .map((s) => s.notes.trim().replace(/\b\d{10}\b/g, '[phone]'));
+    .map((s) => {
+      const val = Number(s.quoteValue) || 0;
+      const sanitized = s.notes.trim().replace(/\b\d{10}\b/g, '[phone]');
+      return val > 0 ? `[₹${val.toLocaleString('en-IN')}] ${sanitized}` : sanitized;
+    });
 
   return {
     totalDeals,

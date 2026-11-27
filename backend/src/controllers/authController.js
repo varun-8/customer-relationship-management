@@ -66,6 +66,9 @@ const loginUser = async (req, res) => {
           email: user.email,
           role: user.role,
           phone: user.phone,
+          allowedMenus: Array.isArray(user.allowedMenus)
+            ? user.allowedMenus
+            : ['customers', 'followups', 'mobile-pairing', 'lost'],
           token: generateToken(user._id),
         },
       });
@@ -104,6 +107,9 @@ const registerUser = async (req, res) => {
         email: user.email,
         role: user.role,
         phone: user.phone,
+        allowedMenus: Array.isArray(user.allowedMenus)
+          ? user.allowedMenus
+          : ['customers', 'followups', 'mobile-pairing', 'lost'],
         token: generateToken(user._id),
       },
     });
