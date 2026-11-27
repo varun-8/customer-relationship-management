@@ -3,7 +3,7 @@
     "name": "Vasantham CRM",
     "slug": "vasantham-crm",
     "scheme": "vasanthamcrm",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -11,7 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.vasantham.crm",
       "icon": "./assets/icon.png",
-      "buildNumber": "10001",
+      "buildNumber": "10002",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true,
@@ -32,7 +32,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "versionCode": 10001
+      "versionCode": 10002
     },
     "extra": {
       "eas": {

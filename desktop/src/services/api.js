@@ -15,32 +15,8 @@ const getApiBaseUrl = () => {
 
 const API_BASE = getApiBaseUrl();
 
-const getAuthHeaders = async (forceRefresh = false) => {
-  let token = forceRefresh ? null : localStorage.getItem('vasantham_crm_token');
-  if (!token) {
-    for (let attempt = 0; attempt < 8; attempt++) {
-      try {
-        const res = await fetch(`${API_BASE}/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: 'owner@vasantham.com', password: 'admin123' }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && data.data?.token) {
-            token = data.data.token;
-            localStorage.setItem('vasantham_crm_token', token);
-            break;
-          }
-        }
-      } catch (e) {
-        console.warn(`Auto auth attempt ${attempt + 1} warning:`, e.message || e);
-      }
-      if (attempt < 7) {
-        await new Promise((r) => setTimeout(r, 1000));
-      }
-    }
-  }
+const getAuthHeaders = () => {
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('vasantham_crm_token') : null;
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -57,7 +33,7 @@ const request = async (endpoint, options = {}) => {
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const authHeaders = options.skipAuth ? { 'Content-Type': 'application/json' } : await getAuthHeaders();
+    const authHeaders = options.skipAuth ? { 'Content-Type': 'application/json' } : getAuthHeaders();
     const finalHeaders = {
       ...authHeaders,
       ...(options.headers || {}),
@@ -70,11 +46,14 @@ const request = async (endpoint, options = {}) => {
     });
     clearTimeout(timeoutId);
 
-    // Auto-refresh token if 401 Unauthorized
-    if (res.status === 401 && !options._retried && !options.skipAuth) {
-      localStorage.removeItem('vasantham_crm_token');
-      await getAuthHeaders(true);
-      return request(endpoint, { ...options, _retried: true });
+    // If 401 Unauthorized, purge invalid token and notify auth state
+    if (res.status === 401 && !options.skipAuth) {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('vasantham_crm_token');
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('vasantham_unauthorized'));
+      }
     }
 
     let data;

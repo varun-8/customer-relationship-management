@@ -57,10 +57,18 @@ const runTests = async () => {
 
     // Test 2: Auth Login (Owner)
     console.log('\n[Test 2] Auth Login (Owner)...');
-    const ownerLogin = await makeRequest('/api/auth/login', {
+    const adminEmail = process.env.ADMIN_USERNAME ? `${process.env.ADMIN_USERNAME.trim().toLowerCase()}@vasantham.com` : 'owner@vasantham.com';
+    const adminPass = process.env.ADMIN_PASSWORD || 'admin123';
+    let ownerLogin = await makeRequest('/api/auth/login', {
       method: 'POST',
-      body: { email: 'owner@vasantham.com', password: 'admin123' },
+      body: { email: adminEmail, password: adminPass },
     });
+    if (ownerLogin.status !== 200 && adminEmail !== 'owner@vasantham.com') {
+      ownerLogin = await makeRequest('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'owner@vasantham.com', password: 'admin123' },
+      });
+    }
     if (ownerLogin.status === 200 && ownerLogin.data.data.token) {
       ownerToken = ownerLogin.data.data.token;
       console.log(`  ✅ Owner login successful (${ownerLogin.data.data.name})`);

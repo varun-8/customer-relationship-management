@@ -24,3 +24,29 @@ server.on('error', (err) => {
     console.error('[Server Error]', err);
   }
 });
+
+// Guard against unhandled rejections/exceptions to prevent silent server aborts
+process.on('uncaughtException', (err) => {
+  console.error('💥 [Backend Uncaught Exception]:', err ? err.stack || err : 'Unknown error');
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('💥 [Backend Unhandled Rejection]:', reason ? reason.stack || reason : 'Unknown reason');
+});
+
+// Graceful shutdown handling
+const gracefulShutdown = () => {
+  console.log('🛑 [Backend] Gracefully shutting down HTTP server and database...');
+  server.close(async () => {
+    try {
+      const mongoose = require('mongoose');
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.connection.close();
+      }
+    } catch (e) {}
+    process.exit(0);
+  });
+};
+
+process.on('SIGTERM', gracefulShutdown);
+process.on('SIGINT', gracefulShutdown);

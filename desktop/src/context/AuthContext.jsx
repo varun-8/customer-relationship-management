@@ -7,11 +7,18 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Always require fresh login when app is opened
+  // Always require fresh login when app is opened and handle unauthorized events
   useEffect(() => {
     localStorage.removeItem('vasantham_crm_token');
     setUser(null);
     setLoading(false);
+
+    const handleUnauthorized = () => {
+      setUser(null);
+    };
+
+    window.addEventListener('vasantham_unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('vasantham_unauthorized', handleUnauthorized);
   }, []);
 
   const login = async (email, password) => {

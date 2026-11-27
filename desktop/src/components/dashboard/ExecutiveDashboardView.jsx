@@ -458,7 +458,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
               </div>
             </div>
 
-            {/* CARD 2: Conversion Funnel */}
+            {/* CARD 2: Conversion Funnel — one labelled row per stage; each bar is sized against the biggest stage */}
             <div className="dash-kpi-card" style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
               <div className="kp-head">
                 <span className="kp-label" style={{ color: '#64748B' }} title="Conversion funnel">
@@ -470,51 +470,49 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
                 </div>
               </div>
 
-              <div className="kp-funnel-box">
-                <div>
-                  <div className="kp-micro">WALK-INS</div>
-                  <div className="kp-fnum" style={{ color: '#2563EB' }}>{kpi.totalWalkins || 0}</div>
-                </div>
-                <span className="kp-arrow">➔</span>
-                <div>
-                  <div className="kp-micro">QUOTES</div>
-                  <div className="kp-fnum" style={{ color: '#7C3AED' }}>{kpi.quotations || 0}</div>
-                </div>
-                <span className="kp-arrow">➔</span>
-                <div>
-                  <div className="kp-micro">ORDERS</div>
-                  <div className="kp-fnum" style={{ color: '#059669' }}>{kpi.orders || 0}</div>
-                </div>
-              </div>
-
               {(() => {
                 const w = safeNum(kpi.totalWalkins);
                 const q = safeNum(kpi.quotations);
                 const o = safeNum(kpi.orders);
                 const top = Math.max(1, w, q, o);
+                const pct = (a, b) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
                 const stages = [
-                  { v: w, c: '#2563EB' },
-                  { v: q, c: '#7C3AED' },
-                  { v: o, c: '#059669' },
+                  { label: 'Walk-ins', v: w, c: '#2563EB', note: 'all leads this month' },
+                  { label: 'Quotations', v: q, c: '#7C3AED', note: w > 0 ? `${pct(q, w)}% of walk-ins` : '' },
+                  { label: 'Orders won', v: o, c: '#059669', note: q > 0 ? `${pct(o, q)}% of quotations` : '' },
                 ];
+                if (w + q + o === 0) {
+                  return (
+                    <div className="kp-funnel-empty">
+                      <span className="kp-funnel-empty-title">No funnel activity yet</span>
+                      <span className="kp-hide-sm">Walk-ins, quotations and orders appear here as they are recorded.</span>
+                    </div>
+                  );
+                }
                 return (
-                  <div className="kp-hide-md" style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '10px' }} aria-hidden="true">
-                    {stages.map((st, i) => (
-                      <div key={i} style={{ height: '5px', borderRadius: '3px', backgroundColor: '#E2E8F0', overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${st.v > 0 ? Math.max(4, (st.v / top) * 100) : 0}%`, backgroundColor: st.c, borderRadius: '3px', transition: 'width 0.4s ease' }} />
+                  <div className="kp-funnel">
+                    {stages.map((st) => (
+                      <div key={st.label} className="kp-fr">
+                        <div className="kp-fr-top">
+                          <span className="kp-fr-dot" style={{ backgroundColor: st.c }} />
+                          <span className="kp-fr-label">{st.label}</span>
+                          <span className="kp-fr-val">{st.v}</span>
+                        </div>
+                        <div className="kp-fr-track kp-hide-md" aria-hidden="true">
+                          <div className="kp-fr-fill" style={{ width: `${st.v > 0 ? Math.max(4, (st.v / top) * 100) : 0}%`, backgroundColor: st.c }} />
+                        </div>
+                        {st.note ? <div className="kp-fr-note kp-hide-md">{st.note}</div> : null}
                       </div>
                     ))}
                   </div>
                 );
               })()}
 
-              <div className="kp-sub" style={{ color: '#64748B', marginTop: '8px', fontWeight: '600' }}>
-                <span className="kp-hide-md">
-                  Walk-in → Quote <strong style={{ color: '#0F172A' }}>{kpi.quoteRate || 0}%</strong> · Quote → Order{' '}
-                  <strong style={{ color: '#0F172A' }}>{safeNum(kpi.quotations) > 0 ? Math.round((safeNum(kpi.orders) / safeNum(kpi.quotations)) * 100) : 0}%</strong> · Overall{' '}
+              <div className="kp-foot">
+                <span className="kp-foot-label">Overall conversion</span>
+                <span className="kp-pill" style={safeNum(kpi.conversionRate) > 0 ? { backgroundColor: '#ECFDF5', color: '#047857' } : { backgroundColor: '#F1F5F9', color: '#475569' }}>
+                  {kpi.conversionRate || 0}%
                 </span>
-                <span className="kp-short" style={{ display: undefined }}>Overall </span>
-                <strong style={{ color: '#0F172A' }}>{kpi.conversionRate || 0}%</strong>
               </div>
             </div>
 
@@ -530,19 +528,18 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
                 </div>
               </div>
 
-              <div className="kp-vel">
-                <div>
+              <div className="kp-tiles">
+                <div className="kp-tile">
                   <div className="kp-micro">PENDING</div>
                   <div className="kp-num" style={{ color: '#0F172A' }}>{kpi.pendingFollowups || 0}</div>
                 </div>
-                <div className="kp-vel-sep" />
-                <div>
-                  <div className="kp-micro" style={{ color: '#DC2626', fontWeight: 800 }}>OVERDUE</div>
-                  <div className="kp-num" style={{ color: '#DC2626' }}>{kpi.overdueFollowups || 0}</div>
+                <div className="kp-tile" style={safeNum(kpi.overdueFollowups) > 0 ? { backgroundColor: '#FEF2F2', borderColor: '#FECACA' } : { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }}>
+                  <div className="kp-micro" style={{ color: safeNum(kpi.overdueFollowups) > 0 ? '#DC2626' : '#059669', fontWeight: 800 }}>OVERDUE</div>
+                  <div className="kp-num" style={{ color: safeNum(kpi.overdueFollowups) > 0 ? '#DC2626' : '#059669' }}>{kpi.overdueFollowups || 0}</div>
                 </div>
               </div>
 
-              <div className="kp-sub" style={{ color: kpi.overdueFollowups > 0 ? '#DC2626' : '#059669', marginTop: '6px', fontWeight: '700' }}>
+              <div className="kp-sub kp-push" style={{ color: kpi.overdueFollowups > 0 ? '#DC2626' : '#059669', fontWeight: '700' }}>
                 {kpi.overdueFollowups > 0 ? (
                   <>
                     <span className="kp-hide-md">• {kpi.overdueFollowups} leads need immediate follow-up</span>
@@ -566,17 +563,39 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
                 </div>
               </div>
 
-              <div style={{ marginTop: '12px' }}>
+              <div style={{ marginTop: '10px' }}>
                 <div className="kp-big" title={`₹${pipelineValue.toLocaleString('en-IN')}`}>
                   {inrCompact(pipelineValue)}
                 </div>
                 <div className="kp-micro kp-hide-sm" style={{ marginTop: '2px' }}>QUOTED VALUE STILL OPEN</div>
               </div>
 
-              <div className="kp-sub" style={{ color: '#64748B', marginTop: '6px', fontWeight: '600' }}>
-                <strong style={{ color: '#EA580C' }}>{inrCompact(kpi.hotPipelineValue)}</strong> hot
-                <span className="kp-hide-md">{safeNum(kpi.averageBillValue) > 0 ? ` · avg bill ${inrCompact(kpi.averageBillValue)}` : ''}</span>
-              </div>
+              {(() => {
+                const hot = Math.min(safeNum(kpi.hotPipelineValue), pipelineValue);
+                const hotPct = pipelineValue > 0 ? Math.round((hot / pipelineValue) * 100) : 0;
+                const other = Math.max(pipelineValue - hot, 0);
+                return (
+                  <div className="kp-push">
+                    <div className="kp-split kp-hide-md" aria-hidden="true">
+                      <div style={{ width: `${hotPct}%`, backgroundColor: '#EA580C' }} />
+                      <div style={{ width: `${100 - hotPct}%`, backgroundColor: '#FED7AA' }} />
+                    </div>
+                    <div className="kp-sub" style={{ color: '#64748B', marginTop: '6px', fontWeight: '600' }}>
+                      <i className="kp-dot" style={{ backgroundColor: '#EA580C' }} />
+                      <strong style={{ color: '#EA580C' }}>{inrCompact(hot)}</strong> hot
+                      {other > 0 ? (
+                        <span className="kp-hide-sm">
+                          {' '}· <i className="kp-dot" style={{ backgroundColor: '#FED7AA' }} />
+                          {inrCompact(other)} other
+                        </span>
+                      ) : (
+                        <span className="kp-hide-sm"> ({hotPct}% of pipeline)</span>
+                      )}
+                      <span className="kp-hide-md">{safeNum(kpi.averageBillValue) > 0 ? ` · avg bill ${inrCompact(kpi.averageBillValue)}` : ''}</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -616,6 +635,9 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
                           gap: '8px',
                         }}
                       >
+                        <span className="dash-avatar" style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }} aria-hidden="true">
+                          {String(lead.customerName || '?').trim().charAt(0).toUpperCase()}
+                        </span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span className="dash-ellipsis" style={{ fontWeight: '800', color: '#0F172A', fontSize: '12px' }}>
@@ -729,6 +751,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
                       key={`${deal.customerId || deal.customerName}-${i}`}
                       style={{ backgroundColor: isToneDown ? '#FFFFFF' : '#FFFAF5', borderRadius: isToneDown ? '6px' : '12px', border: isToneDown ? '1px solid #E2E8F0' : '1px solid #FED7AA', padding: isToneDown ? '8px 10px' : '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}
                     >
+                      <span className="dash-avatar" style={{ backgroundColor: '#FFEDD5', color: '#C2410C' }} aria-hidden="true">{i + 1}</span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: '800', color: '#0F172A', fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{deal.customerName}</div>
                         <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
