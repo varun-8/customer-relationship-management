@@ -33,11 +33,13 @@ import {
 } from 'lucide-react';
 import { useCustomer } from '../../context/CustomerContext';
 import { useBranding } from '../../context/BrandingContext';
+import { useToast } from '../../context/ToastContext';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit, onDelete }) => {
   const { activeForm, updateCustomer } = useCustomer();
   const { appName } = useBranding();
+  const toast = useToast();
   const [customer, setCustomer] = useState(initialCustomer);
   const [activeTab, setActiveTab] = useState('details'); // 'details' | 'timeline' | 'quick_log'
   const [copiedId, setCopiedId] = useState(false);
@@ -100,7 +102,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
       }));
       setTimeout(() => setSavedSuccess(false), 3500);
     } else {
-      alert(res?.message || 'Failed to update customer follow-up');
+      toast.error(res?.message || 'Failed to update customer follow-up');
     }
   };
 

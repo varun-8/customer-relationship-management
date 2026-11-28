@@ -29,10 +29,12 @@ import {
 import { api } from '../../services/api';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { useToneDown } from '../../context/ToneDownContext';
+import { useToast } from '../../context/ToastContext';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
 export const DailyKpiView = () => {
   const { isToneDown } = useToneDown();
+  const toast = useToast();
   const todayStr = new Date().toISOString().split('T')[0];
 
   // Selected Day for deep-dive performance analysis
@@ -124,7 +126,7 @@ export const DailyKpiView = () => {
 
   const handleExportCSV = () => {
     if (dailyTrends.length === 0) {
-      alert('No KPI records to export');
+      toast.warning('No KPI records to export');
       return;
     }
 

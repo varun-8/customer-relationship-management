@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 
 const OUTCOMES = [
@@ -130,6 +131,7 @@ const parseNotesHistory = (followUp) => {
 
 export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, onOpenLostSale }) => {
   const toast = useToast();
+  useEscapeKey(true, onClose);
   const today = new Date();
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);

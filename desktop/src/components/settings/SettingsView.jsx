@@ -29,6 +29,7 @@ import {
 import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
 import { useCustomer } from '../../context/CustomerContext';
+import { useToast } from '../../context/ToastContext';
 import { FormBuilderView } from '../form-builder/FormBuilderView';
 import { SequenceConfigModal } from './SequenceConfigModal';
 import { DataImportModal } from './DataImportModal';
@@ -45,6 +46,7 @@ export const SettingsView = ({
   onUnlockDevMode,
   onLockDevMode,
 }) => {
+  const toast = useToast();
   const [activeSettingsTab, setActiveSettingsTab] = useState(initialTab);
   const [importModalMode, setImportModalMode] = useState(null); // 'csv' | 'json' | null
 
@@ -178,11 +180,11 @@ export const SettingsView = ({
     const activeOpenAiModel = (isOpenAiCustomModel ? openAiCustomModelInput.trim() : openAiModelInput) || 'gpt-4o-mini';
 
     if (isGemini && isCustomModel && !customModelInput.trim()) {
-      alert('Please specify your custom Gemini model identifier before testing.');
+      toast.warning('Please specify your custom Gemini model identifier before testing.');
       return;
     }
     if (!isGemini && isOpenAiCustomModel && !openAiCustomModelInput.trim()) {
-      alert('Please specify your custom OpenAI model identifier before testing.');
+      toast.warning('Please specify your custom OpenAI model identifier before testing.');
       return;
     }
 
@@ -209,11 +211,11 @@ export const SettingsView = ({
     const activeOpenAiModel = (isOpenAiCustomModel ? openAiCustomModelInput.trim() : openAiModelInput) || 'gpt-4o-mini';
 
     if (activeAiTab === 'gemini' && isCustomModel && !customModelInput.trim()) {
-      alert('Please specify your custom Gemini model identifier before saving.');
+      toast.warning('Please specify your custom Gemini model identifier before saving.');
       return;
     }
     if (activeAiTab === 'openai' && isOpenAiCustomModel && !openAiCustomModelInput.trim()) {
-      alert('Please specify your custom OpenAI model identifier before saving.');
+      toast.warning('Please specify your custom OpenAI model identifier before saving.');
       return;
     }
 
@@ -257,7 +259,7 @@ export const SettingsView = ({
         setTimeout(() => setAiSaveSuccess(false), 3000);
       }
     } catch (err) {
-      alert(err.message || 'Failed to save AI configuration');
+      toast.error(err.message || 'Failed to save AI configuration');
     } finally {
       setSavingAi(false);
     }
@@ -300,7 +302,7 @@ export const SettingsView = ({
         fetchBackupConfig();
       }
     } catch (e) {
-      alert(e.message || 'Failed to update backup directory path');
+      toast.error(e.message || 'Failed to update backup directory path');
     } finally {
       setSavingBackupPath(false);
     }
@@ -312,7 +314,7 @@ export const SettingsView = ({
     try {
       await api.openBackupFolder();
     } catch (e) {
-      alert(e.message || 'Could not open folder in Explorer');
+      toast.error(e.message || 'Could not open folder in Explorer');
     } finally {
       setOpeningFolder(false);
     }
@@ -328,7 +330,7 @@ export const SettingsView = ({
         fetchBackupConfig();
       }
     } catch (e) {
-      alert(e.message || 'Failed to run backup');
+      toast.error(e.message || 'Failed to run backup');
     } finally {
       setRunningAutoBackup(false);
     }
@@ -445,7 +447,7 @@ export const SettingsView = ({
       const res = await api.getCustomers({ page: 1, limit: 10000 });
       const allCustomers = (res?.success && Array.isArray(res.data)) ? res.data : (customers || []);
       if (allCustomers.length === 0) {
-        alert('No customer records available to export.');
+        toast.warning('No customer records available to export.');
         return;
       }
 
@@ -476,7 +478,7 @@ export const SettingsView = ({
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      alert(err.message || 'Failed to export customer CSV');
+      toast.error(err.message || 'Failed to export customer CSV');
     }
   };
 
@@ -506,7 +508,7 @@ export const SettingsView = ({
       document.body.removeChild(link);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      alert(err.message || 'Failed to export JSON backup');
+      toast.error(err.message || 'Failed to export JSON backup');
     }
   };
 

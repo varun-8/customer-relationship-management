@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import {
   ALL_DESKTOP_MENUS,
   ALL_DESKTOP_MENU_IDS,
@@ -28,6 +29,7 @@ import {
 
 export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
   const toast = useToast();
+  useEscapeKey(true, onClose);
   const isEdit = Boolean(employee && employee._id);
 
   const [name, setName] = useState('');

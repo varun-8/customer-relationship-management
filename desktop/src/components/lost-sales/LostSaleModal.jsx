@@ -18,6 +18,8 @@ import {
   User,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { useToast } from '../../context/ToastContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 const PRODUCT_OPTIONS = ['Tile', 'Sanitary', 'CP', 'Adhesive', 'Vanity', 'Kitchen Sink', 'Fittings'];
 
@@ -43,6 +45,8 @@ const DEFAULT_COMPETITORS = [
 ];
 
 export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
+  const toast = useToast();
+  useEscapeKey(true, onClose);
   const todayStr = new Date().toISOString().split('T')[0];
 
   // Persistent Competitors List from localStorage
@@ -87,7 +91,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
   const handleRemoveCompetitor = (compToRemove, e) => {
     e.stopPropagation();
     if (competitorList.length <= 1) {
-      alert('Must keep at least one competitor option in list.');
+      toast.warning('Must keep at least one competitor option in list.');
       return;
     }
     const updated = competitorList.filter((c) => c !== compToRemove);

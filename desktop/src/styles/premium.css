@@ -231,6 +231,28 @@ button:disabled { cursor: not-allowed; }
   animation: tabSkeletonPulse 1.35s ease-in-out infinite;
 }
 
+.table-skeleton-pill {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: tabSkeletonPulse 1.35s ease-in-out infinite;
+}
+
+.kbd-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  padding: 2px 5px;
+  line-height: 1;
+  pointer-events: none;
+  box-shadow: 0 1px 0 #cbd5e1;
+}
+
 /* Respect reduced-motion & low-end preferences (avoid CPU-heavy blurs when disabled) */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

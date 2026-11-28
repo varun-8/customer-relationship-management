@@ -14,8 +14,10 @@ import {
 import { api } from '../../services/api';
 import { useCustomer } from '../../context/CustomerContext';
 import { useBranding } from '../../context/BrandingContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 export const DataImportModal = ({ mode = 'csv', onClose }) => {
+  useEscapeKey(true, onClose);
   const { fetchCustomers, activeForm } = useCustomer();
   const { updateBranding } = useBranding();
 

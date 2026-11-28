@@ -26,11 +26,14 @@ import { useToneDown } from '../../context/ToneDownContext';
 import { ColumnSettingsModal } from './ColumnSettingsModal';
 import { LostSaleModal } from '../lost-sales/LostSaleModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 
 export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustomer }) => {
   const { isToneDown } = useToneDown();
   const [markingLostCustomer, setMarkingLostCustomer] = useState(null);
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState(null);
+  const [deletingCustomer, setDeletingCustomer] = useState(false);
   const {
     customers,
     pagination,
@@ -293,7 +296,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
         className="control-bar-container"
         style={{
           backgroundColor: '#FFFFFF',
-          borderRadius: '16px',
+          borderRadius: '12px',
           border: '1px solid #E2E8F0',
           boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
           padding: '12px 16px',
@@ -308,22 +311,22 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
           {/* Enhanced Search Input */}
           <div style={{ position: 'relative', flex: '1 1 220px', minWidth: '180px', maxWidth: '340px' }}>
-            <Search size={15} style={{ position: 'absolute', left: '12px', top: '11px', color: '#94A3B8' }} />
+            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', pointerEvents: 'none' }} />
             <input
               id="crm-customer-search-input"
               type="text"
-              placeholder="Search by customer name, ID, phone... (Ctrl+K)"
+              placeholder="Search by customer name, ID, phone..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{
                 width: '100%',
                 paddingLeft: '36px',
-                paddingRight: search ? '32px' : '14px',
-                paddingTop: '9px',
-                paddingBottom: '9px',
+                paddingRight: search ? '32px' : '58px',
+                paddingTop: '8px',
+                paddingBottom: '8px',
                 backgroundColor: '#F8FAFC',
-                border: '1.2px solid #CBD5E1',
-                borderRadius: '11px',
+                border: '1px solid #CBD5E1',
+                borderRadius: '8px',
                 fontSize: '13px',
                 fontWeight: '600',
                 color: '#0F172A',
@@ -331,18 +334,35 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                 transition: 'all 0.2s ease',
               }}
             />
-            {search && (
+            {!search ? (
+              <span
+                className="kbd-hint"
+                style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)' }}
+              >
+                Ctrl+K
+              </span>
+            ) : (
               <button
+                type="button"
+                aria-label="Clear search"
                 onClick={() => setSearch('')}
                 style={{
                   position: 'absolute',
-                  right: '10px',
-                  top: '9px',
-                  background: 'none',
+                  right: '8px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: '#E2E8F0',
                   border: 'none',
-                  color: '#94A3B8',
+                  borderRadius: '50%',
+                  width: '18px',
+                  height: '18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#475569',
                   cursor: 'pointer',
-                  fontSize: '12px',
+                  fontSize: '11px',
+                  lineHeight: 1,
                 }}
               >
                 ✕
@@ -356,9 +376,9 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
               onClick={() => setShowTypeDropdown(!showTypeDropdown)}
               style={{
                 backgroundColor: customerType !== 'all' ? '#EFF6FF' : '#FFFFFF',
-                border: `1.2px solid ${customerType !== 'all' ? '#BFDBFE' : '#CBD5E1'}`,
-                borderRadius: '11px',
-                padding: '9px 14px',
+                border: `1px solid ${customerType !== 'all' ? '#BFDBFE' : '#CBD5E1'}`,
+                borderRadius: '8px',
+                padding: '8px 13px',
                 fontSize: '13px',
                 fontWeight: '700',
                 color: customerType !== 'all' ? '#1D4ED8' : '#334155',
@@ -419,9 +439,9 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
               onClick={() => setShowStatusDropdown(!showStatusDropdown)}
               style={{
                 backgroundColor: status !== 'all' ? '#ECFDF5' : '#FFFFFF',
-                border: `1.2px solid ${status !== 'all' ? '#A7F3D0' : '#CBD5E1'}`,
-                borderRadius: '11px',
-                padding: '9px 14px',
+                border: `1px solid ${status !== 'all' ? '#A7F3D0' : '#CBD5E1'}`,
+                borderRadius: '8px',
+                padding: '8px 13px',
                 fontSize: '13px',
                 fontWeight: '700',
                 color: status !== 'all' ? '#047857' : '#334155',
@@ -478,14 +498,37 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
         </div>
 
         {/* Right Action Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {(search.trim() || customerType !== 'all' || status !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setCustomerType('all');
+                setStatus('all');
+              }}
+              style={{
+                backgroundColor: '#FFF1F2',
+                border: '1px solid #FECDD3',
+                borderRadius: '8px',
+                padding: '8px 12px',
+                fontSize: '12.5px',
+                fontWeight: '700',
+                color: '#BE123C',
+                cursor: 'pointer',
+              }}
+              title="Reset search and filters"
+            >
+              Clear Filters
+            </button>
+          )}
           <button
             onClick={() => setShowColumnModal(true)}
             style={{
               backgroundColor: '#F8FAFC',
-              border: '1.2px solid #CBD5E1',
-              borderRadius: '11px',
-              padding: '9px 14px',
+              border: '1px solid #CBD5E1',
+              borderRadius: '8px',
+              padding: '8px 13px',
               fontSize: '13px',
               fontWeight: '700',
               color: '#334155',
@@ -635,14 +678,20 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={totalTableColumnsCount} style={{ textAlign: 'center', padding: '50px 20px' }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', color: '#2563EB' }}>
-                    <div className="spin" style={{ width: '20px', height: '20px', border: '2px solid #2563EB', borderTopColor: 'transparent', borderRadius: '50%' }} />
-                    <span style={{ fontWeight: '600' }}>Fetching customer records from database...</span>
-                  </div>
-                </td>
-              </tr>
+              Array.from({ length: 6 }).map((_, rIdx) => (
+                <tr key={`skeleton-${rIdx}`}>
+                  {Array.from({ length: Math.max(1, totalTableColumnsCount) }).map((__, cIdx) => (
+                    <td key={`sk-${rIdx}-${cIdx}`} style={{ padding: '14px 12px' }}>
+                      <div
+                        className="table-skeleton-pill"
+                        style={{
+                          width: cIdx === 0 ? '68px' : cIdx === totalTableColumnsCount - 1 ? '64px' : cIdx % 2 === 0 ? '78%' : '58%',
+                        }}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))
             ) : fetchError && customers.length === 0 ? (
               <tr>
                 <td colSpan={totalTableColumnsCount} style={{ padding: '30px 20px' }}>
@@ -655,13 +704,39 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
               </tr>
             ) : customers.length === 0 ? (
               <tr>
-                <td colSpan={totalTableColumnsCount} style={{ textAlign: 'center', padding: '60px 20px' }}>
+                <td colSpan={totalTableColumnsCount} style={{ textAlign: 'center', padding: '56px 20px' }}>
                   <div style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-primary)' }}>
                     No customer records found
                   </div>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                    {search ? `No records matching "${search}".` : 'Click "+ Add Customer" to register your first record.'}
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px', marginBottom: '14px' }}>
+                    {search || customerType !== 'all' || status !== 'all'
+                      ? 'No records match your active search or filters.'
+                      : 'Click "+ Add Customer" to register your first record.'}
                   </p>
+                  <div style={{ display: 'inline-flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                    {(search.trim() || customerType !== 'all' || status !== 'all') && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ padding: '7px 14px', fontSize: '12.5px' }}
+                        onClick={() => {
+                          setSearch('');
+                          setCustomerType('all');
+                          setStatus('all');
+                        }}
+                      >
+                        Reset Filters
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ padding: '7px 14px', fontSize: '12.5px' }}
+                      onClick={onAddCustomer}
+                    >
+                      <Plus size={14} /> Add Customer
+                    </button>
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -1010,9 +1085,10 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (window.confirm(`Delete customer record for "${data.customerName || 'Unnamed'}"?`)) {
-                              deleteCustomer(c._id || c.customerId);
-                            }
+                            setConfirmDeleteTarget({
+                              id: c._id || c.customerId,
+                              name: data.customerName || c.customerId || 'Unnamed',
+                            });
                           }}
                           className="btn-icon"
                           title="Delete Record"
@@ -1031,9 +1107,32 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
       </div>
 
       {/* Dynamic Pagination Footer */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 2px' }}>
-        <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
-          Showing <strong>{fromIndex}</strong> to <strong>{toIndex}</strong> of <strong>{totalCount}</strong> customer records
+      <div className="pagination-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 2px', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+            Showing <strong>{fromIndex}</strong> to <strong>{toIndex}</strong> of <strong>{totalCount}</strong> customer records
+          </div>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#64748B', fontWeight: '600' }}>
+            <span>Rows:</span>
+            <select
+              value={limitNumber}
+              onChange={(e) => setPagination((prev) => ({ ...prev, limit: Number(e.target.value), page: 1 }))}
+              style={{
+                border: '1px solid var(--border-default)',
+                borderRadius: '6px',
+                padding: '3px 6px',
+                fontSize: '12px',
+                fontWeight: '700',
+                color: '#334155',
+                background: '#FFFFFF',
+                cursor: 'pointer',
+              }}
+            >
+              {[10, 25, 50].map((sz) => (
+                <option key={sz} value={sz}>{sz}</option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -1043,7 +1142,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
             style={{
               width: '30px',
               height: '30px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               border: '1px solid var(--border-default)',
               background: '#FFFFFF',
               display: 'flex',
@@ -1063,7 +1162,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
               style={{
                 width: '30px',
                 height: '30px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 border: pageNumber === p ? 'none' : '1px solid var(--border-default)',
                 background: pageNumber === p ? 'var(--primary-600)' : '#FFFFFF',
                 color: pageNumber === p ? '#FFFFFF' : 'var(--text-secondary)',
@@ -1077,7 +1176,26 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
           ))}
 
           {totalPages > 5 && (
-            <span style={{ fontSize: '12px', color: 'var(--text-light)', padding: '0 4px' }}>...</span>
+            <>
+              <span style={{ fontSize: '12px', color: 'var(--text-light)', padding: '0 2px' }}>...</span>
+              <button
+                onClick={() => setPagination((prev) => ({ ...prev, page: totalPages }))}
+                style={{
+                  minWidth: '30px',
+                  height: '30px',
+                  padding: '0 6px',
+                  borderRadius: '8px',
+                  border: pageNumber === totalPages ? 'none' : '1px solid var(--border-default)',
+                  background: pageNumber === totalPages ? 'var(--primary-600)' : '#FFFFFF',
+                  color: pageNumber === totalPages ? '#FFFFFF' : 'var(--text-secondary)',
+                  fontWeight: pageNumber === totalPages ? '700' : '500',
+                  fontSize: '12.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                {totalPages}
+              </button>
+            </>
           )}
 
           <button
@@ -1086,7 +1204,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
             style={{
               width: '30px',
               height: '30px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               border: '1px solid var(--border-default)',
               background: '#FFFFFF',
               display: 'flex',
@@ -1118,10 +1236,30 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
           onClose={() => setMarkingLostCustomer(null)}
           onSaved={() => {
             setMarkingLostCustomer(null);
-            if (pagination?.fetchCustomers) pagination.fetchCustomers();
+            fetchCustomers();
           }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmDeleteTarget)}
+        title="Delete Customer Lead"
+        message={`Are you sure you want to permanently delete "${confirmDeleteTarget?.name || 'this customer'}"? This cannot be undone.`}
+        confirmLabel="Delete Lead"
+        tone="danger"
+        loading={deletingCustomer}
+        onCancel={() => !deletingCustomer && setConfirmDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!confirmDeleteTarget) return;
+          setDeletingCustomer(true);
+          try {
+            await deleteCustomer(confirmDeleteTarget.id);
+            setConfirmDeleteTarget(null);
+          } finally {
+            setDeletingCustomer(false);
+          }
+        }}
+      />
     </div>
   );
 };

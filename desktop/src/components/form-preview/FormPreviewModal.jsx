@@ -10,9 +10,13 @@ import {
 } from 'lucide-react';
 import { DynamicFieldInput } from '../customer-crm/DynamicFieldInput';
 import { useFormBuilder } from '../../context/FormBuilderContext';
+import { useToast } from '../../context/ToastContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 export const FormPreviewModal = ({ onClose, onPublishClick }) => {
   const { draftForm, saveDraft } = useFormBuilder();
+  const toast = useToast();
+  useEscapeKey(true, onClose);
   const [formData, setFormData] = useState({});
   const [errors, setErrors] = useState({});
   const [testResult, setTestResult] = useState(null);
@@ -186,7 +190,7 @@ export const FormPreviewModal = ({ onClose, onPublishClick }) => {
             type="button"
             onClick={async () => {
               await saveDraft();
-              alert('Draft saved successfully!');
+              toast.success('Draft saved successfully!');
             }}
             className="btn btn-secondary"
           >

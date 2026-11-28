@@ -1,9 +1,12 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { LogOut, X, Shield } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 export const LogoutConfirmationModal = ({ isOpen, onClose, onConfirm }) => {
   const { user, isOwner, logout } = useAuth();
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -25,14 +28,15 @@ export const LogoutConfirmationModal = ({ isOpen, onClose, onConfirm }) => {
     onClose();
   };
 
-  return (
+  return createPortal(
     <div
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 9999,
+        zIndex: 99999,
         backgroundColor: 'rgba(15, 23, 42, 0.65)',
         backdropFilter: 'blur(6px)',
+        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -206,6 +210,7 @@ export const LogoutConfirmationModal = ({ isOpen, onClose, onConfirm }) => {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

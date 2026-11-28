@@ -237,7 +237,13 @@ export const Sidebar = ({
                     {!isCollapsed && item.badge !== undefined && item.badge !== null && (
                       <span
                         className="sidebar-nav-badge"
-                        style={{ backgroundColor: isActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.15)', color: isActive ? '#2563EB' : '#94A3B8' }}
+                        style={
+                          isActive
+                            ? { backgroundColor: '#FFFFFF', color: '#2563EB' }
+                            : item.badgeColor === '#DC2626'
+                            ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
+                            : { backgroundColor: 'rgba(255, 255, 255, 0.15)', color: '#E2E8F0' }
+                        }
                       >
                         {item.badge}
                       </span>
@@ -248,41 +254,6 @@ export const Sidebar = ({
             </nav>
           </div>
         ))}
-      </div>
-
-      {/* Dedicated Bottom Expand / Shorten Control Bar */}
-      <div style={{ padding: '10px 12px', borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
-        <button
-          type="button"
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          style={{
-            width: '100%',
-            padding: isCollapsed ? '9px 0' : '8px 12px',
-            borderRadius: '10px',
-            border: '1px solid rgba(255, 255, 255, 0.12)',
-            backgroundColor: 'rgba(255, 255, 255, 0.05)',
-            color: '#94A3B8',
-            fontSize: '12px',
-            fontWeight: '700',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: isCollapsed ? 'center' : 'space-between',
-            transition: 'all 0.2s ease',
-          }}
-          className="sidebar-bottom-toggle-btn"
-          title={isCollapsed ? 'Expand Navigation Bar (Ctrl+B)' : 'Shorten Navigation Bar (Ctrl+B)'}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {isCollapsed ? <ChevronRight size={16} color="#38BDF8" /> : <ChevronLeft size={16} color="#38BDF8" />}
-            {!isCollapsed && <span style={{ color: '#E2E8F0' }}>Shorten Navigation</span>}
-          </div>
-          {!isCollapsed && (
-            <span style={{ fontSize: '9.5px', backgroundColor: 'rgba(255, 255, 255, 0.1)', padding: '1px 6px', borderRadius: '4px', color: '#94A3B8', fontWeight: '800' }}>
-              Ctrl+B
-            </span>
-          )}
-        </button>
       </div>
 
       {/* 3. Desktop Sidebar Footer: Real User Identity Card & Logout Action */}

@@ -13,10 +13,12 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
+import { useToast } from '../../context/ToastContext';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 
 export const MobilePairingView = ({ isModal = false, onClose = null }) => {
   const { primaryColor } = useBranding();
+  const toast = useToast();
   const accentColor = primaryColor || '#2563EB';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -79,7 +81,7 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
       await api.disconnectDevice(deviceId);
       await fetchConnectedDevices();
     } catch (err) {
-      alert('Failed to disconnect device: ' + (err.message || 'Unknown error'));
+      toast.error('Failed to disconnect device: ' + (err.message || 'Unknown error'));
     } finally {
       setDisconnectingId(null);
     }

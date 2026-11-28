@@ -17,6 +17,7 @@ import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { EmployeeFormModal } from './EmployeeFormModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 export const EmployeeManagementView = () => {
   const toast = useToast();
@@ -29,6 +30,8 @@ export const EmployeeManagementView = () => {
 
   const [showModal, setShowModal] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
+  const [pendingDeleteUser, setPendingDeleteUser] = useState(null);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -72,30 +75,31 @@ export const EmployeeManagementView = () => {
     }
   };
 
-  const handleDeleteUser = async (user) => {
+  const handleDeleteUser = (user) => {
     if (user.email === 'owner@vasantham.com' || user.role === 'owner') {
       toast.warning('Cannot delete the primary showroom owner account.', 'Action Blocked');
       return;
     }
-    if (
-      !window.confirm(
-        `Are you sure you want to remove staff member "${user.name}"?\n\nAll active leads and follow-ups assigned to ${user.name} will automatically be reassigned to the Showroom Owner.`
-      )
-    ) {
-      return;
-    }
+    setPendingDeleteUser(user);
+  };
 
+  const confirmDeleteUser = async () => {
+    if (!pendingDeleteUser) return;
+    setDeletingUser(true);
     try {
-      const res = await api.deleteUser(user._id);
+      const res = await api.deleteUser(pendingDeleteUser._id);
       if (res && res.success) {
-        setUsers((prev) => prev.filter((u) => u._id !== user._id));
+        setUsers((prev) => prev.filter((u) => u._id !== pendingDeleteUser._id));
         toast.info(
-          res.message || `Staff member "${user.name}" removed and leads reassigned to Showroom Owner.`,
+          res.message || `Staff member "${pendingDeleteUser.name}" removed and leads reassigned to Showroom Owner.`,
           'Staff Removed'
         );
+        setPendingDeleteUser(null);
       }
     } catch (err) {
       toast.error(err.message || 'Failed to delete user', 'Delete Error');
+    } finally {
+      setDeletingUser(false);
     }
   };
 
@@ -491,6 +495,17 @@ export const EmployeeManagementView = () => {
           }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDeleteUser)}
+        title="Remove Showroom Staff"
+        message={`Are you sure you want to remove staff member "${pendingDeleteUser?.name || ''}"?\n\nAll active leads and follow-ups assigned to ${pendingDeleteUser?.name || 'this staff member'} will automatically be reassigned to the Showroom Owner.`}
+        confirmLabel="Remove & Reassign"
+        tone="danger"
+        loading={deletingUser}
+        onCancel={() => !deletingUser && setPendingDeleteUser(null)}
+        onConfirm={confirmDeleteUser}
+      />
     </div>
   );
 };

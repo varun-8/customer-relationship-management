@@ -18,6 +18,7 @@ import {
   Send,
 } from 'lucide-react';
 import { useCustomer } from '../../context/CustomerContext';
+import { useToast } from '../../context/ToastContext';
 import { DynamicFieldInput } from '../customer-crm/DynamicFieldInput';
 
 const SECTIONS = [
@@ -29,6 +30,7 @@ const SECTIONS = [
 
 export const MobileSimulatorModal = ({ onClose }) => {
   const { activeForm, customers, fetchActiveForm, fetchCustomers, createCustomer, updateCustomer } = useCustomer();
+  const toast = useToast();
 
   const [activeScreen, setActiveScreen] = useState('list'); // 'list' | 'add' | 'detail'
   const [formSection, setFormSection] = useState('contact');
@@ -94,7 +96,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
       setActiveScreen('list');
       setTimeout(() => setSuccessToast(''), 3000);
     } else {
-      alert(res.message || 'Error submitting customer');
+      toast.error(res.message || 'Error submitting customer');
     }
   };
 

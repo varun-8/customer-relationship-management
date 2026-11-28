@@ -1,7 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { X, Columns, Check, Search, RotateCcw, CheckSquare, Square, AlertCircle } from 'lucide-react';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 export const ColumnSettingsModal = ({ allFields = [], visibleColumnKeys = [], setVisibleColumnKeys, onClose }) => {
+  useEscapeKey(true, onClose);
   const [searchTerm, setSearchTerm] = useState('');
   const [errorMsg, setErrorMsg] = useState(null);
 

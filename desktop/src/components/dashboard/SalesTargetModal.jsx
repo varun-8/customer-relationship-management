@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Target, IndianRupee, Users, Check, AlertTriangle, ToggleLeft, ToggleRight } from 'lucide-react';
 import { api } from '../../services/api';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) => {
+  useEscapeKey(true, onClose);
   const [showroomTarget, setShowroomTarget] = useState(
     String(currentMetrics?.kpi?.salesTarget || 2500000)
   );

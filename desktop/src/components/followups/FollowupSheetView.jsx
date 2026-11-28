@@ -175,7 +175,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
 
   const handleExportCSV = () => {
     if (followups.length === 0) {
-      alert('No follow-up records to export');
+      toast.warning('No follow-up records to export');
       return;
     }
 

@@ -518,29 +518,30 @@ h6 {
 }
 
 .app-header {
-  padding: 18px 24px 12px;
+  padding: 14px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background-color: var(--bg-app);
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
 }
 
 .page-header-title {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 800;
   color: var(--text-primary);
   letter-spacing: -0.02em;
 }
 
 .page-header-subtitle {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-muted);
   margin-top: 2px;
 }
 
 .app-content {
   flex: 1;
-  padding: 0 24px 28px;
+  padding: 16px 24px 28px;
 }
 
 /* Metrics Row (5 Cards) */
@@ -848,6 +849,19 @@ select option:disabled {
   background-color: #F8FAFC;
 }
 
+/* Keep right-side Actions column visible when scrolling wide tables horizontally */
+.buildcrm-table th:last-child,
+.buildcrm-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 4;
+  box-shadow: -6px 0 12px -6px rgba(15, 23, 42, 0.1);
+}
+
+.buildcrm-table thead th:last-child {
+  z-index: 6;
+}
+
 /* Cell Badges */
 .id-badge {
   display: inline-block;
@@ -994,21 +1008,22 @@ select option:disabled {
   padding: 20px !important;
   backdrop-filter: blur(6px) !important;
   -webkit-backdrop-filter: blur(6px) !important;
-  animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  animation: modalFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
   margin: 0 !important;
   box-sizing: border-box !important;
 }
 
 .modal-card {
   background-color: #FFFFFF;
-  border-radius: 16px;
+  border-radius: 14px;
   width: 100%;
   max-height: 94vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 30px 80px -15px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  border: none;
-  animation: modalFadeIn 0.12s ease-out;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(226, 232, 240, 0.8);
+  border: 1px solid #E2E8F0;
+  overflow: hidden;
+  animation: modalCardScaleIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   margin: auto;
   align-self: center;
 }
@@ -2483,8 +2498,7 @@ select optgroup {
 /* ==========================================================================
    UNIVERSAL POPUP MODAL STYLES (MATCHING ADD CUSTOMER POPUP)
    ========================================================================== */
-.modal-overlay,
-.modal-backdrop {
+.modal-overlay {
   position: fixed !important;
   inset: 0 !important;
   top: 0 !important;
@@ -2493,7 +2507,7 @@ select optgroup {
   bottom: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
-  background: rgba(15, 23, 42, 0.68) !important;
+  background: rgba(15, 23, 42, 0.65) !important;
   backdrop-filter: blur(6px) !important;
   -webkit-backdrop-filter: blur(6px) !important;
   display: flex !important;
@@ -2503,13 +2517,12 @@ select optgroup {
   padding: 20px !important;
   margin: 0 !important;
   box-sizing: border-box !important;
-  animation: modalFadeIn 0.2s ease-out;
+  animation: modalFadeIn 0.18s ease-out;
 }
 
-.modal-content,
-.modal-card {
+.modal-content {
   background: #FFFFFF;
-  border-radius: 16px;
+  border-radius: 14px;
   box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
   border: 1px solid #E2E8F0;
   overflow: hidden;
@@ -2517,7 +2530,7 @@ select optgroup {
   flex-direction: column;
   margin: auto;
   align-self: center;
-  animation: modalSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: modalSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes modalFadeIn {
@@ -2567,8 +2580,8 @@ select optgroup {
 }
 
 .dashboard-stat-card:hover {
-  transform: translateY(-3px) !important;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.07) !important;
 }
 
 .smooth-progress-fill {

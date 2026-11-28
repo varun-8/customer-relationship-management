@@ -31,6 +31,7 @@ import { useToast } from '../../context/ToastContext';
 import { LostSaleModal } from './LostSaleModal';
 import { LostSaleDetailModal } from './LostSaleDetailModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 // Format date nicely (e.g. 12 Sep 2026)
 const formatDateLabel = (dateStr) => {
@@ -72,6 +73,8 @@ export const LostSalesView = ({ onNavigateTab }) => {
   const [detailRecord, setDetailRecord] = useState(null);
   const [reopeningRecord, setReopeningRecord] = useState(null);
   const [winBackNotes, setWinBackNotes] = useState('');
+  const [pendingDeleteSale, setPendingDeleteSale] = useState(null);
+  const [deletingSale, setDeletingSale] = useState(false);
 
   // Summary calculations for table metrics
   const totalLostValue = lostSales.reduce((acc, curr) => acc + (Number(curr.quoteValue) || 0), 0);
@@ -133,13 +136,22 @@ export const LostSalesView = ({ onNavigateTab }) => {
     fetchData();
   };
 
-  const handleDelete = async (id, name) => {
-    if (!window.confirm(`Delete lost sale record for ${name}?`)) return;
+  const handleDelete = (id, name) => {
+    setPendingDeleteSale({ id, name: name || 'this customer' });
+  };
+
+  const confirmDeleteSale = async () => {
+    if (!pendingDeleteSale) return;
+    setDeletingSale(true);
     try {
-      await api.deleteLostSale(id);
+      await api.deleteLostSale(pendingDeleteSale.id);
+      toast.info(`Removed lost sale record for ${pendingDeleteSale.name}`, 'Deleted');
+      setPendingDeleteSale(null);
       fetchData();
     } catch (e) {
-      alert(e.message || 'Failed to delete record');
+      toast.error(e.message || 'Failed to delete record', 'Delete Failed');
+    } finally {
+      setDeletingSale(false);
     }
   };
 
@@ -166,7 +178,7 @@ export const LostSalesView = ({ onNavigateTab }) => {
 
   const handleExportCSV = () => {
     if (lostSales.length === 0) {
-      alert('No lost sales records to export');
+      toast.warning('No lost sales records to export', 'Export');
       return;
     }
 
@@ -1273,6 +1285,16 @@ export const LostSalesView = ({ onNavigateTab }) => {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        isOpen={Boolean(pendingDeleteSale)}
+        title="Delete Lost Sale Record"
+        message={`Are you sure you want to delete the lost sale record for "${pendingDeleteSale?.name || ''}"? This cannot be undone.`}
+        confirmLabel="Delete Record"
+        tone="danger"
+        loading={deletingSale}
+        onCancel={() => !deletingSale && setPendingDeleteSale(null)}
+        onConfirm={confirmDeleteSale}
+      />
     </div>
   );
 };
