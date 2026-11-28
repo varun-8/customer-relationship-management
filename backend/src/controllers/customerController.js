@@ -42,9 +42,13 @@ const getCustomers = async (req, res) => {
       query['data.customerType'] = customerType;
     }
 
-    // Status filter if provided
+    // Status filter if provided (treat legacy 'Lost Sale' uniformly with 'Lost')
     if (status && status !== 'all' && status !== 'undefined') {
-      query['data.status'] = status;
+      if (status === 'Lost' || status === 'Lost Sale') {
+        query['data.status'] = { $in: ['Lost', 'Lost Sale', 'Sale Lost'] };
+      } else {
+        query['data.status'] = status;
+      }
     }
 
     // Dynamic search across Customer ID, and dynamic data fields
@@ -93,13 +97,38 @@ const getCustomers = async (req, res) => {
       sort[sortBy] = direction;
     }
 
-    const total = await Customer.countDocuments(query);
-    const customers = await Customer.find(query)
-      .sort(sort)
-      .skip(skip)
-      .limit(limitNum)
-      .populate('createdBy.userId', 'name email role')
-      .lean();
+    const [total, customers, summaryDocs] = await Promise.all([
+      Customer.countDocuments(query),
+      Customer.find(query)
+        .sort(sort)
+        .skip(skip)
+        .limit(limitNum)
+        .populate('createdBy.userId', 'name email role')
+        .lean(),
+      Customer.find(query).select('data status').lean(),
+    ]);
+
+    let buildingOwnersCount = 0;
+    let totalQuotationsValue = 0;
+    let activeFollowupsCount = 0;
+    let confirmedOrdersCount = 0;
+
+    for (const doc of summaryDocs) {
+      const d = doc.data instanceof Map ? Object.fromEntries(doc.data) : (doc.data || {});
+      if (d.customerType === 'Building Owner') {
+        buildingOwnersCount += 1;
+      }
+      const val = Number(d.quotationValue || d.tileBudget || 0);
+      if (Number.isFinite(val) && val > 0) {
+        totalQuotationsValue += val;
+      }
+      const st = d.status || doc.status || '';
+      if (st === 'Follow-up' || st === 'In Progress') {
+        activeFollowupsCount += 1;
+      } else if (st === 'Order Confirmed') {
+        confirmedOrdersCount += 1;
+      }
+    }
 
     res.json({
       success: true,
@@ -109,6 +138,13 @@ const getCustomers = async (req, res) => {
         page: pageNum,
         limit: limitNum,
         pages: Math.ceil(total / limitNum) || 1,
+      },
+      summary: {
+        total,
+        buildingOwnersCount,
+        totalQuotationsValue,
+        activeFollowupsCount,
+        confirmedOrdersCount,
       },
     });
   } catch (error) {
@@ -216,11 +252,20 @@ const createCustomer = async (req, res) => {
     const customerData = req.sanitizedCustomerData || req.body.data || {};
     const formVersion = req.activeFormVersion || 1;
 
+    const rawCreateStatus = customerData.status || req.body.status || 'New Lead';
+    const normalizedCreateStatus =
+      rawCreateStatus === 'Lost Sale' || rawCreateStatus === 'Sale Lost'
+        ? 'Lost'
+        : rawCreateStatus;
+    if (customerData.status === 'Lost Sale' || customerData.status === 'Sale Lost') {
+      customerData.status = 'Lost';
+    }
+
     const customer = await Customer.create({
       customerId,
       formVersion,
       data: customerData,
-      status: customerData.status || req.body.status || 'New Lead',
+      status: normalizedCreateStatus,
       notes: req.body.notes || '',
       createdBy: {
         userId: req.user?._id,
@@ -272,13 +317,19 @@ const updateCustomer = async (req, res) => {
 
     // Merge existing data with new updated fields
     const mergedData = { ...existingData, ...customerData };
+    if (mergedData.status === 'Lost Sale' || mergedData.status === 'Sale Lost') {
+      mergedData.status = 'Lost';
+    }
 
     customer.data = mergedData;
     customer.markModified('data');
 
     if (req.body.notes !== undefined) customer.notes = req.body.notes;
     if (req.body.status) {
-      customer.status = req.body.status;
+      customer.status =
+        req.body.status === 'Lost Sale' || req.body.status === 'Sale Lost'
+          ? 'Lost'
+          : req.body.status;
     } else if (mergedData.status) {
       customer.status = mergedData.status;
     }

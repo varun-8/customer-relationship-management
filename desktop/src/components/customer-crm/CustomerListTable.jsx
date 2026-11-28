@@ -38,6 +38,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
     customers,
     pagination,
     setPagination,
+    customerSummary,
     search,
     setSearch,
     customerType,
@@ -123,29 +124,37 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  // Metrics Computation
-  const totalCount = pagination.total || customers.length;
+  // Metrics Computation (prefer full-dataset backend summary across all pages; fallback to current page)
+  const totalCount = customerSummary?.total ?? pagination.total ?? customers.length;
 
-  const buildingOwnersCount = customers.filter((c) => {
-    const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
-    return d.customerType === 'Building Owner';
-  }).length;
+  const buildingOwnersCount =
+    customerSummary?.buildingOwnersCount ??
+    customers.filter((c) => {
+      const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
+      return d.customerType === 'Building Owner';
+    }).length;
 
-  const totalQuotationsValue = customers.reduce((acc, c) => {
-    const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
-    const val = Number(d.quotationValue || d.tileBudget || 0);
-    return acc + (isNaN(val) ? 0 : val);
-  }, 0);
+  const totalQuotationsValue =
+    customerSummary?.totalQuotationsValue ??
+    customers.reduce((acc, c) => {
+      const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
+      const val = Number(d.quotationValue || d.tileBudget || 0);
+      return acc + (isNaN(val) ? 0 : val);
+    }, 0);
 
-  const activeFollowupsCount = customers.filter((c) => {
-    const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
-    return d.status === 'Follow-up' || d.status === 'In Progress';
-  }).length;
+  const activeFollowupsCount =
+    customerSummary?.activeFollowupsCount ??
+    customers.filter((c) => {
+      const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
+      return d.status === 'Follow-up' || d.status === 'In Progress';
+    }).length;
 
-  const confirmedOrdersCount = customers.filter((c) => {
-    const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
-    return d.status === 'Order Confirmed';
-  }).length;
+  const confirmedOrdersCount =
+    customerSummary?.confirmedOrdersCount ??
+    customers.filter((c) => {
+      const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
+      return d.status === 'Order Confirmed';
+    }).length;
 
   const getAvatarStyle = (name = '') => {
     const char = (name.charAt(0) || 'C').toUpperCase();
@@ -163,6 +172,8 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
         return { bg: '#ECFDF5', text: '#059669', border: '#A7F3D0', dot: '#10B981' };
       case 'Lost':
       case 'LOST':
+      case 'Lost Sale':
+      case 'Sale Lost':
         return { bg: '#F1F5F9', text: '#64748B', border: '#CBD5E1', dot: '#94A3B8' };
       default:
         // Unified clean pipeline styling

@@ -269,8 +269,8 @@ exports.logFollowupActivity = async (req, res) => {
       currentData.status = 'Order Confirmed';
       customer.status = 'Order Confirmed';
     } else if (isLostStatus) {
-      currentData.status = 'Lost Sale';
-      customer.status = 'Lost Sale';
+      currentData.status = 'Lost';
+      customer.status = 'Lost';
     } else if (statusUpdate) {
       currentData.status = statusUpdate;
       customer.status = statusUpdate;

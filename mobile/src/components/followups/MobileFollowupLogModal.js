@@ -37,7 +37,7 @@ const PIPELINE_STATUSES = [
   'Quotation Provided',
   'Negotiation & Follow-up',
   'Won - Closed',
-  'Lost Sale',
+  'Lost',
 ];
 
 const STAGES = [
@@ -357,7 +357,7 @@ export function MobileFollowupLogModal({
           houseStage,
           quotationValue: quotationValue ? Number(quotationValue) : undefined,
           orderValue: finalOrderVal,
-          statusUpdate: 'Lost Sale',
+          statusUpdate: 'Lost',
         });
       } catch (logErr) {
         console.warn('Error logging followup prior to MobileLostSale modal:', logErr);
@@ -395,7 +395,7 @@ export function MobileFollowupLogModal({
         requirement: requirements,
         quotationValue: quotationValue ? Number(quotationValue) : undefined,
         orderValue: finalOrderVal,
-        statusUpdate: isOrderConfirmedTrigger ? 'Order Confirmed' : (isLostTrigger ? 'Lost Sale' : (pipelineStatus || undefined)),
+        statusUpdate: isOrderConfirmedTrigger ? 'Order Confirmed' : (isLostTrigger ? 'Lost' : (pipelineStatus || undefined)),
       });
 
 

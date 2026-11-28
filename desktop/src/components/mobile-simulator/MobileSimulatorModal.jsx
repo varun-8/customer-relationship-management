@@ -518,7 +518,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
                             <option value="Quotation Provided">📄 Quotation Provided</option>
                             <option value="Negotiation & Follow-up">🤝 Negotiation & Follow-up</option>
                             <option value="Won - Closed">🎉 Won - Closed</option>
-                            <option value="Lost Sale">❌ Lost Sale</option>
+                            <option value="Lost">❌ Lost Sale</option>
                           </select>
                         </div>
 

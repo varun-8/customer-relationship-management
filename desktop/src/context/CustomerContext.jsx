@@ -10,6 +10,7 @@ export const CustomerProvider = ({ children }) => {
   const [activeForm, setActiveForm] = useState(null);
   const [customers, setCustomers] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 10, pages: 1 });
+  const [customerSummary, setCustomerSummary] = useState(null);
   const [search, setSearch] = useState('');
   const [customerType, setCustomerType] = useState('all');
   const [status, setStatus] = useState('all');
@@ -83,12 +84,15 @@ export const CustomerProvider = ({ children }) => {
       });
 
       if (res.success && res.data) {
-        const sig = JSON.stringify([res.data, res.pagination]);
+        const sig = JSON.stringify([res.data, res.pagination, res.summary]);
         if (!(isSilent && sig === lastSigRef.current)) {
           lastSigRef.current = sig;
           setCustomers(res.data);
           if (res.pagination) {
             setPagination(res.pagination);
+          }
+          if (res.summary) {
+            setCustomerSummary(res.summary);
           }
         }
         setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
@@ -232,6 +236,7 @@ export const CustomerProvider = ({ children }) => {
         customers,
         pagination,
         setPagination,
+        customerSummary,
         search,
         setSearch,
         customerType,

@@ -344,7 +344,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
           payloadData.orderValue = Number(payloadData.quotationValue) || Number(payloadData.tileBudget) || 0;
         }
       } else if (stLower.includes('lost')) {
-        payloadData.status = 'Lost Sale';
+        payloadData.status = 'Lost';
       }
 
       let savedCustomerObj = null;

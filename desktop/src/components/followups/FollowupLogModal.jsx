@@ -340,7 +340,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
           houseStage,
           quotationValue: quotationValue ? Number(quotationValue) : undefined,
           orderValue: finalOrderVal,
-          statusUpdate: 'Lost Sale',
+          statusUpdate: 'Lost',
         });
       } catch (logErr) {
         console.warn('Error logging followup prior to lost sale modal:', logErr);
@@ -378,7 +378,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
         houseStage,
         quotationValue: quotationValue ? Number(quotationValue) : undefined,
         orderValue: finalOrderVal,
-        statusUpdate: isOrderConfirmedTrigger ? 'Order Confirmed' : (isLostTrigger ? 'Lost Sale' : (pipelineStatus || undefined)),
+        statusUpdate: isOrderConfirmedTrigger ? 'Order Confirmed' : (isLostTrigger ? 'Lost' : (pipelineStatus || undefined)),
       });
 
       if (res.success) {
@@ -856,7 +856,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                           <option value="Quotation Provided">📄 Quotation Provided</option>
                           <option value="Negotiation & Follow-up">🤝 Negotiation & Follow-up</option>
                           <option value="Won - Closed">🎉 Won - Closed</option>
-                          <option value="Lost Sale">❌ Lost Sale</option>
+                          <option value="Lost">❌ Lost Sale</option>
                         </select>
                         <ChevronDown size={16} color="#64748B" style={{ position: 'absolute', right: '12px', top: '12px', pointerEvents: 'none' }} />
                       </div>
