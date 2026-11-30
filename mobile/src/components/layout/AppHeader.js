@@ -1,16 +1,17 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, Image, ActivityIndicator, StyleSheet, useWindowDimensions, Animated, Easing, Platform } from 'react-native';
+import { View, Image, ActivityIndicator, StyleSheet, useWindowDimensions, Animated, Easing, Platform } from 'react-native';
+import { Text } from '../../ui/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { radius } from '../../ui/tokens';
-import { accents } from '../../theme/accents';
+import { accents, navy } from '../../theme/accents';
 import { PressableScale } from '../../ui/motion';
 
 /** Colour behind the system status bar; also the top of the header gradient, so the two join seamlessly. */
-export const HEADER_TOP_COLOR = accents.teal.gradient[0];
+export const HEADER_TOP_COLOR = navy.deep;
 
 /**
- * Adaptive app header on the brand gradient.
+ * Adaptive app header on the navy gradient of the desktop sidebar.
  *  - compact phones (< 360dp): avatar only, tighter spacing
  *  - phones from 400dp: avatar + first name (narrower ones keep the avatar so the title fits)
  *  - tablets / wide (>= 600dp): larger logo + type, content capped for readability
@@ -44,7 +45,7 @@ const StatusDot = ({ online }) => {
     loop.start();
     return () => loop.stop();
   }, [online, pulse]);
-  return <Animated.View style={[styles.dot, { backgroundColor: online ? '#74CFA0' : '#E3ADAF', opacity: pulse }]} />;
+  return <Animated.View style={[styles.dot, { backgroundColor: online ? '#34D399' : '#FCA5A5', opacity: pulse }]} />;
 };
 
 export const AppHeader = React.memo(function AppHeader({
@@ -71,7 +72,7 @@ export const AppHeader = React.memo(function AppHeader({
   const logoSize = wide ? 46 : 42;
 
   return (
-    <LinearGradient colors={[HEADER_TOP_COLOR, accents.teal.solid]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[styles.bar, wide && styles.barWide]}>
+    <LinearGradient colors={[HEADER_TOP_COLOR, navy.lift]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[styles.bar, wide && styles.barWide]}>
       <View style={[styles.inner, wide && { maxWidth: 760 }]}>
         {/* Left: back button on inner screens, brand logo on home screens */}
         {showBack ? (
@@ -137,18 +138,18 @@ const styles = StyleSheet.create({
 
   titleCol: { flex: 1, minWidth: 0, justifyContent: 'center' },
   title: { fontSize: 18, fontWeight: '700', color: '#FFFFFF', letterSpacing: -0.3 },
-  statusChip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginTop: 3, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)' },
-  statusOffline: { backgroundColor: '#99393C' },
+  statusChip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginTop: 3, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.10)' },
+  statusOffline: { backgroundColor: '#B91C1C' },
   dot: { width: 7, height: 7, borderRadius: 4, marginRight: 5 },
   statusText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
 
-  roundBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
+  roundBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
 
-  account: { flexDirection: 'row', alignItems: 'center', height: 42, paddingLeft: 4, paddingRight: 10, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.16)', maxWidth: 150 },
+  account: { flexDirection: 'row', alignItems: 'center', height: 42, paddingLeft: 4, paddingRight: 10, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.10)', maxWidth: 150 },
   accountBare: { paddingRight: 4 },
-  avatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
-  avatarText: { color: accents.teal.solid, fontSize: 15, fontWeight: '700' },
+  avatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: accents.teal.solid },
+  avatarText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   accountMeta: { marginLeft: 7, flexShrink: 1 },
   accountName: { fontSize: 12.5, fontWeight: '700', color: '#FFFFFF', lineHeight: 15 },
-  accountRole: { fontSize: 11, fontWeight: '600', color: '#E2EEEC', lineHeight: 13 },
+  accountRole: { fontSize: 11, fontWeight: '600', color: '#93C5FD', lineHeight: 13 },
 });

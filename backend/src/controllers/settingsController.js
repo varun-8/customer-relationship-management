@@ -14,11 +14,17 @@ exports.wipeDatabase = async (req, res) => {
   try {
     const { devKey } = req.body;
 
-    const expectedDevKey = process.env.DEV_KEY;
+    // wiping everything is only allowed on the CRM PC itself
+    const from = req.socket?.remoteAddress || '';
+    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(from)) {
+      return res.status(403).json({ success: false, message: 'The database can only be wiped on the CRM PC itself.' });
+    }
+
+    const expectedDevKey = require('../utils/secrets').getDevKey();
     if (!expectedDevKey) {
       return res.status(500).json({
         success: false,
-        message: 'DEV_KEY is not configured in backend .env file.',
+        message: 'Data wipe is switched off: set your own DEV_KEY in the backend .env file (the built-in example keys are not accepted).',
       });
     }
 
@@ -166,17 +172,25 @@ exports.recordDeviceHeartbeat = async (req, res) => {
       });
     }
 
-    const rawIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || '';
+    // this route is open (the phone reports in before signing in), so limit what an unknown caller can create
+    if (String(deviceId).length > 100) {
+      return res.status(400).json({ success: false, message: 'deviceId is too long.' });
+    }
+    if (!(await ConnectedDevice.exists({ deviceId: String(deviceId) })) && (await ConnectedDevice.estimatedDocumentCount()) >= 100) {
+      return res.status(429).json({ success: false, message: 'Too many devices are registered. Remove old ones on the desktop.' });
+    }
+
+    const rawIp = req.socket?.remoteAddress || req.ip || '';
     const cleanIp = String(rawIp).replace(/^.*:/, '').trim() || 'Local Client';
 
     const now = new Date();
     const updateData = {
-      deviceName: deviceName || (platform === 'ios' ? 'Apple iPhone' : 'Android Smartphone'),
-      platform: platform || 'android',
-      appVersion: appVersion || 'unknown',
+      deviceName: String(deviceName || (platform === 'ios' ? 'Apple iPhone' : 'Android Smartphone')).slice(0, 80),
+      platform: String(platform || 'android').slice(0, 20),
+      appVersion: String(appVersion || 'unknown').slice(0, 20),
       ipAddress: cleanIp,
       isOnline: true,
-      lastAction: action || 'Active Session',
+      lastAction: String(action || 'Active Session').slice(0, 80),
       lastSeenAt: now,
     };
 

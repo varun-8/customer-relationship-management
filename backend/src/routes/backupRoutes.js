@@ -16,7 +16,8 @@ router.post('/config', backupController.updateBackupConfig);
 router.post('/run', backupController.runFullBackup);
 
 // POST /api/backup/restore - Restore full database from backup JSON
-router.post('/restore', backupController.restoreBackup);
+router.get('/export', backupController.exportBackup);
+router.post('/restore', express.json({ limit: '100mb' }), backupController.restoreBackup);
 
 // POST /api/backup/open-folder - Open configured backup directory in explorer
 router.post('/open-folder', backupController.openBackupFolder);

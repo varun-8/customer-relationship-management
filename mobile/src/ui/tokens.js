@@ -12,10 +12,10 @@ export const shadow = {
 
 export const tone = {
   primary: { bg: colors.primary, fg: '#FFFFFF', border: colors.primary, soft: colors.primaryBg, softFg: colors.primary },
-  success: { bg: '#176560', fg: '#FFFFFF', border: '#176560', soft: '#F1F7F6', softFg: '#176560' },
-  danger: { bg: '#B4474A', fg: '#FFFFFF', border: '#B4474A', soft: '#FAF2F2', softFg: '#99393C' },
-  warning: { bg: '#865B18', fg: '#FFFFFF', border: '#865B18', soft: '#FAF6ED', softFg: '#865B18' },
-  info: { bg: '#176560', fg: '#FFFFFF', border: '#176560', soft: '#F1F7F6', softFg: '#176560' },
+  success: { bg: '#2563EB', fg: '#FFFFFF', border: '#2563EB', soft: '#EFF6FF', softFg: '#2563EB' },
+  danger: { bg: '#DC2626', fg: '#FFFFFF', border: '#DC2626', soft: '#FEF2F2', softFg: '#B91C1C' },
+  warning: { bg: '#B45309', fg: '#FFFFFF', border: '#B45309', soft: '#FFFBEB', softFg: '#B45309' },
+  info: { bg: '#2563EB', fg: '#FFFFFF', border: '#2563EB', soft: '#EFF6FF', softFg: '#2563EB' },
   neutral: { bg: '#0F172A', fg: '#FFFFFF', border: '#0F172A', soft: '#F1F5F9', softFg: '#334155' },
 };
 

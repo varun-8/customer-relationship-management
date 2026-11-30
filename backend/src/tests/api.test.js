@@ -10,6 +10,19 @@ const toTestUri = (uri) => {
   return url.toString();
 };
 process.env.MONGODB_URI = process.env.TEST_MONGODB_URI || toTestUri(process.env.MONGODB_URI);
+
+// Fixed test settings, whatever backend/.env says. Backups go to a temporary folder, never the real one.
+const os = require('os');
+const crypto = require('crypto');
+const scratch = require('fs').mkdtempSync(require('path').join(os.tmpdir(), 'crm-test-'));
+process.env.VASANTHAM_BACKUP_DIR = require('path').join(scratch, 'backups');
+process.env.BACKUP_CONFIG_PATH = require('path').join(scratch, 'backup_config.json');
+process.env.DISABLE_AUTO_BACKUP = '1';
+process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
+process.env.DEV_KEY = crypto.randomBytes(12).toString('hex');
+process.env.ADMIN_USERNAME = 'vasantham';
+process.env.ADMIN_PASSWORD = 'vasantham@2026'; // the first-run password, to prove it stops working once changed
+const EMPLOYEE_PASSWORD = 'Test-Employee-77';
 const mongoose = require('mongoose');
 const app = require('../app');
 const http = require('http');
@@ -59,6 +72,7 @@ const runTests = async () => {
     });
   });
 
+  const adminEmailForChecks = 'vasantham@vasantham.com';
   let ownerToken = '';
   let employeeToken = '';
   let activeFormVersion = 1;
@@ -75,18 +89,11 @@ const runTests = async () => {
 
     // Test 2: Auth Login (Owner)
     console.log('\n[Test 2] Auth Login (Owner)...');
-    const adminEmail = process.env.ADMIN_USERNAME ? `${process.env.ADMIN_USERNAME.trim().toLowerCase()}@vasantham.com` : 'owner@vasantham.com';
-    const adminPass = process.env.ADMIN_PASSWORD || 'admin123';
-    let ownerLogin = await makeRequest('/api/auth/login', {
+    const adminEmail = 'vasantham@vasantham.com';
+    const ownerLogin = await makeRequest('/api/auth/login', {
       method: 'POST',
-      body: { email: adminEmail, password: adminPass },
+      body: { email: adminEmail, password: process.env.ADMIN_PASSWORD },
     });
-    if (ownerLogin.status !== 200 && adminEmail !== 'owner@vasantham.com') {
-      ownerLogin = await makeRequest('/api/auth/login', {
-        method: 'POST',
-        body: { email: 'owner@vasantham.com', password: 'admin123' },
-      });
-    }
     if (ownerLogin.status === 200 && ownerLogin.data.data.token) {
       ownerToken = ownerLogin.data.data.token;
       console.log(`  ✅ Owner login successful (${ownerLogin.data.data.name})`);
@@ -96,9 +103,14 @@ const runTests = async () => {
 
     // Test 3: Auth Login (Employee)
     console.log('\n[Test 3] Auth Login (Employee)...');
+    await makeRequest('/api/users', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ownerToken}` },
+      body: { name: 'Karthik Raja', email: 'employee@vasantham.com', password: EMPLOYEE_PASSWORD },
+    });
     const empLogin = await makeRequest('/api/auth/login', {
       method: 'POST',
-      body: { email: 'employee@vasantham.com', password: 'employee123' },
+      body: { email: 'employee@vasantham.com', password: EMPLOYEE_PASSWORD },
     });
     if (empLogin.status === 200 && empLogin.data.data.token) {
       employeeToken = empLogin.data.data.token;
@@ -109,7 +121,7 @@ const runTests = async () => {
 
     // Test 4: Get Active Form
     console.log('\n[Test 4] Get Active Form Schema...');
-    const activeFormRes = await makeRequest('/api/customer-form');
+    const activeFormRes = await makeRequest('/api/customer-form', { headers: { Authorization: `Bearer ${employeeToken}` } });
     if (activeFormRes.status === 200 && activeFormRes.data.data.fields.length > 0) {
       activeFormVersion = activeFormRes.data.data.version;
       console.log(`  ✅ Active Form retrieved: v${activeFormVersion} with ${activeFormRes.data.data.fields.length} fields`);
@@ -264,6 +276,10 @@ const runTests = async () => {
       throw new Error(`Delete draft failed: ${JSON.stringify(deleteDraftRes)}`);
     }
 
+    ownerToken = (await require('./securityChecks')({
+      makeRequest, baseUrl, ownerToken, ownerPassword: process.env.ADMIN_PASSWORD, ownerEmail: adminEmailForChecks,
+    })).ownerToken;
+
     // Test 12: Developer Wipe Security (Wrong Dev Key -> 403 Forbidden)
     console.log('\n[Test 12] Developer Wipe Security (Invalid Dev Key rejection)...');
     const invalidWipeRes = await makeRequest('/api/settings/wipe-data', {
@@ -283,7 +299,7 @@ const runTests = async () => {
     const validWipeRes = await makeRequest('/api/settings/wipe-data', {
       method: 'POST',
       headers: { Authorization: `Bearer ${ownerToken}` },
-      body: { devKey: process.env.DEV_KEY || 'vasantham_dev_secret_wipe_key_2026' },
+      body: { devKey: process.env.DEV_KEY },
     });
 
     if (validWipeRes.status === 200 && validWipeRes.data.success) {
@@ -293,12 +309,13 @@ const runTests = async () => {
       throw new Error(`Valid wipe failed: ${JSON.stringify(validWipeRes)}`);
     }
 
-    console.log('\n✨ ALL 13 BACKEND AUTOMATED TESTS PASSED SUCCESSFULLY! ✨\n');
+    console.log('\n✨ ALL BACKEND TESTS PASSED ✨\n');
   } catch (err) {
     console.error('\n❌ Test failure:', err.message);
     process.exitCode = 1;
   } finally {
     if (server) server.close();
+    require('fs').rmSync(scratch, { recursive: true, force: true });
     await mongoose.disconnect();
   }
 };

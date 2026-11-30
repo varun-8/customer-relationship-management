@@ -3,7 +3,7 @@
     "name": "Vasantham CRM",
     "slug": "vasantham-crm",
     "scheme": "vasanthamcrm",
-    "version": "1.0.14",
+    "version": "1.0.15",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -11,7 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.vasantham.crm",
       "icon": "./assets/icon.png",
-      "buildNumber": "10014",
+      "buildNumber": "10015",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true,
@@ -32,7 +32,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "versionCode": 10014
+      "versionCode": 10015
     },
     "extra": {
       "eas": {
@@ -64,7 +64,8 @@
             "usesCleartextTraffic": true
           }
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }

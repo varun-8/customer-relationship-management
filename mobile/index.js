@@ -1,7 +1,10 @@
 import './src/devDiagnostics';
 import { registerRootComponent } from 'expo';
+import { useFonts } from 'expo-font';
+import { appFonts, setAppFontsReady } from './src/ui/Text';
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from './src/ui/Text';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import App from './App';
 import { ToastProvider } from './src/ui/Toast';
@@ -70,8 +73,8 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 19, marginTop: 6 },
   detail: {
     fontSize: 11.5,
-    color: '#99393C',
-    backgroundColor: '#FAF2F2',
+    color: '#B91C1C',
+    backgroundColor: '#FEF2F2',
     borderRadius: 10,
     padding: 10,
     marginTop: 14,
@@ -81,6 +84,11 @@ const styles = StyleSheet.create({
 });
 
 function Root() {
+  // wait for the typeface so text does not jump; if it cannot load, the phone's own font is used
+  const [loaded, failed] = useFonts(appFonts);
+  if (!loaded && !failed) return null;
+  setAppFontsReady(Boolean(loaded));
+
   return (
     <SafeAreaProvider>
       <ErrorBoundary>

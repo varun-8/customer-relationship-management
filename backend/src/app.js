@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const compression = require('compression');
 const authRoutes = require('./routes/authRoutes');
 const formRoutes = require('./routes/formRoutes');
 const customerRoutes = require('./routes/customerRoutes');
@@ -24,10 +25,16 @@ const app = express();
 app.use(cors({
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'If-None-Match', 'X-Device-Id'],
+  exposedHeaders: ['ETag', 'Retry-After'],
 }));
 
-app.use(express.json({ limit: '10mb' }));
+// gzip: customer lists shrink to a fraction of their size on the showroom Wi-Fi
+app.use(compression({ threshold: 1024 }));
+
+// restoring a backup needs a much larger body; its route parses it itself, after the sign-in check
+const jsonBody = express.json({ limit: '10mb' });
+app.use((req, res, next) => (req.path === '/api/backup/restore' ? next() : jsonBody(req, res, next)));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Request logging in development

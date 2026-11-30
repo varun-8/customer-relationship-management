@@ -388,7 +388,7 @@ function aggregateShowroomBusinessData({
   let openPipelineValue = 0;
   let openPipelineCount = 0;
   let overdueFollowupsCount = 0;
-  const todayStr = new Date().toISOString().substring(0, 10);
+  const todayStr = require('../utils/date').toDateString(new Date());
 
   customers.forEach((c) => {
     const d = c.data || {};

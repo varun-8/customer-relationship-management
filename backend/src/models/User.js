@@ -28,6 +28,11 @@ const userSchema = new mongoose.Schema({
     type: String,
     trim: true,
   },
+  // goes up whenever the password changes; sign-ins made with the old password stop working
+  passwordVersion: {
+    type: Number,
+    default: 0,
+  },
   active: {
     type: Boolean,
     default: true,
@@ -44,6 +49,7 @@ const userSchema = new mongoose.Schema({
 
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
+  if (!this.isNew) this.passwordVersion = (this.passwordVersion || 0) + 1;
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
   next();

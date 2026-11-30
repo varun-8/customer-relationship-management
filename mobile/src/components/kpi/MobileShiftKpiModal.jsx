@@ -2,16 +2,15 @@ import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   StyleSheet,
   ActivityIndicator,
   Alert,
   Dimensions,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from '../../ui/Text';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { accents } from '../../theme/accents';
@@ -277,11 +276,11 @@ export function MobileShiftKpiModal({
   // Performance Rating Engine (Clean text without emojis)
   let ratingBadge = { label: 'Shift Active', color: '#64748B', bg: '#F1F5F9', border: '#E2E8F0' };
   if (salesValNum >= 75000 || conversionRate >= 40) {
-    ratingBadge = { label: 'Exceptional Pace', color: '#176560', bg: '#F1F7F6', border: '#CDE2DF' };
+    ratingBadge = { label: 'Exceptional Pace', color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' };
   } else if (salesValNum >= 40000 || conversionRate >= 25) {
-    ratingBadge = { label: 'High Pace', color: '#176560', bg: '#F1F7F6', border: '#CDE2DF' };
+    ratingBadge = { label: 'High Pace', color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' };
   } else if (salesValNum > 0 || visitNum > 0) {
-    ratingBadge = { label: 'On Track', color: '#865B18', bg: '#FAF6ED', border: '#EBDDBE' };
+    ratingBadge = { label: 'On Track', color: '#B45309', bg: '#FFFBEB', border: '#FDE68A' };
   }
 
   // Calculate Team Totals for Owner View
@@ -311,7 +310,7 @@ export function MobileShiftKpiModal({
             <View style={styles.headerTitleGroup}>
               <View style={styles.headerTextRow}>
                 <View style={styles.headerIconChip}>
-                  <Ionicons name="stats-chart" size={16} color="#176560" />
+                  <Ionicons name="stats-chart" size={16} color="#2563EB" />
                 </View>
                 <Text style={styles.headerTitle}>Daily Shift KPI</Text>
                 <View style={styles.liveTag}>
@@ -433,7 +432,7 @@ export function MobileShiftKpiModal({
             {currentProfile?.role === 'owner' && viewMode === 'team' ? (
               loadingTeam ? (
                 <View style={styles.loadingStateBox}>
-                  <ActivityIndicator size="small" color="#176560" />
+                  <ActivityIndicator size="small" color="#2563EB" />
                   <Text style={styles.loadingStateText}>
                     Syncing showroom entries & performance matrix...
                   </Text>
@@ -482,7 +481,7 @@ export function MobileShiftKpiModal({
                       <View style={styles.heroStatDivider} />
                       <View style={styles.heroStatTile}>
                         <Text style={styles.heroStatTileLabel}>WIN RATE</Text>
-                        <Text style={[styles.heroStatTileVal, { color: teamAvgConversion > 0 ? '#176560' : '#0F172A' }]}>
+                        <Text style={[styles.heroStatTileVal, { color: teamAvgConversion > 0 ? '#4ADE80' : '#FFFFFF' }]}>
                           {teamAvgConversion}%
                         </Text>
                       </View>
@@ -503,8 +502,8 @@ export function MobileShiftKpiModal({
                   ) : (
                     teamPerformance.map((emp, idx) => {
                       const rankBadge = `#${idx + 1}`;
-                      const rankBg = idx === 0 ? '#FAF6ED' : idx === 1 ? '#F1F5F9' : idx === 2 ? '#FAF6ED' : '#F8FAFC';
-                      const rankColor = idx === 0 ? '#865B18' : idx === 1 ? '#475569' : idx === 2 ? '#865B18' : '#64748B';
+                      const rankBg = idx === 0 ? '#FFFBEB' : idx === 1 ? '#F1F5F9' : idx === 2 ? '#FFFBEB' : '#F8FAFC';
+                      const rankColor = idx === 0 ? '#B45309' : idx === 1 ? '#475569' : idx === 2 ? '#B45309' : '#64748B';
 
                       return (
                         <TouchableOpacity
@@ -620,7 +619,7 @@ export function MobileShiftKpiModal({
               /* VIEW MODE B: INDIVIDUAL AUTO-CALCULATED SHIFT REPORT */
               loading ? (
                 <View style={styles.loadingStateBox}>
-                  <ActivityIndicator size="small" color="#176560" />
+                  <ActivityIndicator size="small" color="#2563EB" />
                   <Text style={styles.loadingStateText}>
                     Calculating shift performance from CRM records...
                   </Text>
@@ -678,7 +677,7 @@ export function MobileShiftKpiModal({
                       <View style={styles.heroStatDivider} />
                       <View style={styles.heroStatTile}>
                         <Text style={styles.heroStatTileLabel}>WIN RATE</Text>
-                        <Text style={[styles.heroStatTileVal, { color: conversionRate > 0 ? '#176560' : '#0F172A' }]}>
+                        <Text style={[styles.heroStatTileVal, { color: conversionRate > 0 ? '#4ADE80' : '#FFFFFF' }]}>
                           {conversionRate}%
                         </Text>
                       </View>
@@ -719,7 +718,7 @@ export function MobileShiftKpiModal({
                   ].map((m) => (
                     <View key={m.title} style={[styles.milestoneCard, m.on && styles.milestoneCardActive]}>
                       <View style={[styles.milestoneIcon, m.on && styles.milestoneIconActive]}>
-                        <Ionicons name={m.icon} size={16} color={m.on ? '#176560' : '#94A3B8'} />
+                        <Ionicons name={m.icon} size={16} color={m.on ? '#2563EB' : '#94A3B8'} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.milestoneCardTitle}>{m.title}</Text>
@@ -728,7 +727,7 @@ export function MobileShiftKpiModal({
                       <Ionicons
                         name={m.on ? 'checkmark-circle' : 'ellipse-outline'}
                         size={22}
-                        color={m.on ? '#176560' : '#CBD5E1'}
+                        color={m.on ? '#2563EB' : '#CBD5E1'}
                       />
                     </View>
                   ))}
@@ -793,7 +792,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 10,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -810,7 +809,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   milestoneIconActive: {
-    backgroundColor: '#E2EEEC',
+    backgroundColor: '#DBEAFE',
   },
 
   modalOverlay: {
@@ -868,7 +867,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 6,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
@@ -878,19 +877,19 @@ const styles = StyleSheet.create({
   bar1: {
     width: 2.5,
     height: 6,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     borderRadius: 1,
   },
   bar2: {
     width: 2.5,
     height: 10,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     borderRadius: 1,
   },
   bar3: {
     width: 2.5,
     height: 14,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     borderRadius: 1,
   },
   headerTitle: {
@@ -903,23 +902,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     paddingHorizontal: 6.5,
     paddingVertical: 2,
     borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
   },
   liveDot: {
     width: 4.5,
     height: 4.5,
     borderRadius: 2.5,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   liveTagText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
     letterSpacing: 0.5,
   },
   headerSubtitle: {
@@ -1011,8 +1010,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   staffTabPillActive: {
-    backgroundColor: '#176560',
-    borderColor: '#176560',
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
   },
   miniStaffAvatar: {
     width: 18,
@@ -1062,9 +1061,9 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   backToTeamBtn: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -1074,14 +1073,14 @@ const styles = StyleSheet.create({
   backToTeamBtnText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   heroDarkCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#111C3A',
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#172554',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -1095,17 +1094,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   heroTagBadge: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#E2EEEC',
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   heroTagBadgeText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#176560',
+    color: '#94A3B8',
     letterSpacing: 0.8,
   },
   heroSyncBtn: {
@@ -1115,26 +1114,26 @@ const styles = StyleSheet.create({
   heroSyncBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#93C5FD',
   },
   heroDarkRevenueValue: {
     fontSize: 32,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#FFFFFF',
     letterSpacing: -0.8,
     marginTop: 6,
     marginBottom: 6,
   },
   darkProgressTrack: {
     height: 6,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderRadius: 3,
     overflow: 'hidden',
     marginVertical: 4,
   },
   darkProgressFill: {
     height: '100%',
-    backgroundColor: '#176560',
+    backgroundColor: '#3B82F6',
     borderRadius: 3,
   },
   darkProgressLabelRow: {
@@ -1145,24 +1144,24 @@ const styles = StyleSheet.create({
   },
   darkProgressSubtext: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#94A3B8',
     fontWeight: '600',
   },
   darkProgressPercent: {
     fontSize: 11,
-    color: '#176560',
+    color: '#4ADE80',
     fontWeight: '700',
   },
   heroStatGrid: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 12,
     paddingVertical: 9,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   heroStatTile: {
     alignItems: 'center',
@@ -1171,19 +1170,19 @@ const styles = StyleSheet.create({
   heroStatTileLabel: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#94A3B8',
     letterSpacing: 0.5,
   },
   heroStatTileVal: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#FFFFFF',
     marginTop: 2,
   },
   heroStatDivider: {
     width: 1,
     height: 20,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
   sectionHeadingRow: {
     flexDirection: 'row',
@@ -1266,8 +1265,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   milestoneCardActive: {
-    borderColor: '#CDE2DF',
-    backgroundColor: '#F1F7F6',
+    borderColor: '#BFDBFE',
+    backgroundColor: '#EFF6FF',
   },
   milestoneDot: {
     width: 8,
@@ -1277,7 +1276,7 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   milestoneDotActive: {
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   milestoneCardTitle: {
     fontSize: 12.5,
@@ -1296,8 +1295,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   milestonePillActive: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#CDE2DF',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
   },
   milestonePillInactive: {
     backgroundColor: '#F1F5F9',
@@ -1308,7 +1307,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   milestonePillTextActive: {
-    color: '#176560',
+    color: '#2563EB',
   },
   milestonePillTextInactive: {
     color: '#64748B',
@@ -1381,14 +1380,14 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 11,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   empAvatarCircleText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   empLeaderName: {
     fontSize: 14,
@@ -1416,8 +1415,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   statusMiniBadgeLogged: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#CDE2DF',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
   },
   statusMiniBadgePending: {
     backgroundColor: '#F8FAFC',
@@ -1428,7 +1427,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   statusMiniBadgeTextLogged: {
-    color: '#176560',
+    color: '#2563EB',
   },
   statusMiniBadgeTextPending: {
     color: '#64748B',
@@ -1443,7 +1442,7 @@ const styles = StyleSheet.create({
   },
   miniProgressFill: {
     height: '100%',
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     borderRadius: 2,
   },
   empMetricGrid: {
@@ -1486,9 +1485,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   empMilestoneTag: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
@@ -1496,12 +1495,12 @@ const styles = StyleSheet.create({
   empMilestoneTagText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   empNotesPreviewBox: {
-    backgroundColor: '#FAF6ED',
+    backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#EBDDBE',
+    borderColor: '#FDE68A',
     borderRadius: 8,
     padding: 8,
     marginTop: 8,
@@ -1509,12 +1508,12 @@ const styles = StyleSheet.create({
   empNotesPreviewLabel: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#865B18',
+    color: '#B45309',
     letterSpacing: 0.5,
   },
   empNotesPreviewText: {
     fontSize: 11,
-    color: '#865B18',
+    color: '#B45309',
     marginTop: 2,
     fontStyle: 'italic',
   },
@@ -1528,7 +1527,7 @@ const styles = StyleSheet.create({
   inspectDetailsText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   footer: {
     flexDirection: 'row',
@@ -1561,16 +1560,16 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 10,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     alignItems: 'center',
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
     shadowRadius: 5,
     elevation: 3,
   },
   footerSubmitBtnSuccess: {
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   footerSubmitBtnText: {
     fontSize: 13,

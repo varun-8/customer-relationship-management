@@ -9,7 +9,7 @@ const {
 const { protect } = require('../middlewares/authMiddleware');
 const { requireOwnerAdminOrMenu, guardUserMutation } = require('../middlewares/roleMiddleware');
 
-router.get('/', getUsers);
+router.get('/', protect, getUsers);
 router.post('/', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, createUser);
 router.put('/:id', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, updateUser);
 router.delete('/:id', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, deleteUser);

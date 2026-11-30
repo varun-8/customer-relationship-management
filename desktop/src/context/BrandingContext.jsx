@@ -94,9 +94,10 @@ export const BrandingProvider = ({ children }) => {
 
   // Render brand logo component
   const renderLogo = (size = 20, color = '#FFFFFF') => {
-    const logoSrc = (branding.logoType === 'image' && branding.logoImage)
+    // fall back to the bundled logo: an absolute '/logo.png' does not exist when the app is loaded from disk
+    const logoSrc = branding.logoType === 'image' && branding.logoImage && branding.logoImage !== '/logo.png'
       ? branding.logoImage
-      : '/logo.png';
+      : logoImg;
 
     if (logoSrc) {
       return (

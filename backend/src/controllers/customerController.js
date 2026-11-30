@@ -1,7 +1,10 @@
 const Customer = require('../models/Customer');
 const CustomerForm = require('../models/CustomerForm');
 const LostSale = require('../models/LostSale');
-const { generateNextId } = require('../utils/idGenerator');
+const { createWithUniqueId } = require('../utils/idGenerator');
+const { containsRegex } = require('../utils/text');
+const { staffNameRegex } = require('../utils/staff');
+const { toDateString } = require('../utils/date');
 
 // @desc Get all customers with dynamic search, filter, sort & pagination
 // @route GET /api/customers
@@ -20,7 +23,9 @@ const getCustomers = async (req, res) => {
     } = req.query;
 
     const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+    const limitNum = Math.min(500, Math.max(1, parseInt(limit, 10) || 15));
+    // apps that fetch every page for themselves don't need the totals recalculated on each page
+    const wantSummary = String(req.query.summary ?? '1') !== '0';
     const skip = (pageNum - 1) * limitNum;
 
     const query = {};
@@ -53,7 +58,7 @@ const getCustomers = async (req, res) => {
 
     // Dynamic search across Customer ID, and dynamic data fields
     if (search && search.trim() !== '') {
-      const searchRegex = new RegExp(search.trim(), 'i');
+      const searchRegex = containsRegex(search);
       query.$or = [
         { customerId: searchRegex },
         { 'data.customerName': searchRegex },
@@ -71,12 +76,11 @@ const getCustomers = async (req, res) => {
 
     // Role-based record scoping for employees (view only their own records)
     if (req.user && req.user.role === 'employee') {
-      const firstName = req.user.name ? req.user.name.split(' ')[0] : '';
       const employeeFilter = {
         $or: [
           { 'createdBy.userId': req.user._id },
-          { 'data.salesperson': req.user.name },
-          ...(firstName ? [{ 'data.salesperson': new RegExp(firstName, 'i') }] : []),
+          // whole name, ignoring a "(role)" suffix: "Varun" must not see "Varun S" leads
+          { 'data.salesperson': staffNameRegex(req.user.name) },
         ],
       };
 
@@ -96,6 +100,7 @@ const getCustomers = async (req, res) => {
     } else {
       sort[sortBy] = direction;
     }
+    sort._id = direction; // a stable order, so pages never repeat or skip a record
 
     const [total, customers, summaryDocs] = await Promise.all([
       Customer.countDocuments(query),
@@ -105,7 +110,7 @@ const getCustomers = async (req, res) => {
         .limit(limitNum)
         .populate('createdBy.userId', 'name email role')
         .lean(),
-      Customer.find(query).select('data status').lean(),
+      wantSummary ? Customer.find(query).select('data status').lean() : [],
     ]);
 
     let buildingOwnersCount = 0;
@@ -139,13 +144,9 @@ const getCustomers = async (req, res) => {
         limit: limitNum,
         pages: Math.ceil(total / limitNum) || 1,
       },
-      summary: {
-        total,
-        buildingOwnersCount,
-        totalQuotationsValue,
-        activeFollowupsCount,
-        confirmedOrdersCount,
-      },
+      ...(wantSummary
+        ? { summary: { total, buildingOwnersCount, totalQuotationsValue, activeFollowupsCount, confirmedOrdersCount } }
+        : {}),
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -189,7 +190,8 @@ const syncCustomerLostSaleStatus = async (customer, mergedData, user) => {
       $or: [
         { customerRef: customer._id },
         { customerId: customer.customerId },
-        ...(mergedData.phone ? [{ phone: mergedData.phone }] : []),
+        // an entry typed in by hand (linked to no customer) is recognised by its phone number
+        ...(mergedData.phone ? [{ phone: mergedData.phone, customerRef: null, customerId: { $in: [null, ''] } }] : []),
       ],
     };
 
@@ -221,7 +223,7 @@ const syncCustomerLostSaleStatus = async (customer, mergedData, user) => {
           competitor: mergedData.lostCompetitor || 'Unknown Dealer',
           priceDifference: Number(mergedData.priceDifference || 0),
           date: new Date(),
-          dateString: new Date().toISOString().split('T')[0],
+          dateString: toDateString(new Date()),
           notes: customer.notes || '',
           status: 'lost',
           createdBy: {
@@ -244,10 +246,6 @@ const syncCustomerLostSaleStatus = async (customer, mergedData, user) => {
 // @route POST /api/customers
 const createCustomer = async (req, res) => {
   try {
-    // Generate guaranteed unique atomic Customer ID
-    const nextSeq = await generateNextId('customer_id');
-    const customerId = nextSeq.id;
-
     // req.sanitizedCustomerData was verified & prepared by validateCustomerData middleware
     const customerData = req.sanitizedCustomerData || req.body.data || {};
     const formVersion = req.activeFormVersion || 1;
@@ -261,18 +259,21 @@ const createCustomer = async (req, res) => {
       customerData.status = 'Lost';
     }
 
-    const customer = await Customer.create({
-      customerId,
-      formVersion,
-      data: customerData,
-      status: normalizedCreateStatus,
-      notes: req.body.notes || '',
-      createdBy: {
-        userId: req.user?._id,
-        name: req.user?.name || 'Showroom Employee',
-        role: req.user?.role || 'employee',
-      },
-    });
+    const customer = await createWithUniqueId((customerId) =>
+      Customer.create({
+        customerId,
+        formVersion,
+        data: customerData,
+        status: normalizedCreateStatus,
+        notes: req.body.notes || '',
+        createdBy: {
+          userId: req.user?._id,
+          name: req.user?.name || 'Showroom Employee',
+          role: req.user?.role || 'employee',
+        },
+      })
+    );
+    const { customerId } = customer;
 
     await syncCustomerLostSaleStatus(customer, customerData, req.user);
 
@@ -530,7 +531,7 @@ const bulkImportCustomers = async (req, res) => {
       const newMax = Math.max(currentSeqNum, maxIdVal);
       await Sequence.findOneAndUpdate(
         { key: 'customer_id' },
-        { $set: { currentValue: newMax } },
+        { $max: { currentValue: newMax } },
         { upsert: true }
       );
     }
@@ -554,4 +555,5 @@ module.exports = {
   deleteCustomer,
   lookupCustomerByPhone,
   bulkImportCustomers,
+  syncCustomerLostSaleStatus,
 };

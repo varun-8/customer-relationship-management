@@ -7,6 +7,9 @@ try {
   // Model may be dynamic
 }
 const bcrypt = require('bcryptjs');
+const { isPublishedPassword } = require('../utils/secrets');
+
+const PUBLISHED_PASSWORD_MESSAGE = 'That password is built into the app and publicly known. Please choose a different one.';
 
 const VALID_MENU_IDS = new Set([
   'dashboard',
@@ -60,6 +63,9 @@ const createUser = async (req, res) => {
     }
     if (!password || password.length < 6) {
       return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
+    }
+    if (isPublishedPassword(password)) {
+      return res.status(400).json({ success: false, message: PUBLISHED_PASSWORD_MESSAGE });
     }
 
     const normalizedEmail = email.includes('@')
@@ -139,9 +145,16 @@ const updateUser = async (req, res) => {
       user.allowedMenus = sanitizedMenus;
     }
 
-    // If a new password was provided
-    if (password && password.trim().length >= 6) {
-      user.password = password.trim();
+    // If a new password was provided (a too-short one is refused rather than silently ignored)
+    const newPassword = typeof password === 'string' ? password.trim() : '';
+    if (newPassword) {
+      if (newPassword.length < 6) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
+      }
+      if (isPublishedPassword(newPassword)) {
+        return res.status(400).json({ success: false, message: PUBLISHED_PASSWORD_MESSAGE });
+      }
+      user.password = newPassword;
     }
 
     await user.save();
@@ -172,10 +185,14 @@ const updateUser = async (req, res) => {
     const userObj = user.toObject();
     delete userObj.password;
 
+    // changing your own password signs out your other devices, but not the one you are using
+    const changedOwnPassword = Boolean(newPassword) && String(req.user?._id) === String(user._id);
+
     res.json({
       success: true,
       message: `Employee "${user.name}" updated successfully`,
       data: userObj,
+      ...(changedOwnPassword ? { token: require('./authController').generateToken(user) } : {}),
     });
   } catch (error) {
     console.error('Error updating user:', error);

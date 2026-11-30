@@ -444,8 +444,7 @@ export const SettingsView = ({
   // Export ALL Customer Data to CSV (fetches full list rather than just the current 10-row table page)
   const handleExportCustomersCSV = async () => {
     try {
-      const res = await api.getCustomers({ page: 1, limit: 10000 });
-      const allCustomers = (res?.success && Array.isArray(res.data)) ? res.data : (customers || []);
+      const allCustomers = (await api.getAllCustomers()).data;
       if (allCustomers.length === 0) {
         toast.warning('No customer records available to export.');
         return;
@@ -482,21 +481,12 @@ export const SettingsView = ({
     }
   };
 
-  // Export Full JSON Backup (fetches all customers so backup isn't truncated to page 1)
+  // Export Full JSON Backup: built by the server, so it holds everything (no passwords) and can be restored
   const handleExportJSONBackup = async () => {
     try {
-      const res = await api.getCustomers({ page: 1, limit: 10000 });
-      const allCustomers = (res?.success && Array.isArray(res.data)) ? res.data : (customers || []);
-      const backupData = {
-        app: 'Vasantham CRM',
-        exportedAt: new Date().toISOString(),
-        branding,
-        sequenceConfig,
-        formSchema: activeForm,
-        whatsappTemplates: waTemplates,
-        customersCount: allCustomers.length,
-        customers: allCustomers,
-      };
+      const res = await api.exportBackup();
+      if (!res?.success || !res.data) throw new Error(res?.message || 'Could not build the backup');
+      const backupData = { ...res.data, whatsappTemplates: waTemplates };
       const jsonStr = JSON.stringify(backupData, null, 2);
       const blob = new Blob([jsonStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);

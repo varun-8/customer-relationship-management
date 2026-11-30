@@ -17,8 +17,14 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
     };
 
+    const handlePasswordChanged = () => setUser((current) => (current ? { ...current, usesDefaultPassword: false } : current));
+
     window.addEventListener('vasantham_unauthorized', handleUnauthorized);
-    return () => window.removeEventListener('vasantham_unauthorized', handleUnauthorized);
+    window.addEventListener('vasantham_password_changed', handlePasswordChanged);
+    return () => {
+      window.removeEventListener('vasantham_unauthorized', handleUnauthorized);
+      window.removeEventListener('vasantham_password_changed', handlePasswordChanged);
+    };
   }, []);
 
   const login = async (email, password) => {

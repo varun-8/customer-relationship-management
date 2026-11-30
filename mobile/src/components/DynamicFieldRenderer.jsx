@@ -1,14 +1,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   Platform,
   Modal,
   ScrollView,
 } from 'react-native';
+import { Text, TextInput } from '../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { toLocalDateStr } from '../utils/date';
 import { accents } from '../theme/accents';
@@ -376,12 +375,12 @@ const calStyles = StyleSheet.create({
     marginVertical: 2,
   },
   cellSelected: {
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   cellToday: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1.5,
-    borderColor: '#176560',
+    borderColor: '#2563EB',
   },
   cellText: {
     fontSize: 13,
@@ -393,7 +392,7 @@ const calStyles = StyleSheet.create({
     fontWeight: '700',
   },
   cellTextToday: {
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
   },
   footerSelectedRow: {
@@ -412,7 +411,7 @@ const calStyles = StyleSheet.create({
   },
   footerSelectedValue: {
     fontSize: 12,
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
   },
 });
@@ -1257,7 +1256,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
       {/* Error Alert */}
       {error ? (
         <View style={styles.errorAlertBox}>
-          <Ionicons name="alert-circle-outline" size={13} color="#B4474A" style={{ marginTop: 0.5 }} />
+          <Ionicons name="alert-circle-outline" size={13} color="#DC2626" style={{ marginTop: 0.5 }} />
           <Text style={styles.errorAlertText}>{error}</Text>
         </View>
       ) : null}
@@ -1270,13 +1269,13 @@ export const DynamicFieldInput = DynamicFieldRenderer;
 const styles = StyleSheet.create({
   choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choiceChip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 40, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
-  choiceChipActive: { backgroundColor: '#176560', borderColor: '#176560' },
-  choiceChipError: { borderColor: '#ECD6D7' },
+  choiceChipActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  choiceChipError: { borderColor: '#FECACA' },
   choiceChipText: { fontSize: 13, fontWeight: '600', color: '#334155' },
   choiceChipTextActive: { color: '#FFFFFF' },
   labelIcon: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  requiredTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: '#FAF2F2', borderWidth: 1, borderColor: '#ECD6D7' },
-  requiredTagText: { fontSize: 10.5, fontWeight: '700', color: '#99393C' },
+  requiredTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' },
+  requiredTagText: { fontSize: 10.5, fontWeight: '700', color: '#B91C1C' },
   fieldContainer: {
     marginBottom: 18,
   },
@@ -1300,7 +1299,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   requiredAsterisk: {
-    color: '#B4474A',
+    color: '#DC2626',
     fontWeight: '600',
     fontSize: 13.5,
   },
@@ -1333,17 +1332,17 @@ const styles = StyleSheet.create({
   },
   inputContainerFocused: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#176560',
+    borderColor: '#2563EB',
     borderWidth: 1.5,
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.18,
     shadowRadius: 6,
     elevation: 2,
   },
   inputContainerError: {
-    borderColor: '#B4474A',
-    backgroundColor: '#FAF2F2',
+    borderColor: '#DC2626',
+    backgroundColor: '#FEF2F2',
     borderWidth: 1.5,
   },
   textInput: {
@@ -1396,7 +1395,7 @@ const styles = StyleSheet.create({
   errorAlertText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#B4474A',
+    color: '#DC2626',
     flexShrink: 1,
   },
 
@@ -1435,7 +1434,7 @@ const styles = StyleSheet.create({
     minHeight: 46,
   },
   currencyWordsBadge: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -1445,7 +1444,7 @@ const styles = StyleSheet.create({
   currencyWordsBadgeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#176560',
+    color: '#2563EB',
   },
   quickAmountRow: {
     flexDirection: 'row',
@@ -1462,8 +1461,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   quickAmountPillActive: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#176560',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2563EB',
   },
   quickAmountPillText: {
     fontSize: 11,
@@ -1471,7 +1470,7 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   quickAmountPillTextActive: {
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
   },
 
@@ -1511,7 +1510,7 @@ const styles = StyleSheet.create({
     minHeight: 46,
   },
   validCheckBadge: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1520,7 +1519,7 @@ const styles = StyleSheet.create({
   validCheckText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
 
   // Date
@@ -1563,6 +1562,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   quickDatePill: {
+    paddingHorizontal: 2,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -1576,10 +1576,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickDatePillActive: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#176560',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2563EB',
   },
   quickDatePillText: {
+    letterSpacing: -0.2,
     fontSize: 11.5,
     fontWeight: '700',
     color: '#475569',
@@ -1601,8 +1602,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   checkboxCardChecked: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#176560',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2563EB',
   },
   checkboxSquare: {
     width: 18,
@@ -1614,8 +1615,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkboxSquareChecked: {
-    backgroundColor: '#176560',
-    borderColor: '#176560',
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
   },
   checkboxCheckmark: {
     color: '#FFFFFF',
@@ -1631,7 +1632,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   checkboxLabelChecked: {
-    color: '#176560',
+    color: '#2563EB',
   },
   checkboxSubtext: {
     fontSize: 11,
@@ -1659,16 +1660,16 @@ const styles = StyleSheet.create({
     minHeight: 50,
   },
   radioCardActive: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#176560',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2563EB',
   },
   radioCardYesActive: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#176560',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2563EB',
   },
   radioCardNoActive: {
-    backgroundColor: '#FAF2F2',
-    borderColor: '#B4474A',
+    backgroundColor: '#FEF2F2',
+    borderColor: '#DC2626',
   },
   radioCardText: {
     fontSize: 13.5,
@@ -1677,15 +1678,15 @@ const styles = StyleSheet.create({
   },
   radioCardTextActive: {
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   radioCardTextYesActive: {
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   radioCardTextNoActive: {
     fontWeight: '700',
-    color: '#B4474A',
+    color: '#DC2626',
   },
   radioDotCircle: {
     width: 16,
@@ -1698,25 +1699,25 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   radioDotCircleActive: {
-    borderColor: '#176560',
+    borderColor: '#2563EB',
   },
   radioDotCircleYes: {
-    borderColor: '#176560',
+    borderColor: '#2563EB',
   },
   radioDotCircleNo: {
-    borderColor: '#B4474A',
+    borderColor: '#DC2626',
   },
   radioDotInner: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   radioDotInnerYes: {
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   radioDotInnerNo: {
-    backgroundColor: '#B4474A',
+    backgroundColor: '#DC2626',
   },
 
   // Dropdown Picker
@@ -1732,7 +1733,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   dropdownTriggerBoxActive: {
-    borderColor: '#176560',
+    borderColor: '#2563EB',
   },
   dropdownTriggerValueText: {
     fontSize: 14,
@@ -1765,8 +1766,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   quickMultiChipSelected: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#176560',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2563EB',
   },
   quickMultiChipText: {
     fontSize: 11,
@@ -1774,7 +1775,7 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   quickMultiChipTextSelected: {
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
   },
   multiTagsRow: {
@@ -1784,9 +1785,9 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   multiTagPill: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#E2EEEC',
+    borderColor: '#DBEAFE',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1797,12 +1798,12 @@ const styles = StyleSheet.create({
   multiTagText: {
     fontSize: 11.5,
     fontWeight: '600',
-    color: '#176560',
+    color: '#2563EB',
   },
   multiTagDismiss: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
 
   // Modal Bottom Sheet
@@ -1857,7 +1858,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 6,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   modalDoneBtnText: {
     fontSize: 12,
@@ -1895,7 +1896,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F8FAFC',
   },
   modalOptionItemActive: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
   },
   modalOptionItemContent: {
     flexDirection: 'row',
@@ -1911,7 +1912,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#CBD5E1',
   },
   modalOptionBulletActive: {
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   modalOptionItemText: {
     fontSize: 13.5,
@@ -1921,20 +1922,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modalOptionItemTextActive: {
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
   },
   modalActiveIndicatorDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   modalCheckmarkBadge: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1960,8 +1961,8 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   multiCheckboxSquareActive: {
-    backgroundColor: '#176560',
-    borderColor: '#176560',
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
   },
   multiCheckboxCheckFilled: {
     width: 8,
@@ -2079,7 +2080,7 @@ const styles = StyleSheet.create({
   errorAlertText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#B4474A',
+    color: '#DC2626',
     letterSpacing: -0.1,
     flex: 1,
   },

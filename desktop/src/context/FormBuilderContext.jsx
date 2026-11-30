@@ -1,3 +1,4 @@
+import { useAuth } from './AuthContext';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
 import { useToast } from './ToastContext';
@@ -208,6 +209,7 @@ export const DEFAULT_FIELD_TEMPLATES = {
 
 export const FormBuilderProvider = ({ children }) => {
   const toast = useToast();
+  const { user } = useAuth();
   const customerContext = useCustomer();
   const fetchActiveForm = customerContext?.fetchActiveForm;
   const [draftForm, setDraftForm] = useState(null);
@@ -246,10 +248,17 @@ export const FormBuilderProvider = ({ children }) => {
     }
   }, []);
 
+  // the form builder belongs to the owner/admin, so its data is loaded only once they are signed in
+  const canBuild = user?.role === 'owner' || user?.role === 'admin';
   useEffect(() => {
+    if (!canBuild) {
+      setDraftForm(null);
+      setVersions([]);
+      return;
+    }
     fetchDraftForm();
     fetchVersions();
-  }, [fetchDraftForm, fetchVersions]);
+  }, [canBuild, fetchDraftForm, fetchVersions]);
 
   const addField = (type, customOverrides = {}) => {
     const template = DEFAULT_FIELD_TEMPLATES[type] || DEFAULT_FIELD_TEMPLATES.text;

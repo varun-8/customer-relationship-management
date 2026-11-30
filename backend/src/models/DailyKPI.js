@@ -129,7 +129,7 @@ dailyKpiSchema.index({ dateString: 1, staffName: 1 }, { unique: true });
 dailyKpiSchema.pre('save', function (next) {
   this.updatedAt = Date.now();
   if (this.date && !this.dateString) {
-    this.dateString = new Date(this.date).toISOString().split('T')[0];
+    this.dateString = require('../utils/date').toDateString(this.date);
   }
   next();
 });

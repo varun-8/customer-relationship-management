@@ -265,9 +265,8 @@ export const ReportsView = () => {
     setLoading(true);
     try {
       if (activeReportId === 'executive' || activeReportId === 'customers') {
-        const res = await api.getCustomers({ limit: 1000 });
-        const customers = res?.data?.customers || res?.data || [];
-        setReportData(customers);
+        const res = await api.getAllCustomers();
+        setReportData(res.data);
       } else if (activeReportId === 'followups') {
         const res = await api.getFollowupsList({ limit: 1000 });
         setReportData(res?.data?.followups || res?.data || []);
@@ -277,7 +276,7 @@ export const ReportsView = () => {
       } else if (activeReportId === 'staff') {
         const [usersRes, custRes] = await Promise.all([
           api.getUsers(),
-          api.getCustomers({ limit: 1000 }),
+          api.getAllCustomers(),
         ]);
         const users = usersRes?.data || [];
         const customers = custRes?.data?.customers || custRes?.data || [];

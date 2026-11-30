@@ -1,12 +1,13 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { Text } from '../../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { getRecordData, getDealValue, formatCompactINR, formatDay } from '../../utils/records';
 import { toLocalDateStr } from '../../utils/date';
 import { accents } from '../../theme/accents';
 
 // Column widths are flex ratios so the table fits a 360dp phone without sideways scrolling.
-const COL = { customer: 1.9, status: 1.15, value: 0.95 };
+const COL = { customer: 1.75, status: 1.3, value: 0.95 };
 
 export const SORT_DEFAULT = { key: null, dir: 'asc' };
 
@@ -66,6 +67,7 @@ export const LeadTableHeader = React.memo(function LeadTableHeader({ sort, onSor
 });
 
 export const LeadTableRow = React.memo(function LeadTableRow({ item, index, onSelect, getStatusStyle, formatStatus }) {
+  const narrow = useWindowDimensions().width < 340;
   const data = getRecordData(item);
   const statusStyle = getStatusStyle(data.status);
   const statusLabel = formatStatus(data.status);
@@ -97,7 +99,7 @@ export const LeadTableRow = React.memo(function LeadTableRow({ item, index, onSe
       </View>
       <View style={{ flex: COL.status, paddingRight: 6 }}>
         <View style={[styles.pill, { backgroundColor: statusStyle.bg, borderColor: statusStyle.border }]}>
-          <Text style={[styles.pillText, { color: statusStyle.text }]} numberOfLines={2}>
+          <Text style={[styles.pillText, narrow && styles.pillTextNarrow, { color: statusStyle.text }]} numberOfLines={2}>
             {statusLabel}
           </Text>
         </View>
@@ -122,19 +124,20 @@ export const leadTableStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F4F7F9', borderBottomWidth: 1, borderBottomColor: '#E2E8F0', paddingLeft: 10, paddingRight: 6, paddingVertical: 7 },
+  header: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0', paddingLeft: 10, paddingRight: 6, paddingVertical: 7 },
   headCell: { flexDirection: 'row', alignItems: 'center' },
   headPill: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 4, paddingVertical: 4, borderRadius: 7 },
   headPillActive: { backgroundColor: accents.teal.soft },
   headText: { fontSize: 11, fontWeight: '700', color: '#475569', letterSpacing: 0.5 },
   headTextActive: { color: accents.teal.strong },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: 9, paddingLeft: 14, paddingRight: 10, borderBottomWidth: 1, borderBottomColor: '#EDF1F5', backgroundColor: '#FFFFFF' },
-  rowAlt: { backgroundColor: '#FBFCFD' },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: 9, paddingLeft: 14, paddingRight: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', backgroundColor: '#FFFFFF' },
+  rowAlt: { backgroundColor: '#F8FAFC' },
   rowPressed: { backgroundColor: accents.teal.soft },
   strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
   name: { fontSize: 13, fontWeight: '700', color: '#0F172A', letterSpacing: -0.2 },
   sub: { fontSize: 11, fontWeight: '500', color: '#64748B', marginTop: 2 },
   pill: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3, maxWidth: '100%' },
+  pillTextNarrow: { fontSize: 9.5, letterSpacing: -0.2 },
   pillText: { fontSize: 10.5, fontWeight: '700', lineHeight: 12 },
   value: { fontSize: 13, fontWeight: '700', color: '#0F172A', fontVariant: ['tabular-nums'] },
   valueEmpty: { color: '#94A3B8' },

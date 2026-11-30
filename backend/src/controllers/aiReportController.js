@@ -91,7 +91,7 @@ async function fetchPeriodDataset(reportType, period) {
   // Filter customers strictly matching the selected period (by entryDate or createdAt)
   const periodCustomers = (customerDocs || []).filter((c) => {
     const d = c.data || {};
-    const eDate = d.entryDate || (c.createdAt ? new Date(c.createdAt).toISOString().substring(0, 10) : '');
+    const eDate = d.entryDate || (c.createdAt ? require('../utils/date').toDateString(c.createdAt) : '');
     return eDate.startsWith(period);
   });
 

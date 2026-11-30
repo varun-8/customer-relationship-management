@@ -1,12 +1,8 @@
 const Customer = require('../models/Customer');
-
-// Helper to format Date to 'YYYY-MM-DD'
-const toDateString = (d) => {
-  if (!d) return new Date().toISOString().split('T')[0];
-  const dateObj = typeof d === 'string' ? new Date(d) : d;
-  if (isNaN(dateObj.getTime())) return new Date().toISOString().split('T')[0];
-  return dateObj.toISOString().split('T')[0];
-};
+const mongoose = require('mongoose');
+const { toDateString } = require('../utils/date');
+const { isSameStaff } = require('../utils/staff');
+const { syncCustomerLostSaleStatus } = require('./customerController');
 
 /**
  * Helper to safely extract Customer fields whether Map or Object
@@ -75,7 +71,7 @@ exports.getFollowupsList = async (req, res) => {
     // Fetch all active, non-archived, non-closed, non-lost customers
     const rawCustomers = await Customer.find({
       status: { $nin: ['archived'] },
-    }).sort({ updatedAt: -1 });
+    }).sort({ updatedAt: -1 }).lean();
 
     const allFollowups = [];
 
@@ -127,18 +123,9 @@ exports.getFollowupsList = async (req, res) => {
     // Apply Salesperson / Employee Role Scoping
     let scopedFollowups = allFollowups;
     if (req.user && req.user.role === 'employee') {
-      const empName = (req.user.name || '').trim().toLowerCase();
-      const empFirstName = empName.split(' ')[0];
-      scopedFollowups = allFollowups.filter((f) => {
-        const staff = (f.salesperson || '').trim().toLowerCase();
-        return staff === empName || staff.includes(empFirstName) || empName.includes(staff);
-      });
+      scopedFollowups = allFollowups.filter((f) => isSameStaff(f.salesperson, req.user.name));
     } else if (salesperson && salesperson !== 'all') {
-      const target = salesperson.trim().toLowerCase();
-      scopedFollowups = allFollowups.filter((f) => {
-        const staff = (f.salesperson || '').trim().toLowerCase();
-        return staff === target || staff.includes(target) || target.includes(staff);
-      });
+      scopedFollowups = allFollowups.filter((f) => isSameStaff(f.salesperson, salesperson));
     }
 
     // Calculate Scoped Counts
@@ -235,7 +222,9 @@ exports.logFollowupActivity = async (req, res) => {
       requirement,
     } = req.body;
 
-    const customer = await Customer.findById(id);
+    const customer = mongoose.isValidObjectId(id)
+      ? await Customer.findById(id)
+      : await Customer.findOne({ customerId: id });
     if (!customer) {
       return res.status(404).json({ success: false, message: 'Customer record not found' });
     }
@@ -243,6 +232,7 @@ exports.logFollowupActivity = async (req, res) => {
     const currentData = customer.data instanceof Map ? Object.fromEntries(customer.data) : (customer.data || {});
 
     const todayStr = toDateString(new Date());
+    const wasLost = /lost/i.test(String(currentData.status || customer.status || ''));
 
     // Update last follow-up history automatically to the date of follow-up
     currentData.lastFollowUp = todayStr;
@@ -301,6 +291,11 @@ exports.logFollowupActivity = async (req, res) => {
     customer.data = currentData;
     customer.markModified('data');
     await customer.save();
+
+    // keep the Lost Sales report right even if the follow-up second step is skipped
+    if (isLostStatus || wasLost) {
+      await syncCustomerLostSaleStatus(customer, currentData, req.user);
+    }
 
     res.status(200).json({
       success: true,

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, NativeModules } from 'react-native';
 import * as Network from 'expo-network';
+import * as SecureStore from 'expo-secure-store';
 import { discoverServer, raceHosts, normalizeApiBase } from './discovery';
 
 // Real app version, kept in sync with the repo root by scripts/version.js
@@ -31,6 +32,91 @@ const getDeviceIp = async () => {
     return null;
   }
 };
+
+/* ---------------------------------------------------------------- the sign-in key is kept encrypted on the phone */
+const canEncrypt = Platform.OS !== 'web';
+
+const readToken = async () => {
+  if (canEncrypt) {
+    try {
+      const secure = await SecureStore.getItemAsync(TOKEN_KEY);
+      if (secure) return secure;
+    } catch (e) {}
+  }
+  // web preview, or a sign-in saved by an older version of the app: move it into encrypted storage
+  const legacy = await AsyncStorage.getItem(TOKEN_KEY);
+  if (legacy && canEncrypt) {
+    try {
+      await SecureStore.setItemAsync(TOKEN_KEY, legacy);
+      await AsyncStorage.removeItem(TOKEN_KEY);
+    } catch (e) {}
+  }
+  return legacy;
+};
+
+const writeToken = async (token) => {
+  if (canEncrypt) {
+    try {
+      await SecureStore.setItemAsync(TOKEN_KEY, token);
+      await AsyncStorage.removeItem(TOKEN_KEY);
+      return;
+    } catch (e) {}
+  }
+  await AsyncStorage.setItem(TOKEN_KEY, token);
+};
+
+const deleteToken = async () => {
+  if (canEncrypt) {
+    try {
+      await SecureStore.deleteItemAsync(TOKEN_KEY);
+    } catch (e) {}
+  }
+  await AsyncStorage.removeItem(TOKEN_KEY);
+};
+
+/* ---------------------------------------------------------------- requests */
+const authListeners = new Set();
+// lists are only re-downloaded when they changed ("not modified" answers carry no data)
+const listCache = new Map();
+
+/**
+ * fetch with a time limit. If the desktop says this sign-in is no longer valid (expired, password changed,
+ * account switched off) the app is told, once, so it can ask the person to sign in again.
+ */
+const request = async (url, options = {}, timeoutMs = 15000) => {
+  const controller = options.signal ? null : new AbortController();
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+    const sent = options.headers?.Authorization;
+    if (res.status === 401 && sent && sent === `Bearer ${await readToken()}`) {
+      let message = 'Please sign in again.';
+      try {
+        message = (await res.clone().json()).message || message;
+      } catch (e) {}
+      await deleteToken();
+      listCache.clear();
+      authListeners.forEach((listener) => listener(message));
+    }
+    return res;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
+const getJsonIfChanged = async (url, headers, timeoutMs) => {
+  const cached = listCache.get(url);
+  const res = await request(url, { headers: cached ? { ...headers, 'If-None-Match': cached.etag } : headers }, timeoutMs);
+  if (res.status === 304 && cached) return { body: cached.body, unchanged: true };
+  const body = await res.json();
+  const etag = res.headers?.get?.('etag');
+  if (listCache.size > 40) listCache.clear();
+  if (res.ok && etag) listCache.set(url, { etag, body });
+  else listCache.delete(url);
+  return { body, unchanged: false };
+};
+
+let lastCustomerList = { query: null, list: null };
 
 // Remember where the desktop is, and which desktop it is
 const rememberServer = async (hit) => {
@@ -295,15 +381,21 @@ export const apiClient = {
   },
 
   async setToken(token) {
-    await AsyncStorage.setItem(TOKEN_KEY, token);
+    await writeToken(token);
   },
 
   async getToken() {
-    return await AsyncStorage.getItem(TOKEN_KEY);
+    return await readToken();
   },
 
   async removeToken() {
-    await AsyncStorage.removeItem(TOKEN_KEY);
+    await deleteToken();
+  },
+
+  /** `listener(message)` runs when the desktop no longer accepts this phone's sign-in. */
+  onAuthRequired(listener) {
+    authListeners.add(listener);
+    return () => authListeners.delete(listener);
   },
 
   async login(identifier, password, hasRetried = false) {
@@ -330,8 +422,11 @@ export const apiClient = {
 
       const data = await res.json();
       if (res.ok && data.success && data.data?.token) {
+        listCache.clear();
+        lastCustomerList = { query: null, list: null };
         await this.setToken(data.data.token);
-        await this.setSavedUser(data.data);
+        const { token, ...profile } = data.data; // the key is stored only in the encrypted place
+        await this.setSavedUser(profile);
         const role = (data.data.role === 'owner' || data.data.role === 'admin') ? 'owner' : 'employee';
         await this.setSavedAuthRole(role);
         return { success: true, data: data.data };
@@ -368,6 +463,8 @@ export const apiClient = {
 
   async logout() {
     try {
+      listCache.clear();
+      lastCustomerList = { query: null, list: null };
       await this.removeToken();
       await this.setSavedUser(null);
       await this.setSavedAuthRole(null);
@@ -413,7 +510,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 4000);
 
-      const res = await fetch(`${base}/settings/device-heartbeat`, {
+      const res = await request(`${base}/settings/device-heartbeat`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -566,7 +663,8 @@ export const apiClient = {
       await AsyncStorage.setItem(MANUAL_DISCONNECT_KEY, 'true');
       await AsyncStorage.removeItem('vasantham_is_paired');
       await AsyncStorage.removeItem('vasantham_auth_role');
-      await AsyncStorage.removeItem(TOKEN_KEY);
+      await deleteToken();
+      listCache.clear();
     } catch (e) {}
   },
 
@@ -602,7 +700,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-      const res = await fetch(`${base}/customer-form`, { headers, signal: controller.signal });
+      const res = await request(`${base}/customer-form`, { headers, signal: controller.signal });
       clearTimeout(timeoutId);
 
       const data = await res.json();
@@ -621,18 +719,25 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
+      const all = [];
+      let unchanged = true;
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-      const res = await fetch(`${base}/customers?search=${encodeURIComponent(search)}&limit=500`, { headers, signal: controller.signal });
-      clearTimeout(timeoutId);
-
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        return data.data;
+      // every page, however many customers there are
+      for (let page = 1; ; page += 1) {
+        const url = `${base}/customers?search=${encodeURIComponent(search)}&limit=500&summary=0&page=${page}`;
+        const res = await getJsonIfChanged(url, headers, 15000);
+        if (!res.body?.success || !Array.isArray(res.body.data)) return null;
+        unchanged = unchanged && res.unchanged;
+        all.push(...res.body.data);
+        if (page >= (res.body.pagination?.pages || 1)) break;
       }
-      return null;
+
+      // nothing changed: hand back the very same list so the screen does no extra work
+      if (unchanged && lastCustomerList.query === search && lastCustomerList.list?.length === all.length) {
+        return lastCustomerList.list;
+      }
+      lastCustomerList = { query: search, list: all };
+      return all;
     } catch (e) {
       return null;
     }
@@ -646,7 +751,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-      const res = await fetch(`${base}/customers`, {
+      const res = await request(`${base}/customers`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ data: formData }),
@@ -668,7 +773,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-      const res = await fetch(`${base}/customers/${id}`, {
+      const res = await request(`${base}/customers/${id}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify({ data: formData, notes }),
@@ -689,7 +794,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 4000);
 
-      const res = await fetch(`${base}/branding`, { signal: controller.signal });
+      const res = await request(`${base}/branding`, { signal: controller.signal });
       clearTimeout(timeoutId);
 
       const data = await res.json();
@@ -706,7 +811,7 @@ export const apiClient = {
       logoType: 'icon',
       logoIcon: 'Box',
       logoImage: '',
-      primaryColor: '#176560',
+      primaryColor: '#2563EB',
     };
   },
 
@@ -715,7 +820,7 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const res = await fetch(`${base}/kpi`, {
+      const res = await request(`${base}/kpi`, {
         method: 'POST',
         headers,
         body: JSON.stringify(kpiData),
@@ -731,7 +836,7 @@ export const apiClient = {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
       const query = new URLSearchParams(params).toString();
-      const res = await fetch(`${base}/kpi/summary${query ? `?${query}` : ''}`, {
+      const res = await request(`${base}/kpi/summary${query ? `?${query}` : ''}`, {
         headers,
       });
       return await res.json();
@@ -748,7 +853,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-      const res = await fetch(`${base}/kpi/auto-fill?${query}`, {
+      const res = await request(`${base}/kpi/auto-fill?${query}`, {
         headers,
         signal: controller.signal,
       });
@@ -769,7 +874,7 @@ export const apiClient = {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
       const query = new URLSearchParams(params).toString();
-      const res = await fetch(`${base}/kpi${query ? `?${query}` : ''}`, {
+      const res = await request(`${base}/kpi${query ? `?${query}` : ''}`, {
         headers,
       });
       return await res.json();
@@ -783,7 +888,7 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const res = await fetch(`${base}/lost-sales`, {
+      const res = await request(`${base}/lost-sales`, {
         method: 'POST',
         headers,
         body: JSON.stringify(lostSaleData),
@@ -799,7 +904,7 @@ export const apiClient = {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
       const query = new URLSearchParams(params).toString();
-      const res = await fetch(`${base}/lost-sales${query ? `?${query}` : ''}`, {
+      const res = await request(`${base}/lost-sales${query ? `?${query}` : ''}`, {
         headers,
       });
       return await res.json();
@@ -812,7 +917,7 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const res = await fetch(`${base}/lost-sales/${id}`, {
+      const res = await request(`${base}/lost-sales/${id}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(data),
@@ -827,7 +932,7 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const res = await fetch(`${base}/lost-sales/${id}/reopen`, {
+      const res = await request(`${base}/lost-sales/${id}/reopen`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ winBackNotes }),
@@ -842,7 +947,7 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const res = await fetch(`${base}/lost-sales/${id}`, {
+      const res = await request(`${base}/lost-sales/${id}`, {
         method: 'DELETE',
         headers,
       });
@@ -854,37 +959,19 @@ export const apiClient = {
 
   // Follow-up Queue LIVE from server (no offline cache)
   async getFollowupsList(params = {}) {
+    const empty = { data: [], counts: { today: 0, upcoming: 0, overdue: 0, hot: 0, total: 0, totalPipelineValue: 0 } };
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
       const query = new URLSearchParams(params).toString();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-
-      const res = await fetch(`${base}/followups${query ? `?${query}` : ''}`, {
-        headers,
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      const data = await res.json();
-      if (data.success) {
-        return { ...data, offline: false };
+      const { body } = await getJsonIfChanged(`${base}/followups${query ? `?${query}` : ''}`, headers, 10000);
+      if (body?.success) {
+        return { ...body, offline: false };
       }
-      return {
-        success: true,
-        data: [],
-        counts: { today: 0, upcoming: 0, overdue: 0, hot: 0, total: 0, totalPipelineValue: 0 },
-        offline: false,
-      };
+      // the desktop answered with an error: keep what is on screen
+      return { success: false, ...empty, offline: false, message: body?.message };
     } catch (e) {
-      return {
-        success: false,
-        data: [],
-        counts: { today: 0, upcoming: 0, overdue: 0, hot: 0, total: 0, totalPipelineValue: 0 },
-        offline: true,
-        message: 'Server unreachable',
-      };
+      return { success: false, ...empty, offline: true, message: 'Server unreachable' };
     }
   },
 
@@ -896,7 +983,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 7000);
 
-      const res = await fetch(`${base}/followups/${id}/log`, {
+      const res = await request(`${base}/followups/${id}/log`, {
         method: 'POST',
         headers,
         body: JSON.stringify(activityData),
@@ -924,7 +1011,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 3500);
 
-      const res = await fetch(`${base}/customers/lookup-phone/${cleanPhone}`, {
+      const res = await request(`${base}/customers/lookup-phone/${cleanPhone}`, {
         headers,
         signal: controller.signal,
       });
@@ -947,7 +1034,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-      const res = await fetch(`${base}/users`, {
+      const res = await request(`${base}/users`, {
         headers,
         signal: controller.signal,
       });
@@ -971,7 +1058,7 @@ export const apiClient = {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-      const res = await fetch(`${base}/kpi`, {
+      const res = await request(`${base}/kpi`, {
         method: 'POST',
         headers,
         body: JSON.stringify(kpiData),

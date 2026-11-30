@@ -18,6 +18,8 @@ mobile/node_modules/
 backend/.env
 desktop/.env
 mobile/.env
+# login signing key created on first run
+backend/.jwt-secret
 
 # Production & Build Outputs
 dist/

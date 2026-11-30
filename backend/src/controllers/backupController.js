@@ -1,6 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const { exec } = require('child_process');
+const crypto = require('crypto');
+const { toDateString } = require('../utils/date');
 const mongoose = require('mongoose');
 
 // Mongoose Models
@@ -14,7 +16,7 @@ const User = require('../models/User');
 const SalesTarget = require('../models/SalesTarget');
 
 // Default Backup Directory (Configurable by User)
-const DEFAULT_BACKUP_DIR = path.join(process.env.USERPROFILE || 'C:\\', 'Vasantham_CRM_Backups');
+const DEFAULT_BACKUP_DIR = process.env.VASANTHAM_BACKUP_DIR || path.join(process.env.USERPROFILE || 'C:\\', 'Vasantham_CRM_Backups');
 const MAX_BACKUPS_RETAINED = 30;
 
 // User AppData directory for persistent runtime config
@@ -26,7 +28,7 @@ if (!fs.existsSync(USER_DATA_DIR)) {
   try { fs.mkdirSync(USER_DATA_DIR, { recursive: true }); } catch (e) {}
 }
 
-const CONFIG_FILE_PATH = path.join(USER_DATA_DIR, 'backup_config.json');
+const CONFIG_FILE_PATH = process.env.BACKUP_CONFIG_PATH || path.join(USER_DATA_DIR, 'backup_config.json');
 
 const getBackupConfig = () => {
   try {
@@ -90,6 +92,72 @@ const enforceRetentionPolicy = (targetDir, maxRetained = MAX_BACKUPS_RETAINED) =
   }
 
   return files.slice(0, maxRetained);
+};
+
+/** Everything needed to rebuild the CRM. Passwords are deliberately left out of backup files. */
+const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())) => {
+  const [rawCustomers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, users, salesTargets] = await Promise.all([
+    Customer.find({}).lean(),
+    LostSale.find({}).lean(),
+    DailyKPI.find({}).lean(),
+    CustomerForm.find({}).lean(),
+    Sequence.find({}).lean(),
+    Branding.find({}).lean(),
+    User.find({}, '-password -passwordVersion').lean(),
+    SalesTarget.find({}).lean(),
+  ]);
+
+  const customers = rawCustomers.map((c) => ({ ...c, data: c.data instanceof Map ? Object.fromEntries(c.data) : c.data || {} }));
+
+  return {
+    app: 'Vasantham Tiles & Sanitary Wares CRM',
+    version: '1.0.0',
+    backupType,
+    createdAt: new Date().toISOString(),
+    dateStr,
+    counts: {
+      customers: customers.length,
+      lostSales: lostSales.length,
+      dailyKpis: dailyKpis.length,
+      customerForms: customerForms.length,
+      salesTargets: salesTargets.length,
+      users: users.length,
+    },
+    data: { customers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, salesTargets, users },
+  };
+};
+
+/**
+ * GET /api/backup/export
+ * The complete backup as a download (every record, however many there are).
+ */
+exports.exportBackup = async (req, res) => {
+  try {
+    res.json({ success: true, data: await buildBackupPayload('Manual Export') });
+  } catch (error) {
+    console.error('Error exporting backup:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * Daily backup that does not depend on anyone opening the desktop screens. Runs at most once a day and never
+ * saves an empty database (which would push good backups out of the "last 30" window).
+ */
+exports.runDailyBackupIfDue = async () => {
+  if (process.env.DISABLE_AUTO_BACKUP === '1' || mongoose.connection.readyState !== 1) return null;
+  if (getBackupConfig().lastAutoBackupDate === toDateString(new Date())) return null;
+  if ((await Customer.estimatedDocumentCount()) === 0) return null;
+
+  let result = null;
+  await exports.runFullBackup(
+    { body: { force: false } },
+    {
+      status() { return this; },
+      json(payload) { result = payload; return this; },
+    }
+  );
+  return result;
 };
 
 /**
@@ -210,7 +278,7 @@ exports.runFullBackup = async (req, res) => {
     const config = getBackupConfig();
     const activeDir = config.backupDir || DEFAULT_BACKUP_DIR;
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = toDateString(new Date());
 
     // Check if backup already performed today (unless forced)
     if (!force && config.lastAutoBackupDate === todayStr) {
@@ -227,69 +295,12 @@ exports.runFullBackup = async (req, res) => {
       fs.mkdirSync(activeDir, { recursive: true });
     }
 
-    // 1. Fetch all collections
-    const [
-      rawCustomers,
-      lostSales,
-      dailyKpis,
-      customerForms,
-      sequenceConfigs,
-      branding,
-      users,
-      salesTargets,
-    ] = await Promise.all([
-      Customer.find({}).lean(),
-      LostSale.find({}).lean(),
-      DailyKPI.find({}).lean(),
-      CustomerForm.find({}).lean(),
-      Sequence.find({}).lean(),
-      Branding.find({}).lean(),
-      User.find({}, '-password').lean(),
-      SalesTarget.find({}).lean(),
-    ]);
-
-    // Convert Mongoose Map data field for customers to clean plain object
-    const processedCustomers = rawCustomers.map((c) => {
-      let dataObj = c.data || {};
-      if (dataObj instanceof Map) {
-        dataObj = Object.fromEntries(dataObj);
-      }
-      return {
-        ...c,
-        data: dataObj,
-      };
-    });
-
     const now = new Date();
     const timestampStr = `${todayStr}_${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
     const fileName = `Vasantham_AutoBackup_${timestampStr}.json`;
     const fullPath = path.join(activeDir, fileName);
 
-    const backupPayload = {
-      app: 'Vasantham Tiles & Sanitary Wares CRM',
-      version: '1.0.0',
-      backupType: force ? 'Manual Backup' : 'Daily Auto-Backup',
-      createdAt: now.toISOString(),
-      dateStr: todayStr,
-      counts: {
-        customers: processedCustomers.length,
-        lostSales: lostSales.length,
-        dailyKpis: dailyKpis.length,
-        customerForms: customerForms.length,
-        salesTargets: salesTargets.length,
-        users: users.length,
-      },
-      data: {
-        customers: processedCustomers,
-        lostSales,
-        dailyKpis,
-        customerForms,
-        sequenceConfigs,
-        branding,
-        salesTargets,
-        users,
-      },
-    };
+    const backupPayload = await buildBackupPayload(force ? 'Manual Backup' : 'Daily Auto-Backup', todayStr);
 
     // Write file to disk
     fs.writeFileSync(fullPath, JSON.stringify(backupPayload, null, 2), 'utf8');
@@ -470,12 +481,49 @@ exports.restoreBackup = async (req, res) => {
       }
     }
 
+    // 8. Restore daily KPI history (one entry per person per day)
+    let restoredKpis = 0;
+    const kpiOps = (Array.isArray(dailyKpis) ? dailyKpis : [])
+      .filter((k) => k && k.dateString && k.staffName)
+      .map((k) => {
+        const copy = { ...k };
+        delete copy._id;
+        delete copy.__v;
+        return { updateOne: { filter: { dateString: copy.dateString, staffName: copy.staffName }, update: { $set: copy }, upsert: true } };
+      });
+    if (kpiOps.length > 0) {
+      await DailyKPI.bulkWrite(kpiOps, { ordered: false });
+      restoredKpis = kpiOps.length;
+    }
+
+    // 9. Recreate staff accounts that are missing. Backups hold no passwords, so they come back switched off with a
+    //    random password: the owner sets a new one and activates them. Existing accounts are never changed, and a
+    //    backup file can never create an owner.
+    let restoredUsers = 0;
+    for (const u of Array.isArray(sourceData.users) ? sourceData.users : []) {
+      const email = String(u?.email || '').trim().toLowerCase();
+      if (!email || !u.name || (await User.exists({ email }))) continue;
+      await new User({
+        name: String(u.name),
+        email,
+        password: crypto.randomBytes(24).toString('base64'),
+        role: u.role === 'admin' ? 'admin' : 'employee',
+        phone: u.phone || '',
+        active: false,
+        ...(Array.isArray(u.allowedMenus) ? { allowedMenus: u.allowedMenus } : {}),
+      }).save();
+      restoredUsers += 1;
+    }
+
     res.json({
       success: true,
-      message: `Database successfully restored! Restored ${restoredCustomers} customers, updated ID counter to ${maxIdVal}, and restored system configurations.`,
+      message: `${restoredUsers > 0 ? `${restoredUsers} staff account(s) came back switched off: set a new password and activate them under Employees. ` : ''}` +
+        `Database successfully restored! Restored ${restoredCustomers} customers, updated ID counter to ${maxIdVal}, and restored system configurations.`,
       counts: {
         customers: restoredCustomers,
         lostSales: restoredLostSales,
+        dailyKpis: restoredKpis,
+        users: restoredUsers,
         forms: restoredForms,
         salesTargets: restoredTargets,
         branding: restoredBranding,

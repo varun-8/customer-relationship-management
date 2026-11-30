@@ -1,13 +1,16 @@
-// Muted palette. The brand teal carries navigation and main actions; every other colour only communicates meaning
+// The desktop app's palette (desktop/src/styles/index.css). Blue carries navigation and main actions; every other colour only communicates meaning
 // (status, urgency, contact type) and is used as a small mark or a soft tint, never as a large block.
 //   solid: fills with white text   strong: coloured text on light   soft: tinted background   line: tinted border
+/** The desktop's navy chrome: sidebar, headline card and form header. */
+export const navy = { deep: '#0B1120', base: '#0F172A', lift: '#172554', gradient: ['#0F172A', '#172554'] };
+
 export const accents = {
-  teal: { solid: '#176560', strong: '#176560', soft: '#F1F7F6', line: '#CDE2DF', gradient: ['#114E4A', '#176560', '#1C6E68'] },
-  blue: { solid: '#466A9C', strong: '#37567F', soft: '#F2F5F9', line: '#D8E1ED', gradient: ['#37567F', '#5478A8'] },
-  green: { solid: '#2F6B4C', strong: '#2F6B4C', soft: '#F2F7F4', line: '#D3E4DA', gradient: ['#2F6B4C', '#3B7A58'] },
-  amber: { solid: '#865B18', strong: '#865B18', soft: '#FAF6ED', line: '#EBDDBE', gradient: ['#865B18', '#AE7C2C'] },
-  red: { solid: '#B4474A', strong: '#99393C', soft: '#FAF2F2', line: '#ECD6D7', gradient: ['#99393C', '#B4474A'] },
-  violet: { solid: '#6F6295', strong: '#594E7C', soft: '#F5F4F8', line: '#E1DEEB', gradient: ['#594E7C', '#7F73A3'] },
+  teal: { solid: '#2563EB', strong: '#2563EB', soft: '#EFF6FF', line: '#BFDBFE', gradient: ['#1D4ED8', '#2563EB', '#2563EB'] },
+  blue: { solid: '#2563EB', strong: '#1D4ED8', soft: '#EFF6FF', line: '#BFDBFE', gradient: ['#1D4ED8', '#3B82F6'] },
+  green: { solid: '#047857', strong: '#047857', soft: '#ECFDF5', line: '#A7F3D0', gradient: ['#047857', '#059669'] },
+  amber: { solid: '#B45309', strong: '#B45309', soft: '#FFFBEB', line: '#FDE68A', gradient: ['#B45309', '#D97706'] },
+  red: { solid: '#DC2626', strong: '#B91C1C', soft: '#FEF2F2', line: '#FECACA', gradient: ['#B91C1C', '#DC2626'] },
+  violet: { solid: '#7C3AED', strong: '#6D28D9', soft: '#F5F3FF', line: '#DDD6FE', gradient: ['#6D28D9', '#8B5CF6'] },
   slate: { solid: '#475569', strong: '#334155', soft: '#F1F5F9', line: '#E2E8F0', gradient: ['#334155', '#475569'] },
 };
 
@@ -30,5 +33,5 @@ export const statusAccentName = (status) => {
 /** Badge colours for a status: always a soft tint, so a list of badges stays calm and readable. */
 export const statusBadgeStyle = (status) => {
   const a = accents[statusAccentName(status)];
-  return { bg: a.soft, border: a.line, text: a.strong, dot: a.solid, bar: a === accents.slate ? '#B6C0CC' : a.solid, soft: a.soft };
+  return { bg: a.soft, border: a.line, text: a.strong, dot: a.solid, bar: a === accents.slate ? '#CBD5E1' : a.solid, soft: a.soft };
 };

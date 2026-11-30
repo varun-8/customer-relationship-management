@@ -6,7 +6,9 @@ const CustomerForm = require('../models/CustomerForm');
 const Customer = require('../models/Customer');
 const { DEFAULT_INITIAL_FIELDS } = require('../controllers/formController');
 
-const runSeedingLogic = async () => {
+// `demo: true` (npm run seed -- --demo, and the tests) also adds a sample staff login and sample customers.
+// A real installation must never get either.
+const runSeedingLogic = async ({ demo = false } = {}) => {
   console.log('[Seed] Initializing Vasantham CRM default database records...');
 
   const adminUsername = (process.env.ADMIN_USERNAME || 'vasantham').trim().toLowerCase();
@@ -33,17 +35,11 @@ const runSeedingLogic = async () => {
     });
     console.log(`[Seed] Created default Admin account (${owner.email})`);
   } else {
-    // Update password & email to ensure credentials in .env always work
-    owner.password = adminPassword;
-    if (owner.email !== adminEmail) {
-      owner.email = adminEmail;
-    }
-    await owner.save();
-    console.log(`[Seed] Synchronized Admin account (${owner.email}) with configured .env password`);
+    console.log(`[Seed] Admin account already exists (${owner.email}); its password is left unchanged`);
   }
 
   let employee = await User.findOne({ email: 'employee@vasantham.com' });
-  if (!employee) {
+  if (!employee && demo) {
     employee = await User.create({
       name: 'Karthik Raja',
       email: 'employee@vasantham.com',
@@ -51,7 +47,7 @@ const runSeedingLogic = async () => {
       role: 'employee',
       phone: '9840987654',
     });
-    console.log(`[Seed] Created default Employee account (${employee.email})`);
+    console.log(`[Seed] Created DEMO employee account (${employee.email})`);
   }
 
   // 2. Seed Sequence
@@ -60,7 +56,7 @@ const runSeedingLogic = async () => {
     const sequence = await Sequence.create({
       key: 'customer_id',
       prefix: 'CUS-',
-      currentValue: 4,
+      currentValue: 0,
       startValue: 1,
       padding: 6,
       step: 1,
@@ -95,7 +91,7 @@ const runSeedingLogic = async () => {
 
   // 4. Seed Initial Sample Customers if none exist
   const customerCount = await Customer.countDocuments({});
-  if (customerCount === 0) {
+  if (demo && customerCount === 0) {
     const sampleCustomers = [
       {
         customerId: 'CUS-000001',
@@ -257,7 +253,7 @@ const seedData = async () => {
   try {
     console.log('[Seed] Connecting to MongoDB...');
     await mongoose.connect(process.env.MONGODB_URI);
-    await runSeedingLogic();
+    await runSeedingLogic({ demo: process.argv.includes('--demo') });
     process.exit(0);
   } catch (error) {
     console.error('[Seed Error]:', error);

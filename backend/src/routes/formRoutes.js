@@ -16,7 +16,7 @@ const { protect } = require('../middlewares/authMiddleware');
 const { requireOwnerOrAdmin } = require('../middlewares/roleMiddleware');
 
 // Public or Employee/Showroom accessible: gets active form schema for dynamic rendering
-router.get('/', getActiveForm);
+router.get('/', protect, getActiveForm);
 
 // Owner/Admin Form Builder management routes
 router.get('/draft', protect, requireOwnerOrAdmin, getDraftForm);

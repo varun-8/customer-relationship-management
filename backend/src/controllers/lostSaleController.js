@@ -1,14 +1,8 @@
 const LostSale = require('../models/LostSale');
 const Customer = require('../models/Customer');
-const { generateNextId } = require('../utils/idGenerator');
-
-// Helper to format Date to 'YYYY-MM-DD'
-const toDateString = (d) => {
-  if (!d) return new Date().toISOString().split('T')[0];
-  const dateObj = typeof d === 'string' ? new Date(d) : d;
-  if (isNaN(dateObj.getTime())) return new Date().toISOString().split('T')[0];
-  return dateObj.toISOString().split('T')[0];
-};
+const { createWithUniqueId } = require('../utils/idGenerator');
+const { containsRegex } = require('../utils/text');
+const { toDateString } = require('../utils/date');
 
 /**
  * Record a new Lost Sale
@@ -82,7 +76,7 @@ exports.createLostSale = async (req, res) => {
       }
     }
 
-    const newLostSale = new LostSale({
+    const details = {
       customerId: customerId ? customerId.trim() : undefined,
       customerRef: customerRef || undefined,
       customerName: customerName.trim(),
@@ -100,12 +94,28 @@ exports.createLostSale = async (req, res) => {
       dateString,
       notes: notes ? notes.trim() : '',
       status: 'lost',
-      createdBy: {
-        userId: req.user?._id,
-        name: req.user?.name || salesperson,
-        role: req.user?.role || 'employee',
-      },
-    });
+    };
+
+    // Marking the customer "Lost" (from a follow-up or the edit form) may already have created a basic entry for
+    // them. Fill that one in with these details instead of counting the same lost deal twice.
+    const links = [];
+    if (details.customerRef) links.push({ customerRef: details.customerRef });
+    if (details.customerId) links.push({ customerId: details.customerId });
+    let newLostSale = links.length ? await LostSale.findOne({ status: 'lost', $or: links }) : null;
+    if (newLostSale) {
+      Object.entries(details).forEach(([key, value]) => {
+        if (value !== undefined) newLostSale.set(key, value);
+      });
+    } else {
+      newLostSale = new LostSale({
+        ...details,
+        createdBy: {
+          userId: req.user?._id,
+          name: req.user?.name || salesperson,
+          role: req.user?.role || 'employee',
+        },
+      });
+    }
 
     await newLostSale.save();
 
@@ -200,7 +210,7 @@ exports.getLostSalesList = async (req, res) => {
 
     // Search query (customerName, phone, customerId, competitor, notes)
     if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+      const regex = containsRegex(search);
       query.$or = [
         { customerName: regex },
         { phone: regex },
@@ -473,9 +483,8 @@ exports.updateLostSale = async (req, res) => {
       } else {
         // Create customer record if missing so it reflects in the target section
         try {
-          const nextSeq = await generateNextId('customer_id');
-          await Customer.create({
-            customerId: nextSeq.id,
+          await createWithUniqueId((customerId) => Customer.create({
+            customerId,
             status: newStatus,
             notes: updates.notes || lostSale.notes || '',
             data: {
@@ -493,7 +502,7 @@ exports.updateLostSale = async (req, res) => {
               name: req.user?.name || updates.salesperson || 'Showroom Staff',
               role: req.user?.role || 'employee',
             },
-          });
+          }));
         } catch (e) {
           console.warn('Auto-creating customer record on lost sale move failed:', e.message);
         }
@@ -642,10 +651,8 @@ exports.reopenLostSale = async (req, res) => {
     } else {
       // If customer doesn't exist in Customer collection, create one so it appears in Leads and Follow-up sections
       try {
-        const nextSeq = await generateNextId('customer_id');
-        const newCustomerId = nextSeq.id;
-        const newCustomer = await Customer.create({
-          customerId: newCustomerId,
+        const newCustomer = await createWithUniqueId((customerId) => Customer.create({
+          customerId,
           status: 'Negotiation & Follow-up',
           notes: winBackNotes ? `[Win-Back Reopened]: ${winBackNotes.trim()}` : 'Win-Back Reopened Opportunity',
           data: {
@@ -665,8 +672,8 @@ exports.reopenLostSale = async (req, res) => {
             name: req.user?.name || lostSale.salesperson || 'Showroom Staff',
             role: req.user?.role || 'employee',
           },
-        });
-        lostSale.customerId = newCustomerId;
+        }));
+        lostSale.customerId = newCustomer.customerId;
         lostSale.customerRef = newCustomer._id;
       } catch (createErr) {
         console.warn('Auto-creating customer record for reopened lost sale failed:', createErr.message);

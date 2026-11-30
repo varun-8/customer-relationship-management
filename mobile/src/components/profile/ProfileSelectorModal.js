@@ -2,12 +2,12 @@ import React from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
   Platform,
 } from 'react-native';
+import { Text } from '../../ui/Text';
 import { colors } from '../../theme/colors';
 
 export const PROFILES = [
@@ -18,9 +18,9 @@ export const PROFILES = [
     icon: '👑',
     roleTitle: 'Showroom Owner',
     subtitle: 'All Showroom Leads & Full Team Command',
-    color: '#865B18',
-    bg: '#FAF6ED',
-    border: '#EBDDBE',
+    color: '#B45309',
+    bg: '#FFFBEB',
+    border: '#FDE68A',
   },
 ];
 
@@ -221,15 +221,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FAF2F2',
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#ECD6D7',
+    borderColor: '#FECACA',
     borderRadius: 12,
     paddingVertical: 12,
     marginTop: 14,
   },
   logoutBtnText: {
-    color: '#99393C',
+    color: '#B91C1C',
     fontSize: 13,
     fontWeight: '700',
   },

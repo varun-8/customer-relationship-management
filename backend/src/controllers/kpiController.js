@@ -1,13 +1,7 @@
 const DailyKPI = require('../models/DailyKPI');
 const Customer = require('../models/Customer');
-
-// Helper to format Date to 'YYYY-MM-DD'
-const toDateString = (d) => {
-  if (!d) return new Date().toISOString().split('T')[0];
-  const dateObj = typeof d === 'string' ? new Date(d) : d;
-  if (isNaN(dateObj.getTime())) return new Date().toISOString().split('T')[0];
-  return dateObj.toISOString().split('T')[0];
-};
+const { toDateString } = require('../utils/date');
+const { isSameStaff } = require('../utils/staff');
 
 /**
  * Helper: Extract Customer fields safely whether Map or Object
@@ -57,7 +51,7 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
     const lastFollowUpToday = cust.lastFollowUp && toDateString(cust.lastFollowUp) === targetDateStr;
 
     const isDateMatch = createdToday || updatedToday || lastFollowUpToday;
-    const isStaffMatch = !staffFilter || staffFilter === 'all' || (cust.salesperson && cust.salesperson.toLowerCase().includes(staffFilter.toLowerCase()));
+    const isStaffMatch = !staffFilter || staffFilter === 'all' || isSameStaff(cust.salesperson, staffFilter);
 
     if (isDateMatch && isStaffMatch) {
       matched.push({
@@ -399,10 +393,10 @@ exports.getDailyTrends = async (req, res) => {
       DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).lean(),
     ]);
 
-    const normalizedStaffFilter = staffName && staffName !== 'all' ? staffName.toLowerCase() : null;
+    const staffToShow = staffName && staffName !== 'all' ? staffName : null;
     const extractedCustomers = allCustomers
       .map(extractCustomerData)
-      .filter((c) => !normalizedStaffFilter || c.salesperson.toLowerCase().includes(normalizedStaffFilter));
+      .filter((c) => !staffToShow || isSameStaff(c.salesperson, staffToShow));
 
     const dailyTrends = [];
 
@@ -552,7 +546,7 @@ exports.getKPISummary = async (req, res) => {
       const c = extractCustomerData(doc);
       const cMonth = c.entryDate.substring(0, 7);
       if (cMonth !== currentMonth) return;
-      if (staffName && staffName !== 'all' && !c.salesperson.toLowerCase().includes(staffName.toLowerCase())) return;
+      if (staffName && staffName !== 'all' && !isSameStaff(c.salesperson, staffName)) return;
 
       // If this date is already covered by a saved KPI log, skip to avoid double counting
       if (savedDates.has(c.entryDate)) return;

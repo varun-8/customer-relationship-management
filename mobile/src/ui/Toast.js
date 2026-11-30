@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, Platform, StatusBar } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Platform, StatusBar } from 'react-native';
+import { Text } from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { radius, shadow, tone } from './tokens';
 

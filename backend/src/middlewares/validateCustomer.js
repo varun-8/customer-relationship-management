@@ -1,4 +1,5 @@
 const CustomerForm = require('../models/CustomerForm');
+const { toDateString } = require('../utils/date');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const URL_REGEX = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/i;
@@ -34,7 +35,7 @@ const validateCustomerData = async (req, res, next) => {
       // Auto-assign defaults for common required fields if omitted
       if ((value === undefined || value === null || value === '') && req.method === 'POST') {
         if (fieldName === 'entryDate') {
-          value = new Date().toISOString().split('T')[0];
+          value = toDateString(new Date());
         } else if (fieldName === 'status') {
           value = field.defaultValue || 'Newly Contacted';
         } else if (fieldName === 'customerType' && field.defaultValue) {

@@ -15,6 +15,12 @@ const server = app.listen(PORT, '0.0.0.0', () => {
 
   // Connect to Database asynchronously
   connectDB();
+
+  // Daily backup: shortly after start-up, then checked every 3 hours (it runs at most once a day)
+  const { runDailyBackupIfDue } = require('./controllers/backupController');
+  const backupIfDue = () => runDailyBackupIfDue().catch((e) => console.warn('[Auto-Backup]', e.message));
+  setTimeout(backupIfDue, 60 * 1000).unref();
+  setInterval(backupIfDue, 3 * 60 * 60 * 1000).unref();
 });
 
 server.on('error', (err) => {

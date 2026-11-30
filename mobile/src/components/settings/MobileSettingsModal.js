@@ -2,15 +2,14 @@ import React, { useState } from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   StyleSheet,
   ActivityIndicator,
   Alert,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from '../../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { APP_VERSION } from '../../api/client';
 
@@ -179,7 +178,7 @@ export function MobileSettingsModal({
               {/* Showroom Identity */}
               <View style={styles.groupedRow}>
                 <View style={styles.iconSquircle}>
-                  <Ionicons name="business-outline" size={18} color="#176560" />
+                  <Ionicons name="business-outline" size={18} color="#2563EB" />
                 </View>
                 <View style={styles.rowMain}>
                   <Text style={styles.rowTitle}>
@@ -196,7 +195,7 @@ export function MobileSettingsModal({
               {/* Connected Workstation */}
               <View style={styles.groupedRow}>
                 <View style={styles.iconSquircle}>
-                  <Ionicons name="desktop-outline" size={18} color="#176560" />
+                  <Ionicons name="desktop-outline" size={18} color="#2563EB" />
                 </View>
                 <View style={styles.rowMain}>
                   <Text style={styles.rowTitle}>Connected Workstation</Text>
@@ -222,9 +221,9 @@ export function MobileSettingsModal({
               >
                 <View style={styles.iconSquircle}>
                   {syncing ? (
-                    <ActivityIndicator size="small" color="#176560" />
+                    <ActivityIndicator size="small" color="#2563EB" />
                   ) : (
-                    <Ionicons name="sync-outline" size={18} color="#176560" />
+                    <Ionicons name="sync-outline" size={18} color="#2563EB" />
                   )}
                 </View>
                 <View style={styles.rowMain}>
@@ -253,7 +252,7 @@ export function MobileSettingsModal({
                 activeOpacity={0.7}
               >
                 <View style={styles.iconSquircle}>
-                  <Ionicons name="qr-code-outline" size={18} color="#176560" />
+                  <Ionicons name="qr-code-outline" size={18} color="#2563EB" />
                 </View>
                 <View style={styles.rowMain}>
                   <Text style={styles.rowTitle}>Scan Desktop QR Code</Text>
@@ -273,9 +272,9 @@ export function MobileSettingsModal({
               >
                 <View style={styles.iconSquircle}>
                   {autoDetecting ? (
-                    <ActivityIndicator size="small" color="#176560" />
+                    <ActivityIndicator size="small" color="#2563EB" />
                   ) : (
-                    <Ionicons name="wifi-outline" size={18} color="#176560" />
+                    <Ionicons name="wifi-outline" size={18} color="#2563EB" />
                   )}
                 </View>
                 <View style={styles.rowMain}>
@@ -301,7 +300,7 @@ export function MobileSettingsModal({
                 activeOpacity={0.7}
               >
                 <View style={styles.iconSquircle}>
-                  <Ionicons name="options-outline" size={18} color="#176560" />
+                  <Ionicons name="options-outline" size={18} color="#2563EB" />
                 </View>
                 <View style={styles.rowMain}>
                   <Text style={styles.rowTitle}>Workstation Network Settings</Text>
@@ -319,7 +318,7 @@ export function MobileSettingsModal({
             <View style={styles.groupedCard}>
               <View style={styles.groupedRow}>
                 <View style={styles.iconSquircle}>
-                  <Ionicons name="shield-checkmark-outline" size={18} color="#176560" />
+                  <Ionicons name="shield-checkmark-outline" size={18} color="#2563EB" />
                 </View>
                 <View style={styles.rowMain}>
                   <Text style={styles.rowTitle}>Local network connection</Text>
@@ -357,13 +356,13 @@ export function MobileSettingsModal({
                 activeOpacity={0.7}
               >
                 <View style={[styles.iconSquircle, styles.iconSquircleDanger]}>
-                  <Ionicons name="log-out-outline" size={18} color="#B4474A" />
+                  <Ionicons name="log-out-outline" size={18} color="#DC2626" />
                 </View>
                 <View style={styles.rowMain}>
-                  <Text style={[styles.rowTitle, { color: '#B4474A' }]}>Sign Out of Workspace</Text>
+                  <Text style={[styles.rowTitle, { color: '#DC2626' }]}>Sign Out of Workspace</Text>
                   <Text style={styles.rowSubtitle}>Exit active session on this device</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color="#ECD6D7" />
+                <Ionicons name="chevron-forward" size={16} color="#FECACA" />
               </TouchableOpacity>
             </View>
 
@@ -536,12 +535,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   statusBadgeOnline: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#CDE2DF',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
   },
   statusBadgeOffline: {
-    backgroundColor: '#FAF2F2',
-    borderColor: '#ECD6D7',
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
   },
   statusDot: {
     width: 5,
@@ -549,10 +548,10 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
   },
   statusDotOnline: {
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   statusDotOffline: {
-    backgroundColor: '#B4474A',
+    backgroundColor: '#DC2626',
   },
   statusBadgeText: {
     fontSize: 11,
@@ -560,10 +559,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   statusBadgeTextOnline: {
-    color: '#176560',
+    color: '#2563EB',
   },
   statusBadgeTextOffline: {
-    color: '#B4474A',
+    color: '#DC2626',
   },
   closeBtn: {
     width: 30,
@@ -600,7 +599,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 16,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -653,12 +652,12 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   sessionStatusText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#176560',
+    color: '#2563EB',
   },
   sectionHeader: {
     marginTop: 2,
@@ -700,12 +699,12 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconSquircleDanger: {
-    backgroundColor: '#FAF2F2',
+    backgroundColor: '#FEF2F2',
   },
   rowMain: {
     flex: 1,
@@ -723,7 +722,7 @@ const styles = StyleSheet.create({
   actionChevron: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   linkPill: {
     paddingHorizontal: 7,
@@ -732,12 +731,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   linkPillOnline: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#CDE2DF',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
   },
   linkPillOffline: {
-    backgroundColor: '#FAF2F2',
-    borderColor: '#ECD6D7',
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
   },
   linkPillText: {
     fontSize: 10.5,
@@ -745,23 +744,23 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   linkPillTextOnline: {
-    color: '#176560',
+    color: '#2563EB',
   },
   linkPillTextOffline: {
-    color: '#B4474A',
+    color: '#DC2626',
   },
   badgeProtectedPill: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     paddingHorizontal: 8,
     paddingVertical: 2.5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#E2EEEC',
+    borderColor: '#DBEAFE',
   },
   badgeProtectedText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   footerNoteWrapper: {
     alignItems: 'center',
@@ -791,10 +790,10 @@ const styles = StyleSheet.create({
   doneBtn: {
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 5,
@@ -866,22 +865,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dialogStatusSuccess: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#CDE2DF',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
   },
   dialogStatusError: {
-    backgroundColor: '#FAF2F2',
-    borderColor: '#ECD6D7',
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
   },
   dialogStatusText: {
     fontSize: 11,
     fontWeight: '700',
   },
   dialogStatusTextSuccess: {
-    color: '#176560',
+    color: '#2563EB',
   },
   dialogStatusTextError: {
-    color: '#B4474A',
+    color: '#DC2626',
   },
   dialogActionsRow: {
     flexDirection: 'row',
@@ -905,7 +904,7 @@ const styles = StyleSheet.create({
     flex: 1.4,
     paddingVertical: 11,
     borderRadius: 10,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     alignItems: 'center',
     justifyContent: 'center',
   },

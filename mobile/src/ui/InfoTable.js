@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { radius, shadow } from './tokens';
 import { accents, statusBadgeStyle } from '../theme/accents';
@@ -64,7 +65,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, paddingVertical: 11 },
   headIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   headTitle: { flex: 1, fontSize: 14, fontWeight: '700', color: '#0F172A', letterSpacing: -0.2 },
-  row: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EDF1F5' },
+  row: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#F1F5F9' },
   labelCell: { width: '40%', paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: '#F8FAFC' },
   label: { fontSize: 11.5, fontWeight: '600', color: '#64748B', lineHeight: 15 },
   valueCell: { flex: 1, paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'center' },

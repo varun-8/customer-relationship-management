@@ -332,17 +332,26 @@ npm test
 
 ---
 
-## 🔐 Default Login Credentials & Access Control
+## 🔐 Sign-in & Access Control
 
-The database is pre-seeded with two primary showroom access roles:
+An **empty database** gets one account, the showroom owner:
 
-| Role | Email | Password | Permissions & Scope |
-|---|---|---|---|
-| **Showroom Owner / Admin** | `owner@vasantham.com` | `admin123` | **Full Access**: Dynamic Form Builder, Sequence Config, Staff Management, AI Reports, Database Backups, Branding Customization |
-| **Sales Executive / Staff** | `employee@vasantham.com` | `employee123` | **Sales Floor Access**: Customer Intake, Follow-ups, Quotations, Lost Sales Intel, Personal Shift KPIs, QR Pairing |
+| Login | First password |
+|---|---|
+| `vasantham` | the `ADMIN_PASSWORD` from `backend/.env`, or `vasantham@2026` if none is set |
 
-> [!TIP]
-> You can customize admin credentials anytime in `backend/.env` using the `ADMIN_USERNAME` and `ADMIN_PASSWORD` keys.
+> [!IMPORTANT]
+> `vasantham@2026` is written in this source code, so treat it as public. **Change it right after the first sign-in**
+> (desktop → **Employees** → edit your account). The app reminds you while a built-in password is in use.
+
+- Every account has **one password**, used on both the desktop and the phone. When it changes, other devices must
+  sign in again with the new one. No built-in password can override it.
+- Staff accounts are created by the owner under **Employees**. There is no default staff login.
+- Every request needs a sign-in. After 5 wrong passwords the device must wait 5 minutes.
+- **Forgot a password?** On the CRM PC run `node scripts/reset-password.js` to list accounts, then
+  `node scripts/reset-password.js <login-email> <new-password>`.
+- Traffic on the showroom network is **not encrypted** (plain HTTP). Use a private, password-protected Wi-Fi.
+- For a demo database with a sample staff login and customers: `npm --prefix backend run seed -- --demo`.
 
 ---
 
@@ -353,8 +362,10 @@ Create a `.env` file in the `backend/` directory (see `backend/.env.example`):
 ```env
 PORT=5000
 MONGODB_URI=mongodb://127.0.0.1:27017/vasantham_crm
-JWT_SECRET=vasantham_jwt_super_secret_key_2026
-DEV_KEY=vasantham_developer_secret_wipe_key_2026
+# Leave empty: a private key is created automatically on first run
+JWT_SECRET=
+# Data wipe (Developer Mode) stays off until you set your own key of 8+ characters
+DEV_KEY=
 NODE_ENV=development
 
 # Optional AI Reporting Keys (Leave blank to use internal analytics engine)
@@ -519,7 +530,7 @@ Open `http://<PC-IP>:5000/api/health`. If you see `{"status":"online", … "dbCo
 |---|---|---|---|
 | `GET` | `/api/health` | Service health & database connectivity status | Public |
 | `POST` | `/api/auth/login` | Staff & Owner authentication, returns JWT | Public |
-| `GET` | `/api/customer-form/active` | Retrieves published dynamic customer form schema | Authenticated |
+| `GET` | `/api/customer-form` | Retrieves published dynamic customer form schema | Authenticated |
 | `POST` | `/api/customer-form/publish` | Publishes new schema version to desktop & mobile | Owner Only |
 | `GET` | `/api/customers` | Paginated customer list with search & filter | Authenticated |
 | `POST` | `/api/customers` | Creates new customer record with dynamic validation | Authenticated |
@@ -528,7 +539,7 @@ Open `http://<PC-IP>:5000/api/health`. If you see `{"status":"online", … "dbCo
 | `POST` | `/api/lost-sales` | Records lost sale reasons & competitor notes | Authenticated |
 | `GET` | `/api/sequence/customer_id` | Retrieves current customer sequence configuration | Authenticated |
 | `POST` | `/api/ai-reports/generate` | Generates comprehensive showroom business analysis | Owner Only |
-| `GET` | `/api/backup/export` | Generates complete database backup snapshot | Owner Only |
+| `GET` | `/api/backup/export` | Downloads a complete backup (all records; no passwords) | Owner, or staff with Settings access |
 
 ---
 

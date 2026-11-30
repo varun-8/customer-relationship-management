@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Modal,
   View,
-  Text,
   TouchableOpacity,
   StyleSheet,
   Dimensions,
@@ -10,6 +9,7 @@ import {
   Easing,
   Platform,
 } from 'react-native';
+import { Text } from '../../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { toLocalDateStr } from '../../utils/date';
 
@@ -27,7 +27,7 @@ export function MobileCalendarModal({
   onSelect,
   onClose,
   title = 'Select Date',
-  accentColor = '#176560',
+  accentColor = '#2563EB',
 }) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
@@ -389,11 +389,11 @@ const styles = StyleSheet.create({
   },
   cellToday: {
     borderWidth: 1.5,
-    borderColor: '#176560',
-    backgroundColor: '#F1F7F6',
+    borderColor: '#2563EB',
+    backgroundColor: '#EFF6FF',
   },
   cellSelected: {
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,

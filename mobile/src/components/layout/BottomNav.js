@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet, Animated, Platform } from 'react-native';
+import { View, Pressable, StyleSheet, Animated, Platform, useWindowDimensions } from 'react-native';
+import { Text } from '../../ui/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { shadow } from '../../ui/tokens';
@@ -12,6 +13,7 @@ import { PressableScale } from '../../ui/motion';
  * One brand colour marks the current tab; only the badge uses red or amber, to say something needs attention.
  */
 const Item = ({ icon, label, active, onPress, badge, badgeUrgent, accent }) => {
+  const narrow = useWindowDimensions().width < 340;
   const grow = useRef(new Animated.Value(active ? 1 : 0)).current;
   useEffect(() => {
     Animated.spring(grow, { toValue: active ? 1 : 0, speed: 18, bounciness: 7, useNativeDriver: Platform.OS !== 'web' }).start();
@@ -37,7 +39,7 @@ const Item = ({ icon, label, active, onPress, badge, badgeUrgent, accent }) => {
           </View>
         ) : null}
       </View>
-      <Text style={[styles.label, active && { color: accent.strong, fontWeight: '700' }]} numberOfLines={1}>
+      <Text style={[styles.label, active && { color: accent.strong, fontWeight: '700' }, narrow && styles.labelNarrow]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -78,6 +80,7 @@ const styles = StyleSheet.create({
   iconSlot: { width: 54, height: 30, alignItems: 'center', justifyContent: 'center' },
   pill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 15, borderWidth: 1 },
   label: { fontSize: 11, fontWeight: '600', color: '#64748B', marginTop: 3 },
+  labelNarrow: { fontSize: 9.5, letterSpacing: -0.2 },
   badge: { position: 'absolute', top: -2, right: 6, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#FFFFFF' },
   badgeText: { fontSize: 10.5, fontWeight: '700', color: '#FFFFFF' },
   addSlot: { width: 68, alignItems: 'center', minHeight: 52, justifyContent: 'flex-end' },

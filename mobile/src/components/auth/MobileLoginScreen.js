@@ -1,10 +1,8 @@
 import React, { useState, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
   ScrollView,
   Image,
   ActivityIndicator,
@@ -12,6 +10,7 @@ import {
   Platform,
   Keyboard,
 } from 'react-native';
+import { Text, TextInput } from '../../ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '../../api/client';
 import { colors } from '../../theme/colors';
@@ -69,9 +68,9 @@ function MobileLoginScreenComponent({
           icon: '',
           roleTitle: isOwner ? 'Showroom Owner' : 'Sales Executive',
           subtitle: isOwner ? 'Full Showroom Command & Oversight' : 'Showroom Sales & Assigned Leads',
-          color: isOwner ? '#865B18' : '#176560',
-          bg: isOwner ? '#FAF6ED' : '#F1F7F6',
-          border: isOwner ? '#EBDDBE' : '#E2EEEC',
+          color: isOwner ? '#B45309' : '#2563EB',
+          bg: isOwner ? '#FFFBEB' : '#EFF6FF',
+          border: isOwner ? '#FDE68A' : '#DBEAFE',
         };
 
         await apiClient.sendDeviceHeartbeat(profile, 'Mobile App Login');
@@ -160,7 +159,7 @@ function MobileLoginScreenComponent({
               {/* Error Notification Banner */}
               {error ? (
                 <View style={styles.errorBanner}>
-                  <Ionicons name="alert-circle" size={18} color="#B4474A" style={{ marginRight: 8 }} />
+                  <Ionicons name="alert-circle" size={18} color="#DC2626" style={{ marginRight: 8 }} />
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
               ) : null}
@@ -250,6 +249,7 @@ function MobileLoginScreenComponent({
                 {/* Sign In Primary Action Button */}
                 <Button
                   title="Sign In to Workspace"
+                  tone="neutral"
                   iconRight="arrow-forward"
                   size="lg"
                   fullWidth
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   serverHostValue: {
     fontSize: 12.5,
@@ -328,9 +328,9 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   connectedBadge: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 6,
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   connectedBadgeText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
     letterSpacing: 0.4,
   },
   rePairBtn: {
@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   rePairBtnText: {
-    color: '#176560',
+    color: '#2563EB',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 14,
     padding: 7,
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -410,9 +410,9 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF2F2',
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#FAF2F2',
+    borderColor: '#FEF2F2',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     flex: 1,
-    color: '#B4474A',
+    color: '#DC2626',
     fontSize: 12,
     fontWeight: '700',
     lineHeight: 16,
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
     height: 48,
   },
   inputFieldBoxFocused: {
-    borderColor: '#176560',
+    borderColor: '#2563EB',
     backgroundColor: '#FFFFFF',
   },
   inputPrefixIcon: {
@@ -462,6 +462,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   textInput: {
+    minWidth: 0,
     flex: 1,
     fontSize: 14,
     color: '#0F172A',
@@ -486,11 +487,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#176560',
+    backgroundColor: '#0F172A',
     borderRadius: 12,
     height: 48,
     marginTop: 6,
-    shadowColor: '#176560',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,

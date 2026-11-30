@@ -3,9 +3,7 @@ import {
   StatusBar,
   StyleSheet,
   View,
-  Text,
   FlatList,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   RefreshControl,
@@ -22,6 +20,7 @@ import {
   BackHandler,
   Easing,
 } from 'react-native';
+import { Text, TextInput } from './src/ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors } from './src/theme/colors';
 import { typography } from './src/theme/typography';
@@ -60,7 +59,7 @@ import { getRecordData, isSameStaff, formatFieldValue } from './src/utils/record
 
 const APP_LOGO = require('./assets/logo.png');
 
-const CONFETTI_COLORS = ['#176560', '#176560', '#865B18', '#176560', '#475569', '#865B18', '#865B18', '#176560'];
+const CONFETTI_COLORS = ['#2563EB', '#2563EB', '#B45309', '#2563EB', '#475569', '#B45309', '#B45309', '#2563EB'];
 const CONFETTI_PIECES = Array.from({ length: 26 }).map((_, i) => ({
   id: i,
   left: (i * 3.7) + (Math.sin(i) * 3),
@@ -99,11 +98,11 @@ const getStatusBadgeStyle = statusBadgeStyle;
 
 const getRequirementChipStyle = (val) => {
   const v = (val || '').toLowerCase();
-  if (v.includes('tile')) return { bg: '#F1F7F6', border: '#CDE2DF', text: '#176560', dot: '#176560' };
-  if (v.includes('sanitary') || v.includes('bath') || v.includes('toilet') || v.includes('basin')) return { bg: '#F1F7F6', border: '#CDE2DF', text: '#176560', dot: '#176560' };
-  if (v.includes('cp') || v.includes('tap') || v.includes('faucet') || v.includes('shower')) return { bg: '#F1F7F6', border: '#CDE2DF', text: '#176560', dot: '#176560' };
+  if (v.includes('tile')) return { bg: '#EFF6FF', border: '#BFDBFE', text: '#2563EB', dot: '#2563EB' };
+  if (v.includes('sanitary') || v.includes('bath') || v.includes('toilet') || v.includes('basin')) return { bg: '#EFF6FF', border: '#BFDBFE', text: '#2563EB', dot: '#2563EB' };
+  if (v.includes('cp') || v.includes('tap') || v.includes('faucet') || v.includes('shower')) return { bg: '#EFF6FF', border: '#BFDBFE', text: '#2563EB', dot: '#2563EB' };
   if (v.includes('adhesive') || v.includes('grout')) return { bg: '#F1F5F9', border: '#CBD5E1', text: '#475569', dot: '#475569' };
-  return { bg: '#FAF6ED', border: '#EBDDBE', text: '#865B18', dot: '#865B18' };
+  return { bg: '#FFFBEB', border: '#FDE68A', text: '#B45309', dot: '#B45309' };
 };
 
 const renderRequirementPills = (req) => {
@@ -367,13 +366,13 @@ function LeadSuccessCelebrationModal({ visible, customer, orderValue, isOrder = 
                   width: 72,
                   height: 72,
                   borderRadius: 36,
-                  backgroundColor: '#FAF6ED',
+                  backgroundColor: '#FFFBEB',
                   opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0.8] }),
                   transform: [{ scale: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.25] }) }],
                 }}
               />
-              <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#FAF6ED', borderWidth: 2, borderColor: '#EBDDBE', alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#865B18', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFFBEB', borderWidth: 2, borderColor: '#FDE68A', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#B45309', alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700' }}>★</Text>
                 </View>
               </View>
@@ -384,14 +383,14 @@ function LeadSuccessCelebrationModal({ visible, customer, orderValue, isOrder = 
             style={[
               styles.celebrationBadgeChip,
               isOrder
-                ? { backgroundColor: '#FAF6ED', borderColor: '#EBDDBE' }
-                : { backgroundColor: '#F1F7F6', borderColor: '#E2EEEC' },
+                ? { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }
+                : { backgroundColor: '#EFF6FF', borderColor: '#DBEAFE' },
             ]}
           >
             <Text
               style={[
                 styles.celebrationBadgeChipText,
-                isOrder ? { color: '#865B18' } : { color: '#176560' },
+                isOrder ? { color: '#B45309' } : { color: '#2563EB' },
               ]}
             >
               {isOrder ? 'ORDER CONFIRMED • DEAL WON' : 'LEAD REGISTERED • PIPELINE ACTIVE'}
@@ -511,8 +510,8 @@ function LeadUpdateSuccessModal({ visible, leadName, customerId, onDone }) {
       <Animated.View style={[styles.celebrationOverlay, { opacity: opacityAnim }]}>
         <Animated.View style={[styles.celebrationCard, { transform: [{ scale: scaleAnim }], maxWidth: 340, padding: 22, alignItems: 'center' }]}>
           {/* Executive Verified Shield */}
-          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#F1F7F6', borderWidth: 1.5, borderColor: '#CDE2DF', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#176560', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#EFF6FF', borderWidth: 1.5, borderColor: '#BFDBFE', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '700' }}>✓</Text>
             </View>
           </View>
@@ -527,7 +526,7 @@ function LeadUpdateSuccessModal({ visible, leadName, customerId, onDone }) {
 
           {customerId ? (
             <View style={{ marginTop: 12, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 8, paddingVertical: 5, paddingHorizontal: 12 }}>
-              <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#176560', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }}>
+              <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#2563EB', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }}>
                 Ref #{customerId}
               </Text>
             </View>
@@ -549,7 +548,7 @@ function LeadUpdateSuccessModal({ visible, leadName, customerId, onDone }) {
 }
 
 // Professional Vector Logout Icon (Door Frame + Exit Arrow)
-function LogoutVectorIcon({ size = 20, color = '#B4474A' }) {
+function LogoutVectorIcon({ size = 20, color = '#DC2626' }) {
   return (
     <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
       {/* Door frame */}
@@ -616,7 +615,7 @@ function LogoutConfirmationModal({ visible, currentProfile, onClose, onConfirmLo
       <View style={styles.logoutModalOverlay}>
         <View style={styles.logoutModalCard}>
           <View style={styles.logoutModalIconBadge}>
-            <LogoutVectorIcon size={24} color="#B4474A" />
+            <LogoutVectorIcon size={24} color="#DC2626" />
           </View>
 
           <Text style={styles.logoutModalTitle}>Sign Out</Text>
@@ -627,7 +626,7 @@ function LogoutConfirmationModal({ visible, currentProfile, onClose, onConfirmLo
           {currentProfile ? (
             <View style={styles.logoutModalProfileCard}>
               <View style={styles.profileAvatarMini}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: '#176560' }}>{String(currentProfile.name || '?').charAt(0).toUpperCase()}</Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#2563EB' }}>{String(currentProfile.name || '?').charAt(0).toUpperCase()}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.logoutModalProfileName} numberOfLines={1}>
@@ -834,7 +833,7 @@ export default function App() {
     logoType: 'image',
     logoIcon: 'Box',
     logoImage: '',
-    primaryColor: '#176560',
+    primaryColor: '#2563EB',
   });
   const [customers, setCustomers] = useState([]);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -860,6 +859,8 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  // true while the signed-in account still uses a password that is built into the app
+  const [passwordWarning, setPasswordWarning] = useState(false);
   const [existingCustomerAlert, setExistingCustomerAlert] = useState(null);
   const [checkingMobilePhone, setCheckingMobilePhone] = useState(false);
 
@@ -933,6 +934,8 @@ export default function App() {
     const savedRole = await apiClient.getSavedAuthRole();
     const savedUser = await apiClient.getSavedUser();
     if (savedRole !== 'owner' && savedRole !== 'employee' && savedRole !== 'sales_executive') return;
+    if (!(await apiClient.getToken())) return; // no sign-in key: ask for the password
+    setPasswordWarning(Boolean(savedUser?.usesDefaultPassword));
     if (savedUser) {
       const isOwner = savedUser.role === 'owner' || savedUser.role === 'admin' || savedRole === 'owner';
       setCurrentProfile({
@@ -944,9 +947,9 @@ export default function App() {
         icon: isOwner ? '👑' : '💼',
         roleTitle: isOwner ? 'Showroom Owner' : 'Sales Executive',
         subtitle: isOwner ? 'Full Showroom Command' : 'Showroom Sales & Leads',
-        color: isOwner ? '#865B18' : '#176560',
-        bg: isOwner ? '#FAF6ED' : '#F1F7F6',
-        border: isOwner ? '#EBDDBE' : '#CDE2DF',
+        color: isOwner ? '#B45309' : '#2563EB',
+        bg: isOwner ? '#FFFBEB' : '#EFF6FF',
+        border: isOwner ? '#FDE68A' : '#BFDBFE',
       });
     }
     setAuthRoleState(savedRole === 'owner' ? 'owner' : 'employee');
@@ -1003,6 +1006,7 @@ export default function App() {
   }, []);
 
   const handleLoginSuccess = useCallback(async ({ role, profile, user, token }) => {
+    setPasswordWarning(Boolean(user?.usesDefaultPassword));
     const activeRole = role || (profile?.role === 'owner' ? 'owner' : 'employee');
     setAuthRoleState(activeRole);
     if (profile) {
@@ -1018,15 +1022,45 @@ export default function App() {
     setAuthRoleState(null);
   }, []);
 
-  const handleLogoutRole = async () => {
-    setShowLogoutModal(false);
-    await apiClient.logout();
+  // everything belonging to the signed-in person leaves the screen when they are signed out
+  const clearSession = () => {
     setAuthRoleState(null);
     setActiveScreen('list');
     setEditingCustomerId(null);
+    setSelectedCustomer(null);
     setFormData({});
     setErrors({});
+    setCustomers([]);
+    setFollowups([]);
+    sigRef.current = { ...sigRef.current, customers: '', customerList: null, followups: '' };
+    setShowLogoutModal(false);
+    setShowSettingsModal(false);
+    setShowKpiModal(false);
+    setLoggingFollowupItem(null);
+    setMarkingLostItem(null);
+    setWhatsAppModalCustomer(null);
+    setPasswordWarning(false);
   };
+
+  const handleLogoutRole = async () => {
+    setShowLogoutModal(false);
+    await apiClient.logout();
+    clearSession();
+  };
+
+  // The desktop stopped accepting this sign-in (password changed there, account switched off, or expired)
+  const clearSessionRef = useRef(clearSession);
+  clearSessionRef.current = clearSession;
+  useEffect(
+    () =>
+      apiClient.onAuthRequired(async (message) => {
+        await apiClient.logout();
+        clearSessionRef.current();
+        toast.warning(message);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   // Periodic Device Heartbeat Registration on Desktop Server
   useEffect(() => {
@@ -1094,6 +1128,11 @@ export default function App() {
         setIsOnline(false);
         return;
       }
+      if (list === sigRef.current.customerList) {
+        setIsOnline(true);
+        return;
+      }
+      sigRef.current.customerList = list;
       const sig = `${searchQuery}|${JSON.stringify(list)}`;
       if (sig !== sigRef.current.customers) {
         sigRef.current.customers = sig;
@@ -1153,12 +1192,12 @@ export default function App() {
       if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
         const rawUsers = res.data;
         const colorPalette = [
-          { color: '#176560', bg: '#F1F7F6', border: '#CDE2DF' },
-          { color: '#176560', bg: '#F1F7F6', border: '#CDE2DF' },
+          { color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' },
+          { color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' },
           { color: '#475569', bg: '#F1F5F9', border: '#CBD5E1' },
-          { color: '#865B18', bg: '#FAF6ED', border: '#EBDDBE' },
-          { color: '#176560', bg: '#F1F7F6', border: '#CDE2DF' },
-          { color: '#176560', bg: '#F1F7F6', border: '#CDE2DF' },
+          { color: '#B45309', bg: '#FFFBEB', border: '#FDE68A' },
+          { color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' },
+          { color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' },
         ];
 
         const mappedProfiles = [];
@@ -1173,9 +1212,9 @@ export default function App() {
           icon: '👑',
           roleTitle: 'Showroom Owner',
           subtitle: 'All Showroom Leads & Team Control',
-          color: '#865B18',
-          bg: '#FAF6ED',
-          border: '#EBDDBE',
+          color: '#B45309',
+          bg: '#FFFBEB',
+          border: '#FDE68A',
         });
 
         // 2. Add all active employees
@@ -1893,7 +1932,7 @@ export default function App() {
   if (isPairedState === null) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F8FAFC' }}>
-        <ActivityIndicator size="large" color="#176560" />
+        <ActivityIndicator size="large" color="#2563EB" />
         <Text style={{ marginTop: 14, fontSize: 14, fontWeight: '700', color: '#475569' }}>
           Connecting to Vasantham CRM Desktop...
         </Text>
@@ -1970,11 +2009,23 @@ export default function App() {
         isOwner={isOwner}
       />
 
+      {passwordWarning && activeScreen === 'list' ? (
+        <View style={styles.passwordBanner}>
+          <Ionicons name="key-outline" size={16} color="#92400E" />
+          <Text style={styles.passwordBannerText}>
+            Your password is built into the app. Change it on the desktop (Employees); the new one works here too.
+          </Text>
+          <TouchableOpacity onPress={() => setPasswordWarning(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss password reminder">
+            <Ionicons name="close" size={17} color="#92400E" />
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
       {/* Offline Disconnected Alert Banner */}
       {!isOnline && (
         <View style={styles.offlineBanner}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 6 }}>
-            <Ionicons name="cloud-offline-outline" size={15} color="#99393C" />
+            <Ionicons name="cloud-offline-outline" size={15} color="#B91C1C" />
             <Text style={styles.offlineBannerText} numberOfLines={1}>
               Offline ({serverHost ? serverHost.replace('http://', '').replace('/api', '') : 'No Server'})
             </Text>
@@ -2232,7 +2283,7 @@ export default function App() {
               {/* Section Error Notice */}
               {SECTIONS[currentSectionIndex]?.fieldNames.some((f) => Boolean(errors[f])) && (
                 <View style={styles.formSectionErrorBanner}>
-                  <Ionicons name="alert-circle-outline" size={16} color="#B4474A" />
+                  <Ionicons name="alert-circle-outline" size={16} color="#DC2626" />
                   <Text style={styles.formSectionErrorBannerText}>
                     Please fill in the required fields highlighted in red below.
                   </Text>
@@ -2457,7 +2508,7 @@ export default function App() {
                       accessibilityRole="button"
                       accessibilityLabel="Edit customer"
                     >
-                      <Ionicons name="create-outline" size={19} color="#176560" />
+                      <Ionicons name="create-outline" size={19} color="#2563EB" />
                     </TouchableOpacity>
                   </View>
 
@@ -2513,8 +2564,8 @@ export default function App() {
                 {/* Section C: Activity Timeline (Vertical History List) */}
                 <View style={styles.cleanDetailSectionCard}>
                   <View style={styles.cleanSectionHeader}>
-                    <View style={[styles.cleanSectionIconBadge, { backgroundColor: '#F1F7F6' }]}>
-                      <Ionicons name="time-outline" size={15} color="#176560" />
+                    <View style={[styles.cleanSectionIconBadge, { backgroundColor: '#EFF6FF' }]}>
+                      <Ionicons name="time-outline" size={15} color="#2563EB" />
                     </View>
                     <Text style={styles.cleanSectionTitle}>Activity Timeline</Text>
                   </View>
@@ -2527,8 +2578,8 @@ export default function App() {
                         const outcomeLower = act.outcome.toLowerCase();
                         const isPositive = outcomeLower.includes('won') || outcomeLower.includes('confirmed') || outcomeLower.includes('order');
                         const isNegative = outcomeLower.includes('lost') || outcomeLower.includes('postponed');
-                        const dotColor = isPositive ? '#176560' : isNegative ? '#B4474A' : '#176560';
-                        const dotBg = isPositive ? '#F1F7F6' : isNegative ? '#FAF2F2' : '#F1F7F6';
+                        const dotColor = isPositive ? '#2563EB' : isNegative ? '#DC2626' : '#2563EB';
+                        const dotBg = isPositive ? '#EFF6FF' : isNegative ? '#FEF2F2' : '#EFF6FF';
 
                         return (
                           <View key={index} style={styles.timelineItem}>
@@ -2708,6 +2759,8 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  passwordBanner: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: '#FFFBEB', borderBottomWidth: 1, borderBottomColor: '#FDE68A' },
+  passwordBannerText: { flex: 1, fontSize: 12, fontWeight: '600', color: '#92400E', lineHeight: 16 },
   safeArea: {
     flex: 1,
     backgroundColor: '#FFFFFF',
@@ -2797,23 +2850,23 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   headerStatusPillOnline: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#CDE2DF',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
   },
   headerStatusPillOffline: {
-    backgroundColor: '#FAF2F2',
-    borderColor: '#ECD6D7',
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
   },
   onlineDot: {
     width: 5.5,
     height: 5.5,
     borderRadius: 3,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
   },
   onlineStatusText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
     letterSpacing: 0.2,
   },
   headerRight: {
@@ -2922,7 +2975,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   viewSwitchBtn: { width: 36, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  viewSwitchBtnActive: { backgroundColor: '#176560' },
+  viewSwitchBtnActive: { backgroundColor: '#2563EB' },
   searchRow: {
     flexDirection: 'row',
     gap: 8,
@@ -3070,8 +3123,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   filterTabActive: {
-    backgroundColor: '#176560',
-    borderColor: '#176560',
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
   },
   filterTabText: {
     fontSize: 12,
@@ -3132,9 +3185,9 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   offlineBanner: {
-    backgroundColor: '#FAF2F2',
+    backgroundColor: '#FEF2F2',
     borderBottomWidth: 1,
-    borderBottomColor: '#ECD6D7',
+    borderBottomColor: '#FECACA',
     paddingVertical: 8,
     paddingHorizontal: 14,
     flexDirection: 'row',
@@ -3143,18 +3196,18 @@ const styles = StyleSheet.create({
   },
   offlineBannerText: {
     fontSize: 11.5,
-    color: '#99393C',
+    color: '#B91C1C',
     fontWeight: '700',
   },
   offlineBannerAction: {
     fontSize: 11.5,
-    color: '#B4474A',
+    color: '#DC2626',
     fontWeight: '700',
     marginLeft: 6,
   },
   retryConnectionBtn: {
     marginTop: 14,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 12,
@@ -3243,9 +3296,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   leadValueBadge: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
@@ -3253,7 +3306,7 @@ const styles = StyleSheet.create({
   leadValueBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   leadLocationText: {
     fontSize: 11,
@@ -3314,7 +3367,7 @@ const styles = StyleSheet.create({
     width: 16,
     height: 2.5,
     borderRadius: 1.5,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     marginTop: 2,
   },
   // Existing Customer Auto-Detection Banner (Mobile Form)
@@ -3322,9 +3375,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FAF6ED',
+    backgroundColor: '#FFFBEB',
     borderWidth: 1.5,
-    borderColor: '#EBDDBE',
+    borderColor: '#FDE68A',
     borderRadius: 12,
     padding: 12,
     marginBottom: 12,
@@ -3333,20 +3386,20 @@ const styles = StyleSheet.create({
   existingCustomerBannerTitle: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#865B18',
+    color: '#B45309',
   },
   existingCustomerBannerSubtitle: {
     fontSize: 11,
-    color: '#865B18',
+    color: '#B45309',
     marginTop: 2,
     fontWeight: '600',
   },
   autoFillProfileBtn: {
-    backgroundColor: '#865B18',
+    backgroundColor: '#B45309',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
-    shadowColor: '#865B18',
+    shadowColor: '#B45309',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3,
@@ -3358,16 +3411,16 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   cardNextFollowUpPill: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
   },
   cardNextFollowUpText: {
     fontSize: 11,
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
   },
   cardQuickActionsRow: {
@@ -3379,9 +3432,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#E2EEEC',
+    borderColor: '#DBEAFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3389,21 +3442,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: '#E2EEEC',
+    backgroundColor: '#DBEAFE',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardActionBtnLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   cardActionBtnLabelGreen: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   // Form Screen Styles
   // ── Form Styles ──
@@ -3427,9 +3480,9 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1.5,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3470,7 +3523,7 @@ const styles = StyleSheet.create({
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     borderRadius: 2,
   },
   sectionTabBar: {
@@ -3493,14 +3546,14 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   sectionTabChipActive: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#176560',
-    shadowColor: '#176560',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2563EB',
+    shadowColor: '#2563EB',
     shadowOpacity: 0.1,
   },
   sectionTabChipCompleted: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#CDE2DF',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
   },
   sectionTabChipText: {
     fontSize: 12,
@@ -3508,35 +3561,35 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   sectionTabChipTextActive: {
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
   },
   sectionTabChipTextCompleted: {
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '600',
   },
   sectionTabChipError: {
-    backgroundColor: '#FAF2F2',
-    borderColor: '#ECD6D7',
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
   },
   sectionTabChipTextError: {
-    color: '#B4474A',
+    color: '#DC2626',
     fontWeight: '700',
   },
   sectionTabErrorDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#B4474A',
+    backgroundColor: '#DC2626',
     marginLeft: 4,
   },
   formSectionErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FAF2F2',
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#ECD6D7',
+    borderColor: '#FECACA',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -3546,7 +3599,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: '#99393C',
+    color: '#B91C1C',
     lineHeight: 16,
   },
   formScrollView: {
@@ -3573,9 +3626,9 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#E2EEEC',
+    borderColor: '#DBEAFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3586,9 +3639,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   sectionStepCounterBadge: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
@@ -3596,7 +3649,7 @@ const styles = StyleSheet.create({
   sectionStepCounterText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   sectionBannerSubtitle: {
     fontSize: 11.5,
@@ -3643,12 +3696,12 @@ const styles = StyleSheet.create({
   },
   nextSectionBtn: {
     flex: 1,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 6,
@@ -3661,12 +3714,12 @@ const styles = StyleSheet.create({
   },
   submitFinalBtn: {
     flex: 1,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 6,
@@ -3729,13 +3782,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 22,
     borderWidth: 1.5,
-    borderColor: '#CDE2DF',
-    shadowColor: '#176560',
+    borderColor: '#BFDBFE',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
     shadowRadius: 4,
@@ -3743,22 +3796,22 @@ const styles = StyleSheet.create({
   },
   detailNavEditIcon: {
     fontSize: 13,
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
   },
   detailNavEditText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
     letterSpacing: 0.1,
   },
   detailNavIconBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3784,9 +3837,9 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 18,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#0F172A',
@@ -3798,7 +3851,7 @@ const styles = StyleSheet.create({
   detailAvatarText: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   detailCustomerName: {
     fontSize: 16.5,
@@ -3815,17 +3868,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   detailIdPill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#EFF6FF',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 7,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#DBEAFE',
   },
   detailIdPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#2563EB',
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
   },
   detailLocationText: {
@@ -3912,7 +3965,7 @@ const styles = StyleSheet.create({
   },
   detailActionBtnWhatsApp: {
     flex: 1.2,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     paddingVertical: 11,
     paddingHorizontal: 8,
     borderRadius: 12,
@@ -3921,16 +3974,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
     borderWidth: 1.5,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
   },
   detailActionBtnWhatsAppText: {
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
     fontSize: 12.5,
   },
   detailActionBtnLog: {
     flex: 1.3,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     paddingVertical: 11,
     paddingHorizontal: 8,
     borderRadius: 12,
@@ -3939,10 +3992,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
     borderWidth: 1.5,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
   },
   detailActionBtnLogText: {
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
     fontSize: 12.5,
   },
@@ -4072,16 +4125,16 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   discussionSpeechBubble: {
-    backgroundColor: '#FAF6ED',
+    backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#EBDDBE',
+    borderColor: '#FDE68A',
     borderRadius: 14,
     padding: 12,
     marginBottom: 10,
   },
   discussionSpeechText: {
     fontSize: 13,
-    color: '#865B18',
+    color: '#B45309',
     lineHeight: 18,
     fontStyle: 'italic',
     fontWeight: '500',
@@ -4104,14 +4157,14 @@ const styles = StyleSheet.create({
   },
   detailBottomEditBtn: {
     flex: 1,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 6,
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
@@ -4223,13 +4276,13 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     alignItems: 'center',
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.25,
     shadowRadius: 20,
     elevation: 10,
     borderWidth: 1.5,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
   },
   celebrationTrophyBox: {
     position: 'relative',
@@ -4248,25 +4301,25 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 2,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   celebrationBadgeChip: {
-    backgroundColor: '#E2EEEC',
+    backgroundColor: '#DBEAFE',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     marginBottom: 8,
   },
   celebrationBadgeChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
     letterSpacing: 0.5,
   },
   celebrationMainTitle: {
@@ -4321,22 +4374,22 @@ const styles = StyleSheet.create({
   },
   celebrationIdText: {
     fontSize: 12,
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
   },
   celebrationAmountText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   celebrationWhatsAppActionBtn: {
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     paddingVertical: 13,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -4389,7 +4442,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FAF2F2',
+    backgroundColor: '#FEF2F2',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -4464,10 +4517,10 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 11,
     borderRadius: 10,
-    backgroundColor: '#B4474A',
+    backgroundColor: '#DC2626',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#B4474A',
+    shadowColor: '#DC2626',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,
@@ -4510,12 +4563,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   headerRoleMicroPillOwner: {
-    backgroundColor: '#FAF6ED',
-    borderColor: '#EBDDBE',
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
   },
   headerRoleMicroPillStaff: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#E2EEEC',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#DBEAFE',
   },
   headerRoleMicroPillText: {
     fontSize: 10.5,
@@ -4528,23 +4581,23 @@ const styles = StyleSheet.create({
   },
   // Mobile KPI Modal Styles
   headerKpiBtn: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     marginRight: 2,
   },
   headerKpiBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   kpiAutoFillBtn: {
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     borderRadius: 10,
     paddingVertical: 9,
     paddingHorizontal: 12,
@@ -4554,7 +4607,7 @@ const styles = StyleSheet.create({
   kpiAutoFillBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   kpiInputLabel: {
     fontSize: 12,
@@ -4617,8 +4670,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   kpiToggleRowActive: {
-    backgroundColor: '#F1F7F6',
-    borderColor: '#CDE2DF',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
   },
   kpiToggleLabel: {
     fontSize: 12.5,
@@ -4636,8 +4689,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   kpiToggleBadgeActive: {
-    color: '#176560',
-    backgroundColor: '#E2EEEC',
+    color: '#2563EB',
+    backgroundColor: '#DBEAFE',
   },
   // Profile Switcher Bar Styles
   profileBar: {
@@ -4696,7 +4749,7 @@ const styles = StyleSheet.create({
   profileSwitchPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#176560',
+    color: '#2563EB',
   },
   // Floating Glassmorphic Dock Styles matching Mockup
   floatingDockWrapper: {
@@ -4748,7 +4801,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   dockTabLabelActive: {
-    color: '#176560',
+    color: '#2563EB',
     fontWeight: '700',
     fontSize: 11,
   },
@@ -4780,12 +4833,12 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     borderWidth: 3,
-    borderColor: '#F1F7F6',
+    borderColor: '#EFF6FF',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
@@ -4802,14 +4855,14 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   offlineBannerQrBtn: {
-    backgroundColor: '#176560',
+    backgroundColor: '#2563EB',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: 6,
@@ -4826,14 +4879,14 @@ const styles = StyleSheet.create({
   settingsQrCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F7F6',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1.5,
-    borderColor: '#CDE2DF',
+    borderColor: '#BFDBFE',
     borderRadius: 12,
     padding: 12,
     marginBottom: 10,
     gap: 12,
-    shadowColor: '#176560',
+    shadowColor: '#2563EB',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 4,
@@ -4843,18 +4896,18 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 10,
-    backgroundColor: '#E2EEEC',
+    backgroundColor: '#DBEAFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   settingsQrTitle: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#114E4A',
+    color: '#1D4ED8',
   },
   settingsQrSub: {
     fontSize: 11,
-    color: '#176560',
+    color: '#2563EB',
     marginTop: 2,
     fontWeight: '600',
   },
@@ -4942,23 +4995,23 @@ const styles = StyleSheet.create({
   timelineObjectiveBox: {
     marginTop: 10,
     padding: 10,
-    backgroundColor: '#FAF6ED',
+    backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#FAF6ED',
+    borderColor: '#FFFBEB',
     borderRadius: 8,
     borderLeftWidth: 3,
-    borderLeftColor: '#865B18',
+    borderLeftColor: '#B45309',
   },
   timelineObjectiveLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#865B18',
+    color: '#B45309',
     letterSpacing: 0.1,
     marginBottom: 2,
   },
   timelineObjectiveVal: {
     fontSize: 12,
-    color: '#865B18',
+    color: '#B45309',
     fontWeight: '600',
     lineHeight: 17,
   },

@@ -104,11 +104,12 @@ async function main() {
       await report('Sample records already present, nothing added');
     } else {
       await report('Before');
-      const users = await User.find({ active: { $ne: false } }).select('name role').lean();
+      const users = await User.find({ active: { $ne: false } }).select('name role passwordVersion').lean();
       const owner = users.find((u) => u.role === 'owner') || users[0];
       const staff = users.filter((u) => !['owner', 'admin', 'superadmin'].includes(u.role));
       const salespeople = (staff.length ? staff : users).map((u) => u.name);
-      const token = owner ? jwt.sign({ id: owner._id }, process.env.JWT_SECRET || 'fallback_secret', { expiresIn: '5m' }) : '';
+      const { getJwtSecret } = backend('src/utils/secrets');
+      const token = owner ? jwt.sign({ id: owner._id, pv: owner.passwordVersion || 0 }, getJwtSecret(), { expiresIn: '5m' }) : '';
 
       const server = http.createServer(backend('src/app'));
       await new Promise((r) => server.listen(0, '127.0.0.1', r));

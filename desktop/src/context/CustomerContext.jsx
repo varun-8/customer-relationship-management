@@ -1,12 +1,15 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
 import { useToast } from './ToastContext';
+import { useAuth } from './AuthContext';
 import { useVisiblePolling } from '../hooks/useVisiblePolling';
 
 const CustomerContext = createContext(null);
 
 export const CustomerProvider = ({ children }) => {
   const toast = useToast();
+  const { user } = useAuth();
+  const userId = user?._id || null;
   const [activeForm, setActiveForm] = useState(null);
   const [customers, setCustomers] = useState([]);
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 10, pages: 1 });
@@ -129,21 +132,32 @@ export const CustomerProvider = ({ children }) => {
   }, [fetchCustomers, fetchActiveForm, fetchSequenceConfig, fetchFollowupCounts]);
 
   useEffect(() => {
+    if (!userId) {
+      // signed out: keep nothing of the previous person's data around
+      setCustomers([]);
+      setSelectedCustomer(null);
+      setActiveForm(null);
+      setSequenceConfig(null);
+      setCustomerSummary(null);
+      setFetchError(null);
+      setFollowupCounts({ today: 0, upcoming: 0, overdue: 0, hot: 0, total: 0 });
+      return;
+    }
     fetchActiveForm();
     fetchSequenceConfig();
     fetchFollowupCounts();
-  }, [fetchActiveForm, fetchSequenceConfig, fetchFollowupCounts]);
+  }, [userId, fetchActiveForm, fetchSequenceConfig, fetchFollowupCounts]);
 
   useEffect(() => {
-    fetchCustomers();
+    if (userId) fetchCustomers();
     return () => clearTimeout(retryTimeoutRef.current);
-  }, [fetchCustomers]);
+  }, [userId, fetchCustomers]);
 
   // Real-time automatic synchronization: poll every 5 seconds so mobile phone additions/updates and follow-up counts appear instantly on desktop
   useVisiblePolling(
-    () => Promise.allSettled([fetchCustomers(true, true), fetchFollowupCounts()]),
+    () => (userId ? Promise.allSettled([fetchCustomers(true, true), fetchFollowupCounts()]) : null),
     12000,
-    [fetchCustomers, fetchFollowupCounts]
+    [userId, fetchCustomers, fetchFollowupCounts]
   );
 
   const createCustomer = async (data, notes = '') => {

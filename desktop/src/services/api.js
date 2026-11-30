@@ -46,8 +46,8 @@ const request = async (endpoint, options = {}) => {
     });
     clearTimeout(timeoutId);
 
-    // If 401 Unauthorized, purge invalid token and notify auth state
-    if (res.status === 401 && !options.skipAuth) {
+    // 401 on a request that was signed in: the sign-in is no longer valid (expired, password changed, account off)
+    if (res.status === 401 && !options.skipAuth && finalHeaders.Authorization) {
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem('vasantham_crm_token');
       }
@@ -185,6 +185,17 @@ export const api = {
     });
     const query = new URLSearchParams(cleanParams).toString();
     return request(`/customers${query ? `?${query}` : ''}`);
+  },
+
+  /** Every customer, however many there are (the server hands them out 500 at a time). */
+  async getAllCustomers(params = {}) {
+    const all = [];
+    for (let page = 1; ; page += 1) {
+      const res = await this.getCustomers({ ...params, page, limit: 500, summary: 0 });
+      if (!res?.success || !Array.isArray(res.data)) throw new Error(res?.message || 'Could not load the customer list');
+      all.push(...res.data);
+      if (page >= (res.pagination?.pages || 1)) return { success: true, data: all, pagination: res.pagination };
+    }
   },
 
   async getCustomerById(id) {
@@ -376,10 +387,16 @@ export const api = {
   },
 
   async updateUser(id, userData) {
-    return request(`/users/${id}`, {
+    const res = await request(`/users/${id}`, {
       method: 'PUT',
       body: JSON.stringify(userData),
     });
+    // changing your own password returns a new sign-in for this device (all others are signed out)
+    if (res?.token) {
+      localStorage.setItem('vasantham_crm_token', res.token);
+      window.dispatchEvent(new CustomEvent('vasantham_password_changed'));
+    }
+    return res;
   },
 
   async deleteUser(id) {
@@ -412,18 +429,6 @@ export const api = {
     });
   },
 
-  // Showroom Branding & Logo Config
-  async getBranding() {
-    return request('/branding');
-  },
-
-  async updateBranding(brandingData) {
-    return request('/branding', {
-      method: 'PUT',
-      body: JSON.stringify(brandingData),
-    });
-  },
-
   // Daily Auto-Backup & Retention Policy APIs
   async getBackupConfig() {
     return request('/backup/config');
@@ -441,6 +446,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ force }),
     });
+  },
+
+  // the complete backup, built by the server (all customers, lost sales, KPI history, forms, targets)
+  async exportBackup() {
+    return request('/backup/export', { timeout: 120000 });
   },
 
   async restoreBackup(backupData) {

@@ -6,6 +6,13 @@ const User = require('../models/User');
 const CustomerForm = require('../models/CustomerForm');
 const { DEFAULT_INITIAL_FIELDS } = require('../controllers/formController');
 
+if (require.main === module && !process.argv.includes('--yes-delete-everything')) {
+  console.error('This script DELETES ALL users and customers before adding samples.');
+  console.error('To add demo records safely use:  node scripts/sample-data.js add');
+  console.error('To really wipe and reseed, run it again with --yes-delete-everything');
+  process.exit(1);
+}
+
 const sampleCustomers = [
   {
     customerId: 'CUS-000001',

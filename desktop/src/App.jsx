@@ -280,7 +280,8 @@ const MainAppContent = () => {
 
   const headerInfo = getHeaderInfo();
 
-  if (initialLoading || authLoading) {
+  // only while the app starts: showing it during a sign-in attempt would reset the sign-in form and lose its error
+  if (initialLoading) {
     return (
       <AppLoadingScreen
         statusMessage={
@@ -325,6 +326,22 @@ const MainAppContent = () => {
           showTargetPill={isOwner}
           onOpenDashboard={() => setActiveTab('dashboard')}
         />
+
+        {user.usesDefaultPassword && (
+          <div className="password-warning" role="alert">
+            <span>
+              <strong>Change your password.</strong> This account uses a password that is built into the app, so others may know it.
+              Your new password will apply to the phone app too.
+            </span>
+            {canAccess('employees') ? (
+              <button type="button" onClick={() => setActiveTab('employees')}>
+                Open Employees
+              </button>
+            ) : (
+              <span>Ask the owner to change it.</span>
+            )}
+          </div>
+        )}
 
         <div className="app-content" ref={contentRef}>
           <div key={`${activeTab}-${refreshKey}`} className="tab-view-transition workspace-section">

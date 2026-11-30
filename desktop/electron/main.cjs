@@ -365,8 +365,9 @@ async function startEmbeddedBackend() {
   log(`🚀 [Backend API] Launching Express server from: ${backendServerPath}`);
   process.env.MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/vasantham_crm';
   process.env.PORT = process.env.PORT || '5000';
-  process.env.JWT_SECRET = process.env.JWT_SECRET || 'vasantham_jwt_secret_key_2026';
-  process.env.DEV_KEY = process.env.DEV_KEY || 'vasantham_dev_secret_wipe_key_2026';
+  // No built-in secrets: unless backend/.env provides a private JWT_SECRET, each installation creates its own
+  // login key once and keeps it with the app's data
+  process.env.JWT_SECRET_FILE = process.env.JWT_SECRET_FILE || path.join(app.getPath('userData'), 'login-key');
 
   const backendCwd = path.dirname(path.dirname(backendServerPath));
 
@@ -497,7 +498,6 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      webSecurity: false,
       spellcheck: false,
       backgroundThrottling: true,
     },
