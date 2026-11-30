@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { CameraView, Camera } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { apiClient } from '../../api/client';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -40,6 +40,7 @@ export const MobileQrScannerModal = ({
   onClose,
   onConnected,
   isMainScreen = false,
+  autoStatus = null,
 }) => {
   const [hasPermission, setHasPermission] = useState(null);
   const [cameraReady, setCameraReady] = useState(false);
@@ -103,13 +104,13 @@ export const MobileQrScannerModal = ({
             toValue: 1.025,
             duration: 1200,
             easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: true, isInteraction: false,
           }),
           Animated.timing(cornerPulseAnim, {
             toValue: 1,
             duration: 1200,
             easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: true, isInteraction: false,
           }),
         ])
       );
@@ -127,13 +128,13 @@ export const MobileQrScannerModal = ({
             toValue: 1,
             duration: 1900,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: true,
+            useNativeDriver: true, isInteraction: false,
           }),
           Animated.timing(scanLaserAnim, {
             toValue: 0,
             duration: 1900,
             easing: Easing.inOut(Easing.quad),
-            useNativeDriver: true,
+            useNativeDriver: true, isInteraction: false,
           }),
         ])
       );
@@ -347,7 +348,7 @@ export const MobileQrScannerModal = ({
         <View style={styles.fallbackBox}>
           <View style={styles.fallbackCard}>
             <View style={styles.permissionBadge}>
-              <Ionicons name="camera-outline" size={32} color="#0F766E" />
+              <Ionicons name="camera-outline" size={32} color="#176560" />
             </View>
             <Text style={styles.fallbackTitle}>Camera Access Required</Text>
             <Text style={styles.fallbackDesc}>
@@ -380,8 +381,8 @@ export const MobileQrScannerModal = ({
               onPress={() => handleManualConnect(quickHost)}
               activeOpacity={0.85}
             >
-              <Ionicons name="flash-outline" size={16} color="#0F766E" style={{ marginRight: 6 }} />
-              <Text style={[styles.secondaryActionBtnText, { color: '#0F766E' }]}>
+              <Ionicons name="flash-outline" size={16} color="#176560" style={{ marginRight: 6 }} />
+              <Text style={[styles.secondaryActionBtnText, { color: '#176560' }]}>
                 Direct Connect ({quickHost.replace(/^https?:\/\//, '').replace(/\/api$/, '')})
               </Text>
             </TouchableOpacity>
@@ -391,7 +392,7 @@ export const MobileQrScannerModal = ({
         <View style={styles.fallbackBox}>
           <View style={styles.fallbackCard}>
             <View style={styles.permissionBadge}>
-              <Ionicons name="alert-circle-outline" size={32} color="#0F766E" />
+              <Ionicons name="alert-circle-outline" size={32} color="#176560" />
             </View>
             <Text style={styles.fallbackTitle}>Camera Preview Unavailable</Text>
             <Text style={styles.fallbackDesc}>{cameraError}</Text>
@@ -414,8 +415,8 @@ export const MobileQrScannerModal = ({
               onPress={() => handleManualConnect(quickHost)}
               activeOpacity={0.85}
             >
-              <Ionicons name="flash-outline" size={16} color="#0F766E" style={{ marginRight: 6 }} />
-              <Text style={[styles.secondaryActionBtnText, { color: '#0F766E' }]}>
+              <Ionicons name="flash-outline" size={16} color="#176560" style={{ marginRight: 6 }} />
+              <Text style={[styles.secondaryActionBtnText, { color: '#176560' }]}>
                 Direct Connect ({quickHost.replace(/^https?:\/\//, '').replace(/\/api$/, '')})
               </Text>
             </TouchableOpacity>
@@ -448,7 +449,7 @@ export const MobileQrScannerModal = ({
                   styles.viewfinderFrame,
                   {
                     transform: [{ scale: cornerPulseAnim }],
-                    borderColor: scanned ? '#059669' : 'rgba(255, 255, 255, 0.25)',
+                    borderColor: scanned ? '#176560' : 'rgba(255, 255, 255, 0.25)',
                   },
                 ]}
               >
@@ -480,7 +481,7 @@ export const MobileQrScannerModal = ({
                     ]}
                   >
                     <LinearGradient
-                      colors={['transparent', 'rgba(15, 118, 110, 0.85)', '#0F766E', 'rgba(15, 118, 110, 0.85)', 'transparent']}
+                      colors={['transparent', 'rgba(23, 101, 96, 0.85)', '#176560', 'rgba(23, 101, 96, 0.85)', 'transparent']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={styles.laserGradient}
@@ -499,7 +500,7 @@ export const MobileQrScannerModal = ({
                       },
                     ]}
                   >
-                    <Ionicons name="checkmark-sharp" size={38} color="#059669" />
+                    <Ionicons name="checkmark-sharp" size={38} color="#176560" />
                   </Animated.View>
                 )}
               </Animated.View>
@@ -513,7 +514,7 @@ export const MobileQrScannerModal = ({
                 <Ionicons
                   name={scanned ? 'checkmark-circle' : 'qr-code-outline'}
                   size={16}
-                  color={scanned ? '#059669' : '#0F766E'}
+                  color={scanned ? '#176560' : '#176560'}
                   style={{ marginRight: 7 }}
                 />
                 <Text style={[styles.guidanceText, scanned && styles.guidanceTextSuccess]}>
@@ -540,13 +541,13 @@ export const MobileQrScannerModal = ({
             </TouchableOpacity>
           ) : (
             <View style={styles.brandBadgeIcon}>
-              <Ionicons name="scan-outline" size={18} color="#0F766E" />
+              <Ionicons name="scan-outline" size={18} color="#176560" />
             </View>
           )}
 
           {/* Central Live HUD Indicator */}
           <View style={styles.centerHudBadge}>
-            <View style={[styles.hudDot, scanned && { backgroundColor: '#059669' }]} />
+            <View style={[styles.hudDot, scanned && { backgroundColor: '#176560' }]} />
             <Text style={styles.hudBadgeText}>SCAN WORKSTATION QR</Text>
           </View>
 
@@ -566,10 +567,22 @@ export const MobileQrScannerModal = ({
         </View>
       </View>
 
+      {/* Automatic search running in the background: no tap needed */}
+      {isMainScreen && !connecting && !autoDetecting && autoStatus?.message ? (
+        <View style={styles.connectingToast} accessibilityLiveRegion="polite">
+          {autoStatus.searching ? (
+            <ActivityIndicator size="small" color="#176560" style={{ marginRight: 10 }} />
+          ) : (
+            <Ionicons name="wifi" size={16} color="#176560" style={{ marginRight: 8 }} />
+          )}
+          <Text style={[styles.connectingToastText, { flexShrink: 1 }]}>{autoStatus.message}</Text>
+        </View>
+      ) : null}
+
       {/* Connecting Notification Pill */}
       {(connecting || autoDetecting) && (
         <View style={styles.connectingToast}>
-          <ActivityIndicator size="small" color="#0F766E" style={{ marginRight: 10 }} />
+          <ActivityIndicator size="small" color="#176560" style={{ marginRight: 10 }} />
           <Text style={styles.connectingToastText}>
             {statusMessage || 'Connecting to workstation...'}
           </Text>
@@ -586,7 +599,7 @@ export const MobileQrScannerModal = ({
             <View style={styles.manualInputDeck}>
               <View style={styles.manualHeaderRow}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Ionicons name="desktop-outline" size={15} color="#0F766E" />
+                  <Ionicons name="desktop-outline" size={15} color="#176560" />
                   <Text style={styles.manualTitle}>WORKSTATION API ADDRESS</Text>
                 </View>
                 <TouchableOpacity
@@ -723,16 +736,16 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 20,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
   fallbackTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     marginBottom: 8,
     textAlign: 'center',
@@ -746,7 +759,7 @@ const styles = StyleSheet.create({
     marginBottom: 22,
   },
   primaryActionBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     paddingVertical: 13,
     paddingHorizontal: 20,
     borderRadius: 12,
@@ -755,7 +768,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -822,10 +835,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 28,
     height: 28,
-    borderColor: '#0F766E',
+    borderColor: '#176560',
   },
   bracketSuccess: {
-    borderColor: '#059669',
+    borderColor: '#176560',
   },
   bTopLeft: {
     top: -1.5,
@@ -875,7 +888,7 @@ const styles = StyleSheet.create({
     right: 0,
     height: 2.5,
     alignItems: 'center',
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.7,
     shadowRadius: 6,
@@ -892,10 +905,10 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    borderColor: '#059669',
+    borderColor: '#176560',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#059669',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 10,
@@ -917,8 +930,8 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   guidancePillSuccess: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#CDE2DF',
   },
   guidanceText: {
     fontSize: 12.5,
@@ -927,8 +940,8 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   guidanceTextSuccess: {
-    color: '#059669',
-    fontWeight: '800',
+    color: '#176560',
+    fontWeight: '700',
   },
   floatingTopBar: {
     position: 'absolute',
@@ -962,13 +975,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   circleActionBtnActive: {
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
   },
   brandBadgeIcon: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -982,11 +995,11 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
   },
   hudBadgeText: {
     fontSize: 11.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: 0.6,
   },
@@ -1042,8 +1055,8 @@ const styles = StyleSheet.create({
   quickPairHeroBtn: {
     borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: '#0F766E',
-    shadowColor: '#0F766E',
+    backgroundColor: '#176560',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -1091,7 +1104,7 @@ const styles = StyleSheet.create({
   },
   manualTitle: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#64748B',
     letterSpacing: 0.5,
   },
@@ -1112,12 +1125,12 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   manualConnectBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.18,
     shadowRadius: 5,

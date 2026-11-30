@@ -465,6 +465,16 @@ The phone talks **directly to the desktop PC over your local Wi-Fi / LAN** (no i
    ```
 4. **VPNs are off** on the PC and the phone while pairing (they hide the local network).
 
+### Automatic connection
+When the PC and phone are on the same network, the app finds the desktop by itself. No QR scan or IP address is needed.
+
+- It tries the saved address first, then every address on the phone's own network range (`x.x.x.1` to `x.x.x.254`).
+- It keeps trying while it is not connected or shows **Offline**, and again when you reopen the app or change Wi-Fi. This covers a PC whose IP address changed.
+- After pairing, it only reconnects to that same PC (each desktop reports an ID at `/api/health`). To move to another PC, scan its QR code or tap **Auto-Detect**.
+- After you choose **Disconnect**, it stays disconnected until you pair or search again.
+
+Automatic search cannot cross network ranges, and routers or guest Wi-Fi with *AP / client isolation* block phone-to-PC traffic altogether.
+
 ### Pair the phone
 1. In the **desktop app**, open **Mobile App Scanner** (Pair Mobile). A QR code appears.
 2. Open the **mobile app** → **Scan QR Code** and scan it. The phone stores the server address and signs in.

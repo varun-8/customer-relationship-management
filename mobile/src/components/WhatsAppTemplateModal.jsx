@@ -5,9 +5,13 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Linking,
   ScrollView,
 } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { openWhatsAppChat } from '../utils/contact';
+import { accents } from '../theme/accents';
+
+const TEMPLATE_ACCENTS = { quote: 'blue', greeting: 'teal', order: 'green', location: 'amber' };
 
 export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) => {
   if (!visible || !customer) return null;
@@ -16,9 +20,7 @@ export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) 
     ? Object.fromEntries(customer.data)
     : (customer.data || customer);
 
-  const phone = data.phone || customer.phone || '';
-  const cleanPhone = String(phone).replace(/[^0-9]/g, '');
-  const formattedPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+  const phone = data.phone || data.mobilePhone || customer.phone || '';
   const name = data.customerName || customer.customerName || 'Valued Customer';
   const customerId = customer.customerId || data.customerId || '';
   const req = data.requirement || customer.requirement || '';
@@ -28,49 +30,39 @@ export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) 
 
   const sendWhatsAppMessage = (messageText) => {
     onClose();
-    const url = `whatsapp://send?phone=${formattedPhone}&text=${encodeURIComponent(messageText)}`;
-    Linking.canOpenURL(url)
-      .then((supported) => {
-        if (supported) Linking.openURL(url);
-        else Linking.openURL(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(messageText)}`);
-      })
-      .catch(() => Linking.openURL(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(messageText)}`));
+    openWhatsAppChat(phone, messageText);
   };
 
   const templates = [
     {
       id: 'quote',
-      title: '📋 Full Quotation Summary',
+      title: 'Full Quotation Summary',
+      icon: 'receipt-outline',
       description: 'Complete quote details, requirements & pricing breakdown',
-      color: '#2563EB',
-      bg: '#EFF6FF',
       getMessage: () =>
         `🏛️ *${brandName}*\n✨ _${tagline}_\n\nDear *${name}*${customerId ? ` (Ref: #${customerId})` : ''},\n\nThank you for visiting *${brandName}*!\n${req ? `📌 *Requirement:* ${req}\n` : ''}${quoteVal ? `💰 *Quotation Total:* ₹${Number(quoteVal).toLocaleString('en-IN')}\n` : ''}\nWe invite you to visit our live showroom displays. Feel free to reply here for catalogue links or sample requests.\n\nWarm regards,\n*${brandName} Team*`,
     },
     {
       id: 'greeting',
-      title: '👋 Showroom Follow-up & Greeting',
+      title: 'Showroom Follow-up & Greeting',
+      icon: 'chatbubble-outline',
       description: 'Polite reminder and invitation to showroom',
-      color: '#059669',
-      bg: '#ECFDF5',
       getMessage: () =>
         `Hello *${name}*! 👋\n\nGreetings from *${brandName}* (${tagline}).\n\nWe wanted to check if you have any questions regarding your tile and sanitary requirements. Our showroom has new arrivals and premium mockups ready for you to explore!\n\nPlease let us know when you would like to visit.\n\nBest regards,\n*${brandName}*`,
     },
     {
       id: 'order',
-      title: '🎉 Order Confirmation & Receipt',
+      title: 'Order Confirmation & Receipt',
+      icon: 'checkmark-circle-outline',
       description: 'Congratulations note on booking the materials',
-      color: '#7C3AED',
-      bg: '#F5F3FF',
       getMessage: () =>
         `🎉 *Order Confirmed - ${brandName}*\n\nDear *${name}*,\n\nWe are delighted to confirm your order${quoteVal ? ` of *₹${Number(quoteVal).toLocaleString('en-IN')}*` : ''}!\n\nThank you for choosing ${brandName}. Our dispatch team is preparing your materials with utmost care.\n\nWarm regards,\n*${brandName} Management*`,
     },
     {
       id: 'location',
-      title: '📍 Showroom Location & Visiting Hours',
+      title: 'Showroom Location & Visiting Hours',
+      icon: 'location-outline',
       description: 'Share Google Maps directions and store contact info',
-      color: '#D97706',
-      bg: '#FFFBEB',
       getMessage: () =>
         `📍 *Visit ${brandName}*\n\nDear *${name}*,\n\nOur showroom is open from *9:00 AM to 9:00 PM* (Monday to Sunday).\n\nExperience live kitchen & bathroom mockup displays, imported tiles, and luxury sanitary wares.\n\n📞 Call us for assistance anytime.\n*${brandName}*`,
     },
@@ -87,7 +79,7 @@ export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) 
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Send WhatsApp Message</Text>
-              <Text style={styles.subtitle} numberOfLines={1}>
+              <Text style={styles.subtitle} numberOfLines={2}>
                 To: {name} ({phone})
               </Text>
             </View>
@@ -101,15 +93,18 @@ export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) 
             {templates.map((tpl) => (
               <TouchableOpacity
                 key={tpl.id}
-                style={[styles.templateCard, { backgroundColor: tpl.bg, borderColor: `${tpl.color}40` }]}
+                style={styles.templateCard}
                 activeOpacity={0.75}
                 onPress={() => sendWhatsAppMessage(tpl.getMessage())}
               >
-                <View style={styles.templateHeader}>
-                  <Text style={[styles.templateTitle, { color: tpl.color }]}>{tpl.title}</Text>
-                  <Text style={styles.sendArrow}>→</Text>
+                <View style={[styles.templateIcon, { backgroundColor: (accents[TEMPLATE_ACCENTS[tpl.id]] || accents.teal).soft }]}>
+                  <Ionicons name={tpl.icon} size={19} color={(accents[TEMPLATE_ACCENTS[tpl.id]] || accents.teal).strong} />
                 </View>
-                <Text style={styles.templateDesc}>{tpl.description}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.templateTitle}>{tpl.title}</Text>
+                  <Text style={styles.templateDesc}>{tpl.description}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={17} color="#94A3B8" />
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -155,13 +150,13 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: '#F1F7F6',
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
   },
   subtitle: {
@@ -180,16 +175,29 @@ const styles = StyleSheet.create({
   },
   closeBtnText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#64748B',
   },
   list: {
     marginBottom: 12,
   },
+  templateIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: '#F1F7F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   templateCard: {
-    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
   },
   templateHeader: {
     flexDirection: 'row',
@@ -198,12 +206,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   templateTitle: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 2,
   },
   sendArrow: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#64748B',
   },
   templateDesc: {
@@ -221,7 +231,7 @@ const styles = StyleSheet.create({
   },
   cancelBtnText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#64748B',
   },
 });

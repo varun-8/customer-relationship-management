@@ -10,7 +10,7 @@ import {
   Easing,
   Platform,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { toLocalDateStr } from '../../utils/date';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -27,7 +27,7 @@ export function MobileCalendarModal({
   onSelect,
   onClose,
   title = 'Select Date',
-  accentColor = '#0F766E',
+  accentColor = '#176560',
 }) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 16.5,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   },
   presetChipText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#475569',
   },
   monthNav: {
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
   },
   monthLabel: {
     fontSize: 14.5,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
   },
   dayNamesRow: {
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     width: 36,
     textAlign: 'center',
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#94A3B8',
   },
   dayNameWeekend: {
@@ -389,11 +389,11 @@ const styles = StyleSheet.create({
   },
   cellToday: {
     borderWidth: 1.5,
-    borderColor: '#0F766E',
-    backgroundColor: '#F0FDFA',
+    borderColor: '#176560',
+    backgroundColor: '#F1F7F6',
   },
   cellSelected: {
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,
@@ -402,14 +402,14 @@ const styles = StyleSheet.create({
   cellText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#0F172A',
   },
   cellTextToday: {
-    fontWeight: '900',
+    fontWeight: '700',
   },
   cellTextSelected: {
     color: '#FFFFFF',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   footerSelectedRow: {
     flexDirection: 'row',
@@ -427,6 +427,6 @@ const styles = StyleSheet.create({
   },
   footerSelectedValue: {
     fontSize: 12.5,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

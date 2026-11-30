@@ -2,6 +2,18 @@ const CustomerForm = require('../models/CustomerForm');
 const User = require('../models/User');
 
 // Helper: Sanitize field label (strip corrupted currency symbols and emojis)
+// A field "name" is the key its value is stored under, so it must be unique within a form. Older data can contain
+// repeats; keep the first of each so desktop and mobile always render exactly the same list.
+const dedupeByName = (fields = []) => {
+  const seen = new Set();
+  return fields.filter((f) => {
+    const key = String((f && f.name) || '').trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 const sanitizeLabel = (str) => {
   if (!str) return '';
   return String(str)
@@ -418,7 +430,7 @@ const getActiveForm = async (req, res) => {
       }));
 
     const formObj = activeForm.toObject ? activeForm.toObject() : JSON.parse(JSON.stringify(activeForm));
-    formObj.fields = (formObj.fields || []).map((f) => {
+    formObj.fields = dedupeByName(formObj.fields || []).map((f) => {
       const updated = { ...f };
       if (updated.label) {
         updated.label = sanitizeLabel(updated.label);
@@ -462,7 +474,7 @@ const getDraftForm = async (req, res) => {
 
     const draftObj = draftForm.toObject ? draftForm.toObject() : JSON.parse(JSON.stringify(draftForm));
     draftObj.fields.sort((a, b) => a.order - b.order);
-    draftObj.fields = (draftObj.fields || []).map((f) => ({
+    draftObj.fields = dedupeByName(draftObj.fields || []).map((f) => ({
       ...f,
       label: sanitizeLabel(f.label),
     }));
@@ -550,7 +562,7 @@ const publishForm = async (req, res) => {
       name: draftForm.name || `Customer Form v${nextVersion}`,
       version: nextVersion,
       status: 'published',
-      fields: draftForm.fields,
+      fields: dedupeByName(draftForm.fields),
       publishedBy: req.user?._id,
       publishedAt: new Date(),
       changelog: changelog || `Published version ${nextVersion}`,
@@ -593,6 +605,11 @@ const addField = async (req, res) => {
 
     // Generate unique field ID if missing
     const fieldId = fieldData.id || `field_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+    const wanted = String(fieldData.name).trim().toLowerCase();
+    if (draftForm.fields.some((f) => String(f.name || '').trim().toLowerCase() === wanted)) {
+      return res.status(409).json({ success: false, message: `A field named "${fieldData.name}" already exists in this form.` });
+    }
+
     const newOrder = draftForm.fields.length;
 
     const newField = {

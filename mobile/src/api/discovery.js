@@ -1,0 +1,137 @@
+// Finds the desktop CRM on the local network. No React Native imports, so it can be tested with plain Node.
+
+const SERVICE_PATTERN = /crm backend/i;
+export const DEFAULT_PORT = 5000;
+
+// Only used when the phone cannot tell us its own address
+const COMMON_SUBNETS = ['192.168.1', '192.168.0', '192.168.29', '192.168.43', '192.168.137', '10.0.0', '172.20.10'];
+
+export const normalizeApiBase = (url) => {
+  const clean = String(url || '').trim().replace(/\/+$/, '');
+  if (!clean) return '';
+  return clean.endsWith('/api') ? clean : `${clean}/api`;
+};
+
+export const isPrivateIPv4 = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d/.test(String(ip || ''));
+
+const lanAddressOf = (url) => {
+  const match = /^https?:\/\/(\d+\.\d+\.\d+)\.(\d+)(?::|\/|$)/.exec(String(url || ''));
+  if (!match) return null;
+  const ip = `${match[1]}.${match[2]}`;
+  // 10.0.2.2 is the Android emulator's alias for its host, not a real network to scan
+  return isPrivateIPv4(ip) && match[1] !== '10.0.2' ? { prefix: match[1], last: Number(match[2]) } : null;
+};
+
+/** Returns { host, serverId, data } only when the address really is our CRM server. */
+export async function probe(base, { timeoutMs = 1500, fetchImpl } = {}) {
+  const doFetch = fetchImpl || fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await doFetch(`${base}/health`, { signal: controller.signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!SERVICE_PATTERN.test(String(data?.service || ''))) return null;
+    return { host: base, serverId: data.serverId || null, data };
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Once the phone has paired with one desktop, automatic search must not hop to a different one
+ * (for example a second PC running the CRM). Older servers send no id, so for them only the saved address counts.
+ */
+export const isSameServer = (hit, pinnedId, storedHost) =>
+  !pinnedId || hit.serverId === pinnedId || (!hit.serverId && hit.host === storedHost);
+
+/** Probes many addresses a few at a time and resolves on the FIRST good answer (never waits for dead ones). */
+export function raceHosts(urls, { concurrency = 40, timeoutMs = 1500, accept, probeImpl = probe, shouldStop } = {}) {
+  return new Promise((resolve) => {
+    let next = 0;
+    let active = 0;
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      resolve(result);
+    };
+    const pump = () => {
+      if (done) return;
+      if (shouldStop && shouldStop()) {
+        finish(null);
+        return;
+      }
+      while (active < concurrency && next < urls.length) {
+        const url = urls[next];
+        next += 1;
+        active += 1;
+        probeImpl(url, { timeoutMs })
+          .catch(() => null)
+          .then((hit) => {
+            active -= 1;
+            if (hit && (!accept || accept(hit))) finish(hit);
+            else pump();
+          });
+      }
+      if (active === 0 && next >= urls.length) finish(null);
+    };
+    pump();
+  });
+}
+
+/** All 254 addresses of a /24, likeliest first: previously used ones, then those numerically closest to the phone. */
+export const subnetUrls = (prefix, { port = DEFAULT_PORT, priority = [], around = 1, skip } = {}) => {
+  const all = Array.from({ length: 254 }, (_, i) => i + 1).filter((n) => n !== skip);
+  const first = [...new Set(priority)].filter((n) => all.includes(n));
+  const rest = all.filter((n) => !first.includes(n)).sort((a, b) => Math.abs(a - around) - Math.abs(b - around) || a - b);
+  return [...first, ...rest].map((n) => `http://${prefix}.${n}:${port}/api`);
+};
+
+export async function discoverServer({
+  storedHost,
+  extraHosts = [],
+  pinnedId = null,
+  deviceIp = null,
+  port = DEFAULT_PORT,
+  fullScan = true,
+  onProgress,
+  shouldStop,
+  probeImpl = probe,
+} = {}) {
+  const accept = (hit) => isSameServer(hit, pinnedId, storedHost);
+
+  // 1. Addresses we already know about: instant when nothing has changed
+  const known = [...new Set([storedHost, ...extraHosts].map(normalizeApiBase).filter(Boolean))];
+  if (known.length > 0) {
+    const hit = await raceHosts(known, { concurrency: known.length, timeoutMs: 3000, accept, probeImpl, shouldStop });
+    if (hit) return hit;
+  }
+  if (!fullScan) return null;
+
+  // 2. Search the whole network the phone is on (the PC's address may have changed)
+  const remembered = known.map(lanAddressOf).filter(Boolean);
+  let prefixes;
+  let around = 1;
+  let own;
+  if (isPrivateIPv4(deviceIp)) {
+    const parts = deviceIp.split('.');
+    prefixes = [parts.slice(0, 3).join('.')];
+    own = Number(parts[3]);
+    around = own;
+  } else {
+    prefixes = [...new Set([...remembered.map((r) => r.prefix), ...COMMON_SUBNETS])];
+  }
+
+  for (const prefix of prefixes) {
+    if (shouldStop && shouldStop()) return null;
+    if (onProgress) onProgress(`Searching your network (${prefix}.x)…`);
+    const priority = remembered.map((r) => r.last);
+    const urls = subnetUrls(prefix, { port, priority, around, skip: own });
+    const hit = await raceHosts(urls, { concurrency: 40, timeoutMs: 1500, accept, probeImpl, shouldStop });
+    if (hit) return hit;
+  }
+  return null;
+}

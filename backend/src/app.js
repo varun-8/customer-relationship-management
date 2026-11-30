@@ -38,6 +38,13 @@ if (process.env.NODE_ENV !== 'production') {
   });
 }
 
+// Stable per-PC id (a hash, not the computer name) so a paired phone reconnects to this desktop, not another one
+const SERVER_ID = require('crypto')
+  .createHash('sha256')
+  .update(`${require('os').hostname()}|vasantham-crm`)
+  .digest('hex')
+  .slice(0, 16);
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   const mongoose = require('mongoose');
@@ -45,6 +52,7 @@ app.get('/api/health', (req, res) => {
     status: 'online',
     online: true,
     version: APP_VERSION,
+    serverId: SERVER_ID,
     dbConnected: mongoose.connection.readyState === 1,
     service: 'Vasantham Tiles & Sanitary Wares CRM Backend',
     timestamp: new Date(),

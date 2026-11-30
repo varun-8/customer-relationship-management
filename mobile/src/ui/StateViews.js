@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button } from './Button';
 import { colors, radius, tone } from './tokens';
 
@@ -55,7 +55,7 @@ export const InlineNotice = React.memo(function InlineNotice({ type = 'error', m
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', paddingVertical: 48, paddingHorizontal: 28 },
   iconCircle: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  title: { fontSize: 17, fontWeight: '800', color: colors.text, letterSpacing: -0.3, textAlign: 'center' },
+  title: { fontSize: 17, fontWeight: '700', color: colors.text, letterSpacing: -0.3, textAlign: 'center' },
   message: { fontSize: 13, color: colors.textMuted, lineHeight: 19, textAlign: 'center', marginTop: 6, maxWidth: 300 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 18, flexWrap: 'wrap', justifyContent: 'center' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: radius.md, padding: 12, marginBottom: 12 },

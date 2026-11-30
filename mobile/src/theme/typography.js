@@ -20,14 +20,14 @@ export const typography = {
   displayLarge: {
     fontFamily: fontHeading,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: -0.6,
     color: '#0F172A',
   },
   displayMedium: {
     fontFamily: fontHeading,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: -0.4,
     color: '#0F172A',
   },
@@ -36,21 +36,21 @@ export const typography = {
   headingLarge: {
     fontFamily: fontHeading,
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.3,
     color: '#0F172A',
   },
   headingMedium: {
     fontFamily: fontHeading,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.2,
     color: '#0F172A',
   },
   headingSmall: {
     fontFamily: fontHeading,
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.1,
     color: '#0F172A',
   },
@@ -59,7 +59,7 @@ export const typography = {
   metricHero: {
     fontFamily: fontHeading,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: -0.6,
     color: '#0F172A',
     fontVariant: ['tabular-nums'],
@@ -67,7 +67,7 @@ export const typography = {
   metricLarge: {
     fontFamily: fontHeading,
     fontSize: 19,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: -0.5,
     color: '#0F172A',
     fontVariant: ['tabular-nums'],
@@ -75,7 +75,7 @@ export const typography = {
   metricMedium: {
     fontFamily: fontHeading,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.4,
     color: '#0F172A',
     fontVariant: ['tabular-nums'],
@@ -84,8 +84,8 @@ export const typography = {
   // Micro Labels & Badges
   labelMicro: {
     fontFamily: fontHeading,
-    fontSize: 9.5,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
     letterSpacing: 0.7,
     textTransform: 'uppercase',
     color: '#64748B',

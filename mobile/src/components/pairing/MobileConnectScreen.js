@@ -12,7 +12,7 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { apiClient } from '../../api/client';
 
 export const MobileConnectScreen = ({ onConnected, onOpenQrScanner }) => {
@@ -100,7 +100,7 @@ export const MobileConnectScreen = ({ onConnected, onOpenQrScanner }) => {
           <View style={styles.heroCard}>
             <View style={styles.heroHeaderRow}>
               <View style={styles.iconCircle}>
-                <Ionicons name="desktop-outline" size={24} color="#0F766E" />
+                <Ionicons name="desktop-outline" size={24} color="#176560" />
               </View>
               <View style={styles.heroTextGroup}>
                 <View style={styles.appBadgeChip}>
@@ -158,7 +158,7 @@ export const MobileConnectScreen = ({ onConnected, onOpenQrScanner }) => {
               disabled={autoScanning || testing}
             >
               {autoScanning ? (
-                <ActivityIndicator size="small" color="#0F766E" style={{ marginRight: 8 }} />
+                <ActivityIndicator size="small" color="#176560" style={{ marginRight: 8 }} />
               ) : (
                 <Ionicons name="wifi-outline" size={17} color="#334155" style={{ marginRight: 8 }} />
               )}
@@ -225,7 +225,7 @@ export const MobileConnectScreen = ({ onConnected, onOpenQrScanner }) => {
           {/* Status Message Box */}
           {statusText ? (
             <View style={styles.statusBox}>
-              <ActivityIndicator size="small" color="#0F766E" style={{ marginRight: 8 }} />
+              <ActivityIndicator size="small" color="#176560" style={{ marginRight: 8 }} />
               <Text style={styles.statusText}>{statusText}</Text>
             </View>
           ) : null}
@@ -276,9 +276,9 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   appBadgeChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -296,23 +296,23 @@ const styles = StyleSheet.create({
     marginBottom: 5,
     gap: 5,
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
   },
   statusDot: {
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
   },
   appBadgeText: {
-    color: '#0F766E',
-    fontSize: 9.5,
-    fontWeight: '800',
+    color: '#176560',
+    fontSize: 10.5,
+    fontWeight: '700',
     letterSpacing: 0.4,
   },
   heroTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
@@ -336,9 +336,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   recommendedBadge: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -346,9 +346,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   recommendedBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#0F766E',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#176560',
     letterSpacing: 0.3,
   },
   cardHeaderRow: {
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 14.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   cardDesc: {
@@ -369,13 +369,13 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   scanBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     borderRadius: 12,
     paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -422,8 +422,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   inputLabel: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     color: '#64748B',
     marginBottom: 4,
     letterSpacing: 0.5,
@@ -440,13 +440,13 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   connectBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.18,
     shadowRadius: 5,
@@ -458,17 +458,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   statusBox: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderRadius: 12,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
   },
   statusText: {
-    color: '#0F766E',
+    color: '#176560',
     fontSize: 12.5,
     fontWeight: '700',
     flex: 1,
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
   },
   tipsTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#334155',
   },
   tipsText: {

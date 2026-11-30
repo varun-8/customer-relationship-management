@@ -621,57 +621,42 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {overdueFollowups.slice(0, PANEL_LIMIT).map((lead) => {
                     const waUrl = getWhatsAppUrl(lead.phone, lead);
+                    const name = String(lead.customerName || '').trim() || 'Unnamed customer';
+                    const rep = String(lead.salesperson || '').trim();
+                    const shortRep = rep.replace(/\s*\(.*?\)\s*/g, ' ').trim(); // "Karthik Raja (Showroom Executive)" -> "Karthik Raja"
+                    const value = safeNum(lead.quotationValue);
+                    const meta = [shortRep, lead.nextFollowUp ? `due ${shortDate(lead.nextFollowUp)}` : ''].filter(Boolean).join(' • ');
                     return (
-                      <div
-                        key={lead.customerId}
-                        style={{
-                          backgroundColor: isToneDown ? '#FFFFFF' : '#FFF5F5',
-                          borderRadius: isToneDown ? '6px' : '12px',
-                          border: isToneDown ? '1px solid #E2E8F0' : '1px solid #FECDD3',
-                          padding: isToneDown ? '8px 10px' : '10px 14px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '8px',
-                        }}
-                      >
+                      <div key={lead.customerId} className="dash-od-row">
                         <span className="dash-avatar" style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }} aria-hidden="true">
-                          {String(lead.customerName || '?').trim().charAt(0).toUpperCase()}
+                          {name.charAt(0).toUpperCase()}
                         </span>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span className="dash-ellipsis" style={{ fontWeight: '800', color: '#0F172A', fontSize: '12px' }}>
-                              {lead.customerName}
-                            </span>
-                            <span style={{ fontSize: '10px', fontWeight: '800', color: isToneDown ? '#0F172A' : '#DC2626', background: isToneDown ? '#F1F5F9' : '#FEE2E2', border: isToneDown ? '1px solid #CBD5E1' : 'none', padding: '1px 4px', borderRadius: '4px' }}>
-                              {lead.daysOverdue}d overdue
+                        <div className="dash-od-body">
+                          <div className="dash-od-line">
+                            <span className="dash-od-name dash-ellipsis" title={name}>{name}</span>
+                            <span className="dash-od-value" title={value > 0 ? `₹${value.toLocaleString('en-IN')}` : 'No quotation value yet'}>
+                              {value > 0 ? inrCompact(value) : '—'}
                             </span>
                           </div>
-                          <div className="dash-ellipsis" style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-                            Rep: {lead.salesperson} • ₹{(lead.quotationValue || 0).toLocaleString('en-IN')}
+                          <div className="dash-od-line">
+                            <div className="dash-od-info">
+                              <span className="dash-od-late">{lead.daysOverdue}d overdue</span>
+                              <span className="dash-od-meta dash-ellipsis" title={[rep, lead.nextFollowUp ? `due ${shortDate(lead.nextFollowUp)}` : ''].filter(Boolean).join(' • ')}>
+                                {meta}
+                              </span>
+                            </div>
+                            {lead.phone && (
+                              <div className="dash-od-actions">
+                                <a href={`tel:${lead.phone}`} className="dash-od-btn dash-od-call" title={`Call ${lead.phone}`} aria-label={`Call ${name}`}>
+                                  <Phone size={13} />
+                                </a>
+                                <a href={waUrl} target="_blank" rel="noopener noreferrer" className="dash-od-btn dash-od-wa" title="WhatsApp Sales Outreach" aria-label={`WhatsApp ${name}`}>
+                                  <MessageSquare size={13} />
+                                </a>
+                              </div>
+                            )}
                           </div>
                         </div>
-
-                        {lead.phone && (
-                          <div style={{ display: 'flex', gap: '4px' }}>
-                            <a
-                              href={`tel:${lead.phone}`}
-                              style={{ backgroundColor: '#F8FAFC', color: '#0F172A', border: '1px solid #CBD5E1', borderRadius: '4px', padding: '4px', display: 'flex' }}
-                              title="Call Customer"
-                            >
-                              <Phone size={12} />
-                            </a>
-                            <a
-                              href={waUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{ backgroundColor: '#F8FAFC', color: '#0F172A', border: '1px solid #CBD5E1', borderRadius: '4px', padding: '4px', display: 'flex' }}
-                              title="WhatsApp Sales Outreach"
-                            >
-                              <MessageSquare size={12} />
-                            </a>
-                          </div>
-                        )}
                       </div>
                     );
                   })}

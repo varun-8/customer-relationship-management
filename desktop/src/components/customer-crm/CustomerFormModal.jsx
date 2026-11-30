@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   UserPlus,
@@ -164,7 +164,7 @@ const FIELD_SECTIONS = [
     title: '2. Project & Material Specifications',
     shortTitle: 'Material Specs',
     icon: Layers,
-    fieldNames: ['houseStage', 'requirement', 'approxQuantity', 'tileBudget', 'adhesiveRequirement'],
+    fieldNames: ['houseStage', 'requirement', 'approxQuantity', 'tileBudget', 'sanitaryRequirement', 'adhesiveRequirement'],
     description: 'Flooring stage, tile area, and adhesive requirements.',
   },
   {
@@ -186,7 +186,7 @@ const FIELD_SECTIONS = [
 ];
 
 export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
-  const { activeForm, createCustomer, updateCustomer, sequenceConfig } = useCustomer();
+  const { activeForm, createCustomer, updateCustomer, sequenceConfig, fetchActiveForm } = useCustomer();
   const isEdit = Boolean(customer);
 
   const [activeTab, setActiveTab] = useState('contact');
@@ -198,6 +198,13 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
   const [existingCustomer, setExistingCustomer] = useState(null);
   const [lookingUpPhone, setLookingUpPhone] = useState(false);
   const [staffOptions, setStaffOptions] = useState([]);
+  const initialisedFor = useRef(null);
+  const autoValues = useRef({}); // values we pre-filled, so a late-arriving schema can replace untouched ones
+
+  // Always open with the latest published form (it may have been changed in the Form Builder)
+  useEffect(() => {
+    fetchActiveForm && fetchActiveForm();
+  }, [fetchActiveForm]);
   const [pendingLostCustomer, setPendingLostCustomer] = useState(null);
 
   // Fetch live showroom sales executives to populate salesperson dropdown
@@ -217,6 +224,38 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
   }, []);
 
   useEffect(() => {
+    const recordKey = isEdit ? String(customer?._id || customer?.customerId || 'edit') : 'new';
+
+    const defaultsFromForm = () => {
+      const published = (activeForm?.fields || []).filter((f) => f.active !== false);
+      const source = published.length > 0 ? published : STANDARD_MOBILE_FIELDS;
+      const values = {};
+      source.forEach((field) => {
+        if (field.defaultValue !== null && field.defaultValue !== undefined && field.defaultValue !== '') {
+          values[field.name] = field.defaultValue;
+        }
+      });
+      return values;
+    };
+
+    if (initialisedFor.current === recordKey) {
+      // Same record, newer schema: replace values the user has not touched, keep everything they typed
+      if (!isEdit) {
+        const previousAuto = autoValues.current;
+        const fresh = defaultsFromForm();
+        autoValues.current = { ...previousAuto, ...fresh };
+        setFormData((prev) => {
+          const next = { ...prev };
+          Object.keys(fresh).forEach((name) => {
+            if (prev[name] === undefined || prev[name] === previousAuto[name]) next[name] = fresh[name];
+          });
+          return next;
+        });
+      }
+      return;
+    }
+    initialisedFor.current = recordKey;
+
     if (isEdit && customer) {
       const initialData = {};
       if (customer.data) {
@@ -229,22 +268,10 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
       setFormData(initialData);
       setNotes(customer.notes || '');
     } else {
-      const initialData = {};
-      // Populate defaults from STANDARD_MOBILE_FIELDS and activeForm
-      STANDARD_MOBILE_FIELDS.forEach((field) => {
-        if (field.defaultValue !== null && field.defaultValue !== undefined) {
-          initialData[field.name] = field.defaultValue;
-        }
-      });
-      if (activeForm && activeForm.fields) {
-        activeForm.fields.forEach((field) => {
-          if (field.defaultValue !== null && field.defaultValue !== undefined) {
-            initialData[field.name] = field.defaultValue;
-          }
-        });
-      }
+      const initialData = defaultsFromForm();
       if (!initialData.entryDate) {
-        initialData.entryDate = new Date().toISOString().split('T')[0];
+        const now = new Date();
+        initialData.entryDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       }
       if (!initialData.status) {
         initialData.status = 'New Lead';
@@ -255,6 +282,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
       if (!initialData.requirement) {
         initialData.requirement = ['Tiles'];
       }
+      autoValues.current = initialData;
       setFormData(initialData);
     }
   }, [customer, activeForm, isEdit]);
@@ -312,7 +340,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
 
     if (Object.keys(newErrors).length > 0) {
       // Automatically switch to the first section with an error
-      for (const sec of FIELD_SECTIONS) {
+      for (const sec of activeSections) {
         const secFields = getFieldsForSection(sec.fieldNames);
         if (secFields.some((f) => newErrors[f.name])) {
           setActiveTab(sec.id);
@@ -383,28 +411,26 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
     }
   };
 
-  // Merge standard mobile 23 fields with any custom fields defined in activeForm
-  const customSchemaFields = (activeForm?.fields || []).filter(
-    (f) => !STANDARD_MOBILE_FIELDS.some((sm) => sm.name === f.name) && f.active
-  );
-
-  const mergedFields = STANDARD_MOBILE_FIELDS.map((sm) => {
-    // Inject dynamic staff options into salesperson field
-    if (sm.name === 'salesperson') {
-      const activeStaff = staffOptions.length > 0
-        ? staffOptions
-        : (activeForm?.fields?.find((f) => f.name === 'salesperson')?.options || []);
-      return { ...sm, options: activeStaff };
-    }
-    // Allow custom options or labels from activeForm if configured
-    const override = activeForm?.fields?.find((f) => f.name === sm.name);
-    if (override && override.options && override.options.length > 0) {
-      return { ...sm, options: override.options };
-    }
-    return sm;
-  });
-
-  const activeFields = [...mergedFields, ...customSchemaFields];
+  // The PUBLISHED form is the source of truth (label, required, active, type, order, options) — the same schema the
+  // mobile app renders. The built-in list is only a fallback for when the server form has not loaded yet; it also
+  // fills presentation details (placeholder, read-only) the stored form may leave empty.
+  const publishedFields = activeForm?.fields || [];
+  const activeFields =
+    publishedFields.length === 0
+      ? STANDARD_MOBILE_FIELDS
+      : publishedFields
+          .filter((f) => f.active !== false)
+          .filter((f, i, all) => all.findIndex((x) => x.name === f.name) === i)
+          .map((f) => {
+            const builtIn = STANDARD_MOBILE_FIELDS.find((x) => x.name === f.name) || {};
+            const merged = { ...builtIn, ...f };
+            if (!f.placeholder && builtIn.placeholder) merged.placeholder = builtIn.placeholder;
+            if ((!f.options || f.options.length === 0) && builtIn.options) merged.options = builtIn.options;
+            if (f.name === 'salesperson' && (!f.options || f.options.length === 0)) merged.options = staffOptions;
+            if (builtIn.readOnly) merged.readOnly = true;
+            return merged;
+          })
+          .sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 
   const getFieldsForSection = (fieldNames) => {
     return activeFields
@@ -417,9 +443,11 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
       });
   };
 
-  const activeSections = FIELD_SECTIONS;
-  const predefinedNames = activeSections.flatMap((s) => s.fieldNames);
-  const extraFields = activeFields.filter((f) => !predefinedNames.includes(f.name));
+  const builtInNames = FIELD_SECTIONS.flatMap((s) => s.fieldNames);
+  const customNames = activeFields.map((f) => f.name).filter((n) => !builtInNames.includes(n));
+  const activeSections = FIELD_SECTIONS.map((s) =>
+    s.id === 'followup' && customNames.length > 0 ? { ...s, fieldNames: [...s.fieldNames, ...customNames] } : s
+  );
 
   const currentSectionIndex = activeSections.findIndex((s) => s.id === activeTab);
   const currentSection = activeSections[currentSectionIndex] || activeSections[0];

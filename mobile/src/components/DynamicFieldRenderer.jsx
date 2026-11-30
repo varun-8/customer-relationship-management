@@ -9,8 +9,10 @@ import {
   Modal,
   ScrollView,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { toLocalDateStr } from '../utils/date';
+import { accents } from '../theme/accents';
+import { fieldIconName, hasValue } from './form/formSections';
 
 // Helper: Indian currency words preview (e.g. 150000 -> "₹ 1.50 Lakhs")
 const formatIndianCurrencyWords = (num) => {
@@ -374,24 +376,24 @@ const calStyles = StyleSheet.create({
     marginVertical: 2,
   },
   cellSelected: {
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
   },
   cellToday: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1.5,
-    borderColor: '#0F766E',
+    borderColor: '#176560',
   },
   cellText: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#1E293B',
+    color: '#0F172A',
   },
   cellTextSelected: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
   cellTextToday: {
-    color: '#0F766E',
+    color: '#176560',
     fontWeight: '700',
   },
   footerSelectedRow: {
@@ -410,12 +412,13 @@ const calStyles = StyleSheet.create({
   },
   footerSelectedValue: {
     fontSize: 12,
-    color: '#0F766E',
+    color: '#176560',
     fontWeight: '700',
   },
 });
 
-export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
+export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: accentName = 'teal' }) => {
+  const accent = accents[accentName] || accents.teal;
   const [modalVisible, setModalVisible] = useState(false);
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [searchText, setSearchText] = useState('');
@@ -516,6 +519,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
   // Any options > 3 gracefully use the dropdown picker to prevent mobile UI clutter
   const shouldUseRadioButton = (type === 'radio' || isBinaryChoice) && normalizedOptions.length <= 3;
 
+  const focusStyle = [styles.inputContainerFocused, { borderColor: accent.solid, shadowColor: accent.solid }];
   const selectedOptionObj = normalizedOptions.find((o) => isOptionSelected(o));
   const fieldIcon = getFieldIcon(name, type);
 
@@ -550,7 +554,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
           <View
             style={[
               styles.inputContainer,
-              isFocused && styles.inputContainerFocused,
+              isFocused && focusStyle,
               error && styles.inputContainerError,
             ]}
           >
@@ -578,7 +582,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
               style={[
                 styles.inputContainer,
                 styles.textareaContainer,
-                isFocused && styles.inputContainerFocused,
+                isFocused && focusStyle,
                 error && styles.inputContainerError,
               ]}
             >
@@ -609,7 +613,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
             <View
               style={[
                 styles.inputContainer,
-                isFocused && styles.inputContainerFocused,
+                isFocused && focusStyle,
                 error && styles.inputContainerError,
               ]}
             >
@@ -643,12 +647,12 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
             <View
               style={[
                 styles.currencyInputBox,
-                isFocused && styles.inputContainerFocused,
+                isFocused && focusStyle,
                 error && styles.inputContainerError,
               ]}
             >
-              <View style={styles.currencyPrefixBox}>
-                <Text style={styles.currencyPrefixText}>₹</Text>
+              <View style={[styles.currencyPrefixBox, { backgroundColor: accent.soft }]}>
+                <Text style={[styles.currencyPrefixText, { color: accent.strong }]}>₹</Text>
               </View>
               <TextInput
                 style={styles.currencyTextInput}
@@ -689,12 +693,12 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
             <View
               style={[
                 styles.phoneInputBox,
-                isFocused && styles.inputContainerFocused,
+                isFocused && focusStyle,
                 error && styles.inputContainerError,
               ]}
             >
-              <View style={styles.phonePrefixBox}>
-                <Text style={styles.phonePrefixText}>+91</Text>
+              <View style={[styles.phonePrefixBox, { backgroundColor: accent.soft }]}>
+                <Text style={[styles.phonePrefixText, { color: accent.strong }]}>+91</Text>
               </View>
               <TextInput
                 style={styles.phoneTextInput}
@@ -734,7 +738,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
           <View
             style={[
               styles.inputContainer,
-              isFocused && styles.inputContainerFocused,
+              isFocused && focusStyle,
               error && styles.inputContainerError,
             ]}
           >
@@ -765,7 +769,6 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
           handleChange(toLocalDateStr(target));
         };
 
-        const todayStr = toLocalDateStr();
         const readableDate = formatReadableDate(value);
 
         return (
@@ -773,10 +776,12 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
             <TouchableOpacity
               style={[
                 styles.dateInputBox,
-                isFocused && styles.inputContainerFocused,
+                isFocused && focusStyle,
                 error && styles.inputContainerError,
               ]}
               onPress={() => setCalendarVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Pick ${displayLabel}`}
               activeOpacity={0.75}
             >
               <Text
@@ -789,44 +794,31 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
                 {value ? readableDate || value : placeholder || 'Tap to select date...'}
               </Text>
 
-              <View style={styles.calendarTriggerBtn}>
-                <Text style={styles.calendarTriggerBtnText}>Pick Date</Text>
+              <View style={[styles.calendarTriggerBtn, { backgroundColor: accent.solid }]}>
+                <Ionicons name="calendar" size={15} color="#FFFFFF" />
               </View>
             </TouchableOpacity>
 
             {/* Quick Date Presets */}
             {type === 'date' && (
               <View style={styles.quickDatesRow}>
-                <TouchableOpacity
-                  style={[styles.quickDatePill, value === todayStr && styles.quickDatePillActive]}
-                  onPress={() => setQuickDate(0)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={[styles.quickDatePillText, value === todayStr && styles.quickDatePillTextActive]}>
-                    Today
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.quickDatePill}
-                  onPress={() => setQuickDate(1)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={styles.quickDatePillText}>Tomorrow</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.quickDatePill}
-                  onPress={() => setQuickDate(3)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={styles.quickDatePillText}>+3 Days</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.quickDatePill}
-                  onPress={() => setQuickDate(7)}
-                  activeOpacity={0.75}
-                >
-                  <Text style={styles.quickDatePillText}>+1 Week</Text>
-                </TouchableOpacity>
+                {[['Today', 0], ['Tomorrow', 1], ['+3 days', 3], ['+1 week', 7]].map(([caption, days]) => {
+                  const on = value === toLocalDateStr(new Date(Date.now() + days * 86400000));
+                  return (
+                    <TouchableOpacity
+                      key={caption}
+                      style={[styles.quickDatePill, on && { backgroundColor: accent.solid, borderColor: accent.solid }]}
+                      onPress={() => setQuickDate(days)}
+                      activeOpacity={0.75}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                    >
+                      <Text style={[styles.quickDatePillText, on && styles.quickDatePillTextActive]} numberOfLines={1}>
+                        {caption}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             )}
 
@@ -936,7 +928,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
             <TouchableOpacity
               style={[
                 styles.dropdownTriggerBox,
-                selectedOptionObj && styles.dropdownTriggerBoxActive,
+                selectedOptionObj && { borderColor: accent.line, backgroundColor: accent.soft },
                 error && styles.inputContainerError,
               ]}
               onPress={() => {
@@ -954,7 +946,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
               >
                 {selectedOptionObj ? selectedOptionObj.label : placeholder || `Select ${displayLabel.toLowerCase()}...`}
               </Text>
-              <Text style={styles.dropdownChevronText}>▾</Text>
+              <Ionicons name="chevron-down" size={18} color={accent.solid} />
             </TouchableOpacity>
 
             {/* Dropdown Bottom Sheet Modal */}
@@ -1049,43 +1041,43 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
           opt.label.toLowerCase().includes(searchText.toLowerCase())
         );
 
-        // First 4 options rendered as 1-tap quick pills directly on the form
-        const quickPills = normalizedOptions.slice(0, 4);
+        if (normalizedOptions.length <= 10) {
+          const matches = (v, o) => {
+            const text = String(v).trim().toLowerCase();
+            return text === String(o.value).trim().toLowerCase() || text === String(o.label).trim().toLowerCase();
+          };
+          // values saved earlier that are no longer in the form's options stay visible (and removable)
+          const legacy = multiSelectedValues.filter((v) => !normalizedOptions.some((o) => matches(v, o)));
+          const chips = [
+            ...normalizedOptions.map((o) => ({ key: String(o.value), label: o.label, selected: isMultiOptionSelected(o), onPress: () => handleToggleMultiItem(o) })),
+            ...legacy.map((v) => ({ key: `legacy-${v}`, label: String(v), selected: true, onPress: () => handleChange(multiSelectedValues.filter((x) => x !== v)) })),
+          ];
+          return (
+            <View style={styles.choiceRow}>
+              {chips.map((chip) => (
+                <TouchableOpacity
+                  key={chip.key}
+                  style={[styles.choiceChip, chip.selected && { backgroundColor: accent.solid, borderColor: accent.solid }, error && !chip.selected && styles.choiceChipError]}
+                  onPress={chip.onPress}
+                  activeOpacity={0.75}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: chip.selected }}
+                >
+                  {chip.selected ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
+                  <Text style={[styles.choiceChipText, chip.selected && styles.choiceChipTextActive]}>{chip.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          );
+        }
 
         return (
           <View>
-            {/* Quick 1-Tap Toggle Chips directly on form */}
-            <View style={styles.quickPillRow}>
-              {quickPills.map((opt, idx) => {
-                const isSelected = isMultiOptionSelected(opt);
-                return (
-                  <TouchableOpacity
-                    key={`${opt.value}-${idx}`}
-                    style={[
-                      styles.quickMultiChip,
-                      isSelected && styles.quickMultiChipSelected,
-                    ]}
-                    onPress={() => handleToggleMultiItem(opt)}
-                    activeOpacity={0.75}
-                  >
-                    <Text
-                      style={[
-                        styles.quickMultiChipText,
-                        isSelected && styles.quickMultiChipTextSelected,
-                      ]}
-                    >
-                      {isSelected ? '• ' : '+ '}{opt.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
             {/* Trigger for Full Modal / More items */}
             <TouchableOpacity
               style={[
                 styles.dropdownTriggerBox,
-                multiSelectedValues.length > 0 && styles.dropdownTriggerBoxActive,
+                multiSelectedValues.length > 0 && { borderColor: accent.line, backgroundColor: accent.soft },
                 error && styles.inputContainerError,
               ]}
               onPress={() => {
@@ -1105,7 +1097,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
                   ? `${multiSelectedValues.length} items selected`
                   : placeholder || `Select ${displayLabel.toLowerCase()}...`}
               </Text>
-              <Text style={styles.dropdownChevronText}>▾</Text>
+              <Ionicons name="chevron-down" size={18} color={accent.solid} />
             </TouchableOpacity>
 
             {/* Selected Dismissible Chips */}
@@ -1214,7 +1206,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
           <View
             style={[
               styles.inputContainer,
-              isFocused && styles.inputContainerFocused,
+              isFocused && focusStyle,
               error && styles.inputContainerError,
             ]}
           >
@@ -1236,16 +1228,21 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
     <View style={styles.fieldContainer}>
       {/* Field Header Row */}
       <View style={styles.labelHeaderRow}>
+        <View style={[styles.labelIcon, { backgroundColor: accent.soft }]}>
+          <Ionicons name={fieldIconName(name, type)} size={14} color={accent.solid} />
+        </View>
         <View style={styles.labelTitleGroup}>
           <Text style={styles.fieldLabel}>
             {displayLabel}
             {required ? <Text style={styles.requiredAsterisk}> *</Text> : null}
           </Text>
         </View>
-
-        {/* Minimalist Meta Indicator: Never show Optional for dropdowns, radios, auto-number, or multiselect */}
-        {!required && type !== 'select' && type !== 'radio' && type !== 'multiselect' && type !== 'auto_number' ? (
-          <Text style={styles.fieldMetaText}>Optional</Text>
+        {error ? null : hasValue(value) && type !== 'checkbox' && !field.readOnly && type !== 'auto_number' ? (
+          <Ionicons name="checkmark-circle" size={16} color={accents.green.solid} accessibilityLabel="Filled" />
+        ) : required && !field.readOnly && type !== 'auto_number' ? (
+          <View style={styles.requiredTag}>
+            <Text style={styles.requiredTagText}>Required</Text>
+          </View>
         ) : null}
       </View>
 
@@ -1260,7 +1257,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
       {/* Error Alert */}
       {error ? (
         <View style={styles.errorAlertBox}>
-          <Ionicons name="alert-circle-outline" size={13} color="#DC2626" style={{ marginTop: 0.5 }} />
+          <Ionicons name="alert-circle-outline" size={13} color="#B4474A" style={{ marginTop: 0.5 }} />
           <Text style={styles.errorAlertText}>{error}</Text>
         </View>
       ) : null}
@@ -1271,14 +1268,24 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error }) => {
 export const DynamicFieldInput = DynamicFieldRenderer;
 
 const styles = StyleSheet.create({
+  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choiceChip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 40, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
+  choiceChipActive: { backgroundColor: '#176560', borderColor: '#176560' },
+  choiceChipError: { borderColor: '#ECD6D7' },
+  choiceChipText: { fontSize: 13, fontWeight: '600', color: '#334155' },
+  choiceChipTextActive: { color: '#FFFFFF' },
+  labelIcon: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  requiredTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: '#FAF2F2', borderWidth: 1, borderColor: '#ECD6D7' },
+  requiredTagText: { fontSize: 10.5, fontWeight: '700', color: '#99393C' },
   fieldContainer: {
-    marginBottom: 16,
+    marginBottom: 18,
   },
   labelHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 7,
+    gap: 8,
   },
   labelTitleGroup: {
     flex: 1,
@@ -1288,11 +1295,12 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#0F172A',
     letterSpacing: -0.1,
+    flexShrink: 1,
   },
   requiredAsterisk: {
-    color: '#EF4444',
+    color: '#B4474A',
     fontWeight: '600',
     fontSize: 13.5,
   },
@@ -1313,34 +1321,34 @@ const styles = StyleSheet.create({
 
   // Standard Text Input
   inputContainer: {
-    backgroundColor: '#FBFCFE',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DDE5F0',
+    borderColor: '#CBD5E1',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: Platform.OS === 'ios' ? 12 : 9,
-    minHeight: 48,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
   },
   inputContainerFocused: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#0F766E',
+    borderColor: '#176560',
     borderWidth: 1.5,
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.18,
     shadowRadius: 6,
     elevation: 2,
   },
   inputContainerError: {
-    borderColor: '#EF4444',
-    backgroundColor: '#FEF2F2',
+    borderColor: '#B4474A',
+    backgroundColor: '#FAF2F2',
     borderWidth: 1.5,
   },
   textInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 14.5,
     color: '#0F172A',
     fontWeight: '500',
   },
@@ -1351,7 +1359,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
   },
   clearBtnText: {
-    fontSize: 10,
+    fontSize: 11,
     color: '#94A3B8',
     fontWeight: '700',
   },
@@ -1372,53 +1380,62 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   charCountText: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#94A3B8',
     fontWeight: '500',
   },
 
   // ERROR ALERT
   errorAlertBox: {
-    marginTop: 4,
+    marginTop: 6,
     paddingHorizontal: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   errorAlertText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#EF4444',
+    color: '#B4474A',
+    flexShrink: 1,
   },
 
   // Currency
   currencyInputBox: {
-    backgroundColor: '#FBFCFE',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#DDE5F0',
+    borderColor: '#CBD5E1',
     borderRadius: 12,
-    minHeight: 48,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
+    overflow: 'hidden',
   },
   currencyPrefixBox: {
-    paddingLeft: 12,
+    paddingLeft: 10,
     paddingRight: 10,
     borderRightWidth: 1,
-    borderRightColor: '#E2E8F0',
+    borderRightColor: '#CBD5E1',
     marginRight: 10,
     justifyContent: 'center',
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    minWidth: 46,
   },
   currencyPrefixText: {
-    fontSize: 14.5,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
     color: '#64748B',
   },
   currencyTextInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#0F172A',
+    minHeight: 46,
   },
   currencyWordsBadge: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: '#F1F7F6',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -1428,7 +1445,7 @@ const styles = StyleSheet.create({
   currencyWordsBadgeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#15803D',
+    color: '#176560',
   },
   quickAmountRow: {
     flexDirection: 'row',
@@ -1445,8 +1462,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   quickAmountPillActive: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#0F766E',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#176560',
   },
   quickAmountPillText: {
     fontSize: 11,
@@ -1454,7 +1471,7 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   quickAmountPillTextActive: {
-    color: '#0F766E',
+    color: '#176560',
     fontWeight: '700',
   },
 
@@ -1462,56 +1479,62 @@ const styles = StyleSheet.create({
   phoneInputBox: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    minHeight: 46,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
+    overflow: 'hidden',
   },
   phonePrefixBox: {
-    paddingLeft: 12,
+    paddingLeft: 10,
     paddingRight: 10,
     borderRightWidth: 1,
-    borderRightColor: '#E2E8F0',
+    borderRightColor: '#CBD5E1',
     marginRight: 10,
     justifyContent: 'center',
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    minWidth: 46,
   },
   phonePrefixText: {
-    fontSize: 13.5,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
     color: '#64748B',
   },
   phoneTextInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '500',
     color: '#0F172A',
     letterSpacing: 0.5,
+    minHeight: 46,
   },
   validCheckBadge: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: '#F1F7F6',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
     marginRight: 8,
   },
   validCheckText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#15803D',
+    color: '#176560',
   },
 
   // Date
   dateInputBox: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
     paddingHorizontal: 12,
-    minHeight: 46,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingRight: 8,
   },
   dateTextInput: {
     fontSize: 14,
@@ -1521,9 +1544,13 @@ const styles = StyleSheet.create({
   },
   calendarTriggerBtn: {
     backgroundColor: '#F1F5F9',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    borderRadius: 10,
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   calendarTriggerBtnText: {
     fontSize: 11,
@@ -1533,27 +1560,32 @@ const styles = StyleSheet.create({
   quickDatesRow: {
     flexDirection: 'row',
     gap: 6,
-    marginTop: 6,
+    marginTop: 8,
   },
   quickDatePill: {
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: 2,
+    paddingVertical: 0,
+    borderRadius: 10,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickDatePillActive: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#0F766E',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#176560',
   },
   quickDatePillText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '700',
     color: '#475569',
   },
   quickDatePillTextActive: {
-    color: '#0F766E',
+    color: '#FFFFFF',
     fontWeight: '700',
   },
 
@@ -1569,8 +1601,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   checkboxCardChecked: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#0F766E',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#176560',
   },
   checkboxSquare: {
     width: 18,
@@ -1582,13 +1614,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkboxSquareChecked: {
-    backgroundColor: '#0F766E',
-    borderColor: '#0F766E',
+    backgroundColor: '#176560',
+    borderColor: '#176560',
   },
   checkboxCheckmark: {
     color: '#FFFFFF',
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   checkboxTextContent: {
     flex: 1,
@@ -1599,7 +1631,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   checkboxLabelChecked: {
-    color: '#0F766E',
+    color: '#176560',
   },
   checkboxSubtext: {
     fontSize: 11,
@@ -1616,26 +1648,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
     paddingVertical: 11,
     paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    minHeight: 50,
   },
   radioCardActive: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#0F766E',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#176560',
   },
   radioCardYesActive: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#10B981',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#176560',
   },
   radioCardNoActive: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#EF4444',
+    backgroundColor: '#FAF2F2',
+    borderColor: '#B4474A',
   },
   radioCardText: {
     fontSize: 13.5,
@@ -1644,15 +1677,15 @@ const styles = StyleSheet.create({
   },
   radioCardTextActive: {
     fontWeight: '700',
-    color: '#0F766E',
+    color: '#176560',
   },
   radioCardTextYesActive: {
     fontWeight: '700',
-    color: '#15803D',
+    color: '#176560',
   },
   radioCardTextNoActive: {
     fontWeight: '700',
-    color: '#DC2626',
+    color: '#B4474A',
   },
   radioDotCircle: {
     width: 16,
@@ -1665,41 +1698,41 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   radioDotCircleActive: {
-    borderColor: '#0F766E',
+    borderColor: '#176560',
   },
   radioDotCircleYes: {
-    borderColor: '#10B981',
+    borderColor: '#176560',
   },
   radioDotCircleNo: {
-    borderColor: '#EF4444',
+    borderColor: '#B4474A',
   },
   radioDotInner: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
   },
   radioDotInnerYes: {
-    backgroundColor: '#10B981',
+    backgroundColor: '#176560',
   },
   radioDotInnerNo: {
-    backgroundColor: '#EF4444',
+    backgroundColor: '#B4474A',
   },
 
   // Dropdown Picker
   dropdownTriggerBox: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
     paddingHorizontal: 12,
-    minHeight: 46,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   dropdownTriggerBoxActive: {
-    borderColor: '#0F766E',
+    borderColor: '#176560',
   },
   dropdownTriggerValueText: {
     fontSize: 14,
@@ -1732,8 +1765,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   quickMultiChipSelected: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#0F766E',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#176560',
   },
   quickMultiChipText: {
     fontSize: 11,
@@ -1741,7 +1774,7 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   quickMultiChipTextSelected: {
-    color: '#0F766E',
+    color: '#176560',
     fontWeight: '700',
   },
   multiTagsRow: {
@@ -1751,9 +1784,9 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   multiTagPill: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1764,12 +1797,12 @@ const styles = StyleSheet.create({
   multiTagText: {
     fontSize: 11.5,
     fontWeight: '600',
-    color: '#0F766E',
+    color: '#176560',
   },
   multiTagDismiss: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#0F766E',
+    color: '#176560',
   },
 
   // Modal Bottom Sheet
@@ -1824,7 +1857,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 6,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
   },
   modalDoneBtnText: {
     fontSize: 12,
@@ -1862,7 +1895,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F8FAFC',
   },
   modalOptionItemActive: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
   },
   modalOptionItemContent: {
     flexDirection: 'row',
@@ -1878,7 +1911,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#CBD5E1',
   },
   modalOptionBulletActive: {
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
   },
   modalOptionItemText: {
     fontSize: 13.5,
@@ -1888,20 +1921,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modalOptionItemTextActive: {
-    color: '#0F766E',
+    color: '#176560',
     fontWeight: '700',
   },
   modalActiveIndicatorDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
   },
   modalCheckmarkBadge: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1927,8 +1960,8 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   multiCheckboxSquareActive: {
-    backgroundColor: '#0F766E',
-    borderColor: '#0F766E',
+    backgroundColor: '#176560',
+    borderColor: '#176560',
   },
   multiCheckboxCheckFilled: {
     width: 8,
@@ -1947,9 +1980,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
-    minHeight: 46,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -2002,13 +2035,13 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   autoNumberTitle: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: '#475569',
     letterSpacing: 0.3,
   },
   autoNumberSub: {
-    fontSize: 9.5,
+    fontSize: 10.5,
     color: '#94A3B8',
   },
   autoNumberBadge: {
@@ -2018,7 +2051,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1.5,
   },
   autoNumberBadgeText: {
-    fontSize: 9,
+    fontSize: 10.5,
     fontWeight: '700',
     color: '#64748B',
   },
@@ -2046,7 +2079,7 @@ const styles = StyleSheet.create({
   errorAlertText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#DC2626',
+    color: '#B4474A',
     letterSpacing: -0.1,
     flex: 1,
   },
@@ -2054,9 +2087,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    minHeight: 50,
   },
   readOnlyContent: {
     flexDirection: 'row',
@@ -2066,18 +2100,18 @@ const styles = StyleSheet.create({
   readOnlyValueText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1E293B',
+    color: '#0F172A',
   },
   readOnlyBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EEF2F6',
+    backgroundColor: '#F1F5F9',
     borderRadius: 6,
     paddingHorizontal: 7,
     paddingVertical: 3,
   },
   readOnlyBadgeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
     color: '#64748B',
   },

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, Platform, StatusBar } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { radius, shadow, tone } from './tokens';
 
 const ToastContext = createContext(null);
@@ -109,5 +109,5 @@ const styles = StyleSheet.create({
   },
   msg: { flex: 1, fontSize: 13, fontWeight: '600', color: '#0F172A', lineHeight: 18 },
   action: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.sm },
-  actionText: { fontSize: 12, fontWeight: '800' },
+  actionText: { fontSize: 12, fontWeight: '700' },
 });

@@ -18,9 +18,9 @@ export const PROFILES = [
     icon: '👑',
     roleTitle: 'Showroom Owner',
     subtitle: 'All Showroom Leads & Full Team Command',
-    color: '#D97706',
-    bg: '#FEF3C7',
-    border: '#FDE68A',
+    color: '#865B18',
+    bg: '#FAF6ED',
+    border: '#EBDDBE',
   },
 ];
 
@@ -85,7 +85,7 @@ export function ProfileSelectorModal({ visible, currentProfile, profiles = PROFI
                       isSelected && { borderColor: p.color, backgroundColor: p.color },
                     ]}
                   >
-                    {isSelected && <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>✓</Text>}
+                    {isSelected && <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>✓</Text>}
                   </View>
                 </TouchableOpacity>
               );
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   subtitle: {
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   },
   closeBtnText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#475569',
   },
   scroll: {
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   },
   profileName: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   rolePill: {
@@ -186,8 +186,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   rolePillText: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
   },
   profileSubtitle: {
     fontSize: 11.5,
@@ -221,16 +221,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FAF2F2',
     borderWidth: 1,
-    borderColor: '#FECDD3',
+    borderColor: '#ECD6D7',
     borderRadius: 12,
     paddingVertical: 12,
     marginTop: 14,
   },
   logoutBtnText: {
-    color: '#B91C1C',
+    color: '#99393C',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
 });

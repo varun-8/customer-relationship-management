@@ -13,11 +13,12 @@ import {
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { accents } from '../../theme/accents';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
 import { Button } from '../../ui/Button';
-import { StatCard } from '../../ui/StatCard';
+import { StatStrip } from '../../ui/StatStrip';
 import { apiClient } from '../../api/client';
 import { toLocalDateStr } from '../../utils/date';
 
@@ -276,11 +277,11 @@ export function MobileShiftKpiModal({
   // Performance Rating Engine (Clean text without emojis)
   let ratingBadge = { label: 'Shift Active', color: '#64748B', bg: '#F1F5F9', border: '#E2E8F0' };
   if (salesValNum >= 75000 || conversionRate >= 40) {
-    ratingBadge = { label: 'Exceptional Pace', color: '#047857', bg: '#ECFDF5', border: '#A7F3D0' };
+    ratingBadge = { label: 'Exceptional Pace', color: '#176560', bg: '#F1F7F6', border: '#CDE2DF' };
   } else if (salesValNum >= 40000 || conversionRate >= 25) {
-    ratingBadge = { label: 'High Pace', color: '#1D4ED8', bg: '#EFF6FF', border: '#BFDBFE' };
+    ratingBadge = { label: 'High Pace', color: '#176560', bg: '#F1F7F6', border: '#CDE2DF' };
   } else if (salesValNum > 0 || visitNum > 0) {
-    ratingBadge = { label: 'On Track', color: '#B45309', bg: '#FEF3C7', border: '#FDE68A' };
+    ratingBadge = { label: 'On Track', color: '#865B18', bg: '#FAF6ED', border: '#EBDDBE' };
   }
 
   // Calculate Team Totals for Owner View
@@ -310,7 +311,7 @@ export function MobileShiftKpiModal({
             <View style={styles.headerTitleGroup}>
               <View style={styles.headerTextRow}>
                 <View style={styles.headerIconChip}>
-                  <Ionicons name="stats-chart" size={16} color="#0F766E" />
+                  <Ionicons name="stats-chart" size={16} color="#176560" />
                 </View>
                 <Text style={styles.headerTitle}>Daily Shift KPI</Text>
                 <View style={styles.liveTag}>
@@ -318,7 +319,7 @@ export function MobileShiftKpiModal({
                   <Text style={styles.liveTagText}>LIVE SYNC</Text>
                 </View>
               </View>
-              <Text style={styles.headerSubtitle} numberOfLines={1}>
+              <Text style={styles.headerSubtitle} numberOfLines={2}>
                 {currentProfile?.role === 'owner' && viewMode === 'team'
                   ? 'Showroom Executive Performance & Revenue Matrix'
                   : `Executive Daily Report • ${activeStaffName}`}
@@ -432,7 +433,7 @@ export function MobileShiftKpiModal({
             {currentProfile?.role === 'owner' && viewMode === 'team' ? (
               loadingTeam ? (
                 <View style={styles.loadingStateBox}>
-                  <ActivityIndicator size="small" color="#2563EB" />
+                  <ActivityIndicator size="small" color="#176560" />
                   <Text style={styles.loadingStateText}>
                     Syncing showroom entries & performance matrix...
                   </Text>
@@ -481,7 +482,7 @@ export function MobileShiftKpiModal({
                       <View style={styles.heroStatDivider} />
                       <View style={styles.heroStatTile}>
                         <Text style={styles.heroStatTileLabel}>WIN RATE</Text>
-                        <Text style={[styles.heroStatTileVal, { color: teamAvgConversion > 0 ? '#059669' : '#0F172A' }]}>
+                        <Text style={[styles.heroStatTileVal, { color: teamAvgConversion > 0 ? '#176560' : '#0F172A' }]}>
                           {teamAvgConversion}%
                         </Text>
                       </View>
@@ -491,7 +492,7 @@ export function MobileShiftKpiModal({
                   {/* Section Title */}
                   <View style={styles.sectionHeadingRow}>
                     <Text style={styles.sectionTitle}>SALES EXECUTIVE PERFORMANCE</Text>
-                    <Text style={styles.sectionBadge}>{teamPerformance.length} Executives</Text>
+                    <Text style={styles.sectionBadge}>{teamPerformance.length} {teamPerformance.length === 1 ? 'Executive' : 'Executives'}</Text>
                   </View>
 
                   {/* Employee Performance List */}
@@ -502,8 +503,8 @@ export function MobileShiftKpiModal({
                   ) : (
                     teamPerformance.map((emp, idx) => {
                       const rankBadge = `#${idx + 1}`;
-                      const rankBg = idx === 0 ? '#FEF3C7' : idx === 1 ? '#F1F5F9' : idx === 2 ? '#FFEDD5' : '#F8FAFC';
-                      const rankColor = idx === 0 ? '#B45309' : idx === 1 ? '#475569' : idx === 2 ? '#9A3412' : '#64748B';
+                      const rankBg = idx === 0 ? '#FAF6ED' : idx === 1 ? '#F1F5F9' : idx === 2 ? '#FAF6ED' : '#F8FAFC';
+                      const rankColor = idx === 0 ? '#865B18' : idx === 1 ? '#475569' : idx === 2 ? '#865B18' : '#64748B';
 
                       return (
                         <TouchableOpacity
@@ -518,7 +519,7 @@ export function MobileShiftKpiModal({
                         >
                           {/* Card Top Row: Rank + Avatar + Name + Closed Sales */}
                           <View style={styles.empLeaderTopRow}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, paddingRight: 8 }}>
                               <View style={[styles.rankMedalPill, { backgroundColor: rankBg }]}>
                                 <Text style={[styles.rankMedalPillText, { color: rankColor }]}>{rankBadge}</Text>
                               </View>
@@ -527,8 +528,8 @@ export function MobileShiftKpiModal({
                                 <Text style={styles.empAvatarCircleText}>{emp.staffName.charAt(0).toUpperCase()}</Text>
                               </View>
 
-                              <View style={{ flex: 1 }}>
-                                <Text style={styles.empLeaderName} numberOfLines={1}>
+                              <View style={{ flex: 1, minWidth: 0 }}>
+                                <Text style={styles.empLeaderName} numberOfLines={3}>
                                   {emp.staffName}
                                 </Text>
                                 <Text style={styles.empLeaderSub}>
@@ -556,21 +557,21 @@ export function MobileShiftKpiModal({
 
                           {/* 4-Stat Metric Breakdown Row (No emojis) */}
                           <View style={styles.empMetricGrid}>
-                            <View style={styles.empMetricCol}>
-                              <Text style={styles.empMetricKey}>WALK-INS</Text>
-                              <Text style={styles.empMetricNum}>{emp.visits}</Text>
+                            <View style={[styles.empMetricCol, { backgroundColor: '#F8FAFC' }]}>
+                              <Text style={[styles.empMetricKey, { color: '#64748B' }]}>WALK-INS</Text>
+                              <Text style={[styles.empMetricNum, { color: '#0F172A' }]}>{emp.visits}</Text>
                             </View>
-                            <View style={styles.empMetricCol}>
-                              <Text style={styles.empMetricKey}>QUOTES</Text>
-                              <Text style={styles.empMetricNum}>{emp.quotes}</Text>
+                            <View style={[styles.empMetricCol, { backgroundColor: '#F8FAFC' }]}>
+                              <Text style={[styles.empMetricKey, { color: '#64748B' }]}>QUOTES</Text>
+                              <Text style={[styles.empMetricNum, { color: '#0F172A' }]}>{emp.quotes}</Text>
                             </View>
-                            <View style={styles.empMetricCol}>
-                              <Text style={styles.empMetricKey}>ORDERS</Text>
-                              <Text style={[styles.empMetricNum, { color: '#059669' }]}>{emp.orders}</Text>
+                            <View style={[styles.empMetricCol, { backgroundColor: '#F8FAFC' }]}>
+                              <Text style={[styles.empMetricKey, { color: '#64748B' }]}>ORDERS</Text>
+                              <Text style={[styles.empMetricNum, { color: accents.green.strong }]}>{emp.orders}</Text>
                             </View>
-                            <View style={styles.empMetricCol}>
-                              <Text style={styles.empMetricKey}>CALLS</Text>
-                              <Text style={[styles.empMetricNum, { color: '#2563EB' }]}>{emp.followups}</Text>
+                            <View style={[styles.empMetricCol, { backgroundColor: '#F8FAFC' }]}>
+                              <Text style={[styles.empMetricKey, { color: '#64748B' }]}>CALLS</Text>
+                              <Text style={[styles.empMetricNum, { color: '#0F172A' }]}>{emp.followups}</Text>
                             </View>
                           </View>
 
@@ -619,7 +620,7 @@ export function MobileShiftKpiModal({
               /* VIEW MODE B: INDIVIDUAL AUTO-CALCULATED SHIFT REPORT */
               loading ? (
                 <View style={styles.loadingStateBox}>
-                  <ActivityIndicator size="small" color="#2563EB" />
+                  <ActivityIndicator size="small" color="#176560" />
                   <Text style={styles.loadingStateText}>
                     Calculating shift performance from CRM records...
                   </Text>
@@ -677,7 +678,7 @@ export function MobileShiftKpiModal({
                       <View style={styles.heroStatDivider} />
                       <View style={styles.heroStatTile}>
                         <Text style={styles.heroStatTileLabel}>WIN RATE</Text>
-                        <Text style={[styles.heroStatTileVal, { color: conversionRate > 0 ? '#059669' : '#0F172A' }]}>
+                        <Text style={[styles.heroStatTileVal, { color: conversionRate > 0 ? '#176560' : '#0F172A' }]}>
                           {conversionRate}%
                         </Text>
                       </View>
@@ -696,14 +697,15 @@ export function MobileShiftKpiModal({
                   </View>
 
                   {/* 4-Metric Balanced Funnel Grid (No Emojis) */}
-                  <View style={styles.funnelRow}>
-                    <StatCard layout="row" icon="walk" tone="blue" label="Walk-ins" sub="Showroom traffic" value={String(visits || 0)} />
-                    <StatCard layout="row" icon="document-text" tone="purple" label="Quotations" sub={`${quoteRate}% of footfall`} value={String(quotes || 0)} />
-                  </View>
-                  <View style={styles.funnelRow}>
-                    <StatCard layout="row" icon="checkmark-done-circle" tone="green" label="Orders Won" sub={`${conversionRate}% win rate`} value={String(orders || 0)} />
-                    <StatCard layout="row" icon="call" tone="amber" label="Follow-ups" sub="Calls & messages" value={String(followups || 0)} />
-                  </View>
+                  <StatStrip
+                    style={styles.funnelRow}
+                    items={[
+                      { key: 'v', label: 'Walk-ins', value: String(visits || 0), sub: 'visitors', color: 'slate' },
+                      { key: 'q', label: 'Quotes', value: String(quotes || 0), sub: `${quoteRate}%`, color: 'slate' },
+                      { key: 'o', label: 'Orders', value: String(orders || 0), sub: `${conversionRate}% won`, color: 'green' },
+                      { key: 'f', label: 'Calls', value: String(followups || 0), sub: 'follow-ups', color: 'slate' },
+                    ]}
+                  />
 
                   {/* Section: Strategic Milestones (No Emojis) */}
                   <View style={styles.sectionHeadingRow}>
@@ -717,7 +719,7 @@ export function MobileShiftKpiModal({
                   ].map((m) => (
                     <View key={m.title} style={[styles.milestoneCard, m.on && styles.milestoneCardActive]}>
                       <View style={[styles.milestoneIcon, m.on && styles.milestoneIconActive]}>
-                        <Ionicons name={m.icon} size={16} color={m.on ? '#047857' : '#94A3B8'} />
+                        <Ionicons name={m.icon} size={16} color={m.on ? '#176560' : '#94A3B8'} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.milestoneCardTitle}>{m.title}</Text>
@@ -726,7 +728,7 @@ export function MobileShiftKpiModal({
                       <Ionicons
                         name={m.on ? 'checkmark-circle' : 'ellipse-outline'}
                         size={22}
-                        color={m.on ? '#10B981' : '#CBD5E1'}
+                        color={m.on ? '#176560' : '#CBD5E1'}
                       />
                     </View>
                   ))}
@@ -791,14 +793,12 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 10,
-    backgroundColor: '#ECFEF8',
+    backgroundColor: '#F1F7F6',
     alignItems: 'center',
     justifyContent: 'center',
   },
   funnelRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 8,
+    marginBottom: 12,
   },
   milestoneIcon: {
     width: 34,
@@ -810,7 +810,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   milestoneIconActive: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: '#E2EEEC',
   },
 
   modalOverlay: {
@@ -819,7 +819,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
-    backgroundColor: '#F4F7FB',
+    backgroundColor: '#F8FAFC',
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     maxHeight: '94%',
@@ -868,7 +868,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 6,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F1F7F6',
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
@@ -878,24 +878,24 @@ const styles = StyleSheet.create({
   bar1: {
     width: 2.5,
     height: 6,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#176560',
     borderRadius: 1,
   },
   bar2: {
     width: 2.5,
     height: 10,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#176560',
     borderRadius: 1,
   },
   bar3: {
     width: 2.5,
     height: 14,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#176560',
     borderRadius: 1,
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.4,
   },
@@ -903,23 +903,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: '#F1F7F6',
     paddingHorizontal: 6.5,
     paddingVertical: 2,
     borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: '#CDE2DF',
   },
   liveDot: {
     width: 4.5,
     height: 4.5,
     borderRadius: 2.5,
-    backgroundColor: '#10B981',
+    backgroundColor: '#176560',
   },
   liveTagText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#047857',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#176560',
     letterSpacing: 0.5,
   },
   headerSubtitle: {
@@ -939,7 +939,7 @@ const styles = StyleSheet.create({
   closeBtnText: {
     fontSize: 13,
     color: '#475569',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   dateSelectorBar: {
     flexDirection: 'row',
@@ -980,7 +980,7 @@ const styles = StyleSheet.create({
   },
   dateChipTextActive: {
     color: '#0F172A',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   ratingPill: {
     paddingHorizontal: 10,
@@ -989,8 +989,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   ratingPillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
   },
   staffFilterBar: {
     paddingHorizontal: 20,
@@ -1011,8 +1011,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   staffTabPillActive: {
-    backgroundColor: '#0F766E',
-    borderColor: '#0F766E',
+    backgroundColor: '#176560',
+    borderColor: '#176560',
   },
   miniStaffAvatar: {
     width: 18,
@@ -1023,8 +1023,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   miniStaffAvatarText: {
-    fontSize: 9.5,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
     color: '#475569',
   },
   staffTabPillText: {
@@ -1034,7 +1034,7 @@ const styles = StyleSheet.create({
   },
   staffTabPillTextActive: {
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   bodyScrollView: {
     flex: 1,
@@ -1062,9 +1062,9 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   backToTeamBtn: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#CDE2DF',
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -1073,8 +1073,8 @@ const styles = StyleSheet.create({
   },
   backToTeamBtnText: {
     fontSize: 11.5,
-    fontWeight: '800',
-    color: '#1D4ED8',
+    fontWeight: '700',
+    color: '#176560',
   },
   heroDarkCard: {
     backgroundColor: '#FFFFFF',
@@ -1095,17 +1095,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   heroTagBadge: {
-    backgroundColor: '#ECFEF8',
+    backgroundColor: '#F1F7F6',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
   },
   heroTagBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#0F766E',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#176560',
     letterSpacing: 0.8,
   },
   heroSyncBtn: {
@@ -1115,11 +1115,11 @@ const styles = StyleSheet.create({
   heroSyncBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#2563EB',
+    color: '#176560',
   },
   heroDarkRevenueValue: {
     fontSize: 32,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.8,
     marginTop: 6,
@@ -1134,7 +1134,7 @@ const styles = StyleSheet.create({
   },
   darkProgressFill: {
     height: '100%',
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     borderRadius: 3,
   },
   darkProgressLabelRow: {
@@ -1144,14 +1144,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   darkProgressSubtext: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#64748B',
     fontWeight: '600',
   },
   darkProgressPercent: {
-    fontSize: 10.5,
-    color: '#059669',
-    fontWeight: '800',
+    fontSize: 11,
+    color: '#176560',
+    fontWeight: '700',
   },
   heroStatGrid: {
     flexDirection: 'row',
@@ -1169,14 +1169,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroStatTileLabel: {
-    fontSize: 8.5,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
     color: '#64748B',
     letterSpacing: 0.5,
   },
   heroStatTileVal: {
     fontSize: 13.5,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     marginTop: 2,
   },
@@ -1193,13 +1193,13 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 10.5,
-    fontWeight: '900',
+    fontSize: 11,
+    fontWeight: '700',
     color: '#475569',
     letterSpacing: 0.6,
   },
   sectionBadge: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: '#64748B',
   },
@@ -1231,25 +1231,25 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   funnelHeaderPillText: {
-    fontSize: 8.5,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
     color: '#475569',
     letterSpacing: 0.5,
   },
   funnelTileNumber: {
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.4,
   },
   funnelTileTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#334155',
     marginTop: 2,
   },
   funnelTileSub: {
-    fontSize: 10,
+    fontSize: 11,
     color: '#94A3B8',
     fontWeight: '600',
     marginTop: 2,
@@ -1266,8 +1266,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   milestoneCardActive: {
-    borderColor: '#A7F3D0',
-    backgroundColor: '#F0FDF4',
+    borderColor: '#CDE2DF',
+    backgroundColor: '#F1F7F6',
   },
   milestoneDot: {
     width: 8,
@@ -1277,15 +1277,15 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   milestoneDotActive: {
-    backgroundColor: '#0284C7',
+    backgroundColor: '#176560',
   },
   milestoneCardTitle: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   milestoneCardSub: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#64748B',
     marginTop: 1,
   },
@@ -1296,8 +1296,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   milestonePillActive: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#CDE2DF',
   },
   milestonePillInactive: {
     backgroundColor: '#F1F5F9',
@@ -1305,10 +1305,10 @@ const styles = StyleSheet.create({
   },
   milestonePillText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   milestonePillTextActive: {
-    color: '#047857',
+    color: '#176560',
   },
   milestonePillTextInactive: {
     color: '#64748B',
@@ -1333,7 +1333,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   smartPromptChipText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '600',
     color: '#475569',
   },
@@ -1374,37 +1374,37 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   rankMedalPillText: {
-    fontSize: 10.5,
-    fontWeight: '900',
+    fontSize: 11,
+    fontWeight: '700',
   },
   empAvatarCircle: {
     width: 36,
     height: 36,
     borderRadius: 11,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F1F7F6',
     alignItems: 'center',
     justifyContent: 'center',
   },
   empAvatarCircleText: {
     fontSize: 15,
-    fontWeight: '800',
-    color: '#2563EB',
+    fontWeight: '700',
+    color: '#176560',
   },
   empLeaderName: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
   empLeaderSub: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#64748B',
     marginTop: 1,
     fontWeight: '500',
   },
   empLeaderRevenue: {
     fontSize: 15.5,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     textAlign: 'right',
   },
@@ -1416,19 +1416,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   statusMiniBadgeLogged: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#CDE2DF',
   },
   statusMiniBadgePending: {
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
   },
   statusMiniBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   statusMiniBadgeTextLogged: {
-    color: '#047857',
+    color: '#176560',
   },
   statusMiniBadgeTextPending: {
     color: '#64748B',
@@ -1443,34 +1443,39 @@ const styles = StyleSheet.create({
   },
   miniProgressFill: {
     height: '100%',
-    backgroundColor: '#2563EB',
+    backgroundColor: '#176560',
     borderRadius: 2,
   },
   empMetricGrid: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'transparent',
     borderRadius: 10,
-    borderWidth: 1,
+    borderWidth: 0,
     borderColor: '#F1F5F9',
-    paddingVertical: 7,
-    paddingHorizontal: 8,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
     marginTop: 4,
+    gap: 4,
   },
   empMetricCol: {
     alignItems: 'center',
     flex: 1,
+    borderRadius: 9,
+    paddingVertical: 6,
+    borderLeftWidth: 0,
+    borderRightWidth: 0,
   },
   empMetricKey: {
-    fontSize: 8,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
     color: '#94A3B8',
     letterSpacing: 0.5,
   },
   empMetricNum: {
     fontSize: 11.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     marginTop: 2,
   },
@@ -1481,35 +1486,35 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   empMilestoneTag: {
-    backgroundColor: '#F0F9FF',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#BAE6FD',
+    borderColor: '#CDE2DF',
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
   },
   empMilestoneTagText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#0369A1',
+    color: '#176560',
   },
   empNotesPreviewBox: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FAF6ED',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#EBDDBE',
     borderRadius: 8,
     padding: 8,
     marginTop: 8,
   },
   empNotesPreviewLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#B45309',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#865B18',
     letterSpacing: 0.5,
   },
   empNotesPreviewText: {
-    fontSize: 10.5,
-    color: '#92400E',
+    fontSize: 11,
+    color: '#865B18',
     marginTop: 2,
     fontStyle: 'italic',
   },
@@ -1522,8 +1527,8 @@ const styles = StyleSheet.create({
   },
   inspectDetailsText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#2563EB',
+    fontWeight: '700',
+    color: '#176560',
   },
   footer: {
     flexDirection: 'row',
@@ -1556,20 +1561,20 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 10,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     alignItems: 'center',
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
     shadowRadius: 5,
     elevation: 3,
   },
   footerSubmitBtnSuccess: {
-    backgroundColor: '#059669',
+    backgroundColor: '#176560',
   },
   footerSubmitBtnText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
 });

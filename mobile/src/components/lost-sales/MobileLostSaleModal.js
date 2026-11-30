@@ -11,7 +11,7 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { apiClient } from '../../api/client';
 import { toLocalDateStr } from '../../utils/date';
 
@@ -242,10 +242,10 @@ export function MobileLostSaleModal({
           {/* Light-Themed Executive Header Bar */}
           <View style={styles.headerLight}>
             <View style={styles.headerIconBoxLight}>
-              <Ionicons name="pricetag-outline" size={20} color="#DC2626" />
+              <Ionicons name="pricetag-outline" size={20} color="#B4474A" />
             </View>
             <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 }}>
                 <Text style={styles.headerTitleLight}>Record Lost Sale & Intel</Text>
                 {customer?.customerId && (
                   <View style={styles.headerIdBadgeLight}>
@@ -266,21 +266,21 @@ export function MobileLostSaleModal({
             {/* Auto-Fetched Lead Profile Summary Box */}
             <View style={styles.leadSummaryCard}>
               <View style={styles.leadSummaryAccentBar} />
-              <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={styles.leadNameText} numberOfLines={1}>
+              <View style={{ paddingLeft: 4 }}>
+                <Text style={styles.leadNameText} numberOfLines={2}>
                   {customerName}
                 </Text>
                 <View style={styles.leadMetaRow}>
                   {phone ? (
                     <View style={styles.phoneChip}>
-                      <Ionicons name="call-outline" size={11} color="#2563EB" style={{ marginRight: 3 }} />
+                      <Ionicons name="call-outline" size={11} color="#176560" style={{ marginRight: 3 }} />
                       <Text style={styles.phoneChipText}>{phone}</Text>
                     </View>
                   ) : null}
                   {salesperson ? (
                     <View style={styles.staffChip}>
                       <Ionicons name="person-outline" size={11} color="#475569" style={{ marginRight: 3 }} />
-                      <Text style={styles.staffChipText}>{salesperson}</Text>
+                      <Text style={styles.staffChipText} numberOfLines={1}>{salesperson}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -297,7 +297,7 @@ export function MobileLostSaleModal({
             {/* Section 1: Products Quoted (Fetched from Lead Form) */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeadingRow}>
-                <Ionicons name="layers-outline" size={16} color="#DC2626" />
+                <Ionicons name="layers-outline" size={16} color="#B4474A" />
                 <Text style={styles.sectionHeading}>1. Products Quoted (Auto-Fetched) *</Text>
               </View>
               <Text style={styles.sectionHint}>
@@ -326,7 +326,7 @@ export function MobileLostSaleModal({
             {/* Section 2: Winning Competitor */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeadingRow}>
-                <Ionicons name="business-outline" size={16} color="#DC2626" />
+                <Ionicons name="business-outline" size={16} color="#B4474A" />
                 <Text style={styles.sectionHeading}>2. Winning Competitor Showroom *</Text>
               </View>
 
@@ -362,7 +362,7 @@ export function MobileLostSaleModal({
             {/* Section 3: Price Difference & Discount Gap */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeadingRow}>
-                <Ionicons name="trending-down-outline" size={16} color="#DC2626" />
+                <Ionicons name="trending-down-outline" size={16} color="#B4474A" />
                 <Text style={styles.sectionHeading}>3. Competitor Price Gap (₹)</Text>
               </View>
 
@@ -372,7 +372,7 @@ export function MobileLostSaleModal({
                     <Text style={styles.currencyPrefixText}>₹</Text>
                   </View>
                   <TextInput
-                    style={[styles.textInput, { flex: 1, borderWidth: 0, fontWeight: '800', color: '#DC2626' }]}
+                    style={[styles.textInput, { flex: 1, borderWidth: 0, fontWeight: '700', color: '#B4474A' }]}
                     value={priceDifference}
                     onChangeText={setPriceDifference}
                     keyboardType="numeric"
@@ -393,7 +393,7 @@ export function MobileLostSaleModal({
             {/* Section 4: Primary Lost Reason */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeadingRow}>
-                <Ionicons name="alert-circle-outline" size={16} color="#DC2626" />
+                <Ionicons name="alert-circle-outline" size={16} color="#B4474A" />
                 <Text style={styles.sectionHeading}>4. Primary Root Cause *</Text>
               </View>
 
@@ -422,7 +422,7 @@ export function MobileLostSaleModal({
             {/* Section 5: Notes & Strategic Intelligence */}
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeadingRow}>
-                <Ionicons name="chatbox-ellipses-outline" size={16} color="#DC2626" />
+                <Ionicons name="chatbox-ellipses-outline" size={16} color="#B4474A" />
                 <Text style={styles.sectionHeading}>5. Discussion Remarks & Competitor Intel</Text>
               </View>
 
@@ -452,10 +452,10 @@ export function MobileLostSaleModal({
               activeOpacity={0.85}
             >
               {submitting ? (
-                <ActivityIndicator size="small" color="#DC2626" />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Ionicons name="close-circle" size={16} color="#DC2626" />
+                  <Ionicons name="close-circle" size={16} color="#FFFFFF" />
                   <Text style={styles.saveBtnText}>Save Lost Sale</Text>
                 </View>
               )}
@@ -500,15 +500,15 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FAF2F2',
     borderWidth: 1,
-    borderColor: '#FECDD3',
+    borderColor: '#ECD6D7',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitleLight: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
@@ -519,17 +519,17 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   headerIdBadgeLight: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FAF2F2',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FECDD3',
+    borderColor: '#ECD6D7',
   },
   headerIdBadgeTextLight: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#DC2626',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#B4474A',
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
   },
   headerCloseBtnLight: {
@@ -546,8 +546,8 @@ const styles = StyleSheet.create({
     marginVertical: 0,
   },
   leadSummaryCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'column',
+    alignItems: 'stretch',
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -569,11 +569,11 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 4,
-    backgroundColor: '#F87171',
+    backgroundColor: '#B4474A',
   },
   leadNameText: {
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     marginLeft: 6,
   },
@@ -583,21 +583,22 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 5,
     marginLeft: 6,
+    flexWrap: 'wrap',
   },
   phoneChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F1F7F6',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#CDE2DF',
   },
   phoneChipText: {
     fontSize: 11.5,
-    fontWeight: '800',
-    color: '#1D4ED8',
+    fontWeight: '700',
+    color: '#176560',
   },
   staffChip: {
     flexDirection: 'row',
@@ -608,31 +609,37 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   staffChipText: {
     fontSize: 11.5,
     fontWeight: '700',
     color: '#475569',
+    flexShrink: 1,
   },
   quoteValueBox: {
-    alignItems: 'flex-end',
-    backgroundColor: '#FEF2F2',
+    alignItems: 'center',
+    backgroundColor: '#FAF2F2',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#FECDD3',
+    borderColor: '#ECD6D7',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
   },
   quoteValueLabel: {
-    fontSize: 9.5,
-    fontWeight: '900',
-    color: '#991B1B',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#99393C',
     letterSpacing: 0.4,
   },
   quoteValueVal: {
     fontSize: 14.5,
-    fontWeight: '900',
-    color: '#DC2626',
+    fontWeight: '700',
+    color: '#B4474A',
     marginTop: 2,
   },
   sectionCard: {
@@ -656,7 +663,7 @@ const styles = StyleSheet.create({
   },
   sectionHeading: {
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.1,
   },
@@ -680,8 +687,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
   chipProductActive: {
-    borderColor: '#BFDBFE',
-    backgroundColor: '#EFF6FF',
+    borderColor: '#CDE2DF',
+    backgroundColor: '#F1F7F6',
   },
   chipProductText: {
     fontSize: 12.5,
@@ -689,8 +696,8 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   chipProductTextActive: {
-    color: '#1D4ED8',
-    fontWeight: '800',
+    color: '#176560',
+    fontWeight: '700',
   },
   chipCompetitor: {
     paddingHorizontal: 12,
@@ -701,8 +708,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
   chipCompetitorActive: {
-    borderColor: '#FECDD3',
-    backgroundColor: '#FFF1F2',
+    borderColor: '#ECD6D7',
+    backgroundColor: '#FAF2F2',
   },
   chipCompetitorText: {
     fontSize: 12.5,
@@ -710,8 +717,8 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   chipCompetitorTextActive: {
-    color: '#E11D48',
-    fontWeight: '800',
+    color: '#B4474A',
+    fontWeight: '700',
   },
   textInput: {
     backgroundColor: '#F8FAFC',
@@ -730,28 +737,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#FECDD3',
+    borderColor: '#ECD6D7',
     borderRadius: 12,
     overflow: 'hidden',
   },
   currencyPrefixBadge: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FAF2F2',
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderRightWidth: 1,
-    borderRightColor: '#FECDD3',
+    borderRightColor: '#ECD6D7',
     alignItems: 'center',
     justifyContent: 'center',
   },
   currencyPrefixText: {
     fontSize: 16,
-    fontWeight: '900',
-    color: '#DC2626',
+    fontWeight: '700',
+    color: '#B4474A',
   },
   gapCard: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FAF2F2',
     borderWidth: 1.5,
-    borderColor: '#FECDD3',
+    borderColor: '#ECD6D7',
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -760,13 +767,13 @@ const styles = StyleSheet.create({
   },
   gapCardPercent: {
     fontSize: 15,
-    fontWeight: '900',
-    color: '#DC2626',
+    fontWeight: '700',
+    color: '#B4474A',
   },
   gapCardSub: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#991B1B',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#99393C',
     textTransform: 'uppercase',
   },
   reasonChip: {
@@ -781,8 +788,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   reasonChipActive: {
-    borderColor: '#FECDD3',
-    backgroundColor: '#FFF1F2',
+    borderColor: '#ECD6D7',
+    backgroundColor: '#FAF2F2',
   },
   radioDotCircle: {
     width: 18,
@@ -795,14 +802,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   radioDotCircleActive: {
-    borderColor: '#DC2626',
+    borderColor: '#B4474A',
     backgroundColor: '#FFFFFF',
   },
   radioDotInner: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#DC2626',
+    backgroundColor: '#B4474A',
   },
   reasonText: {
     flex: 1,
@@ -811,8 +818,8 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   reasonTextActive: {
-    color: '#991B1B',
-    fontWeight: '800',
+    color: '#99393C',
+    fontWeight: '700',
   },
   footerRow: {
     flexDirection: 'row',
@@ -835,7 +842,7 @@ const styles = StyleSheet.create({
   },
   cancelBtnText: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#64748B',
   },
   saveBtn: {
@@ -844,10 +851,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#B4474A',
     borderWidth: 1.5,
-    borderColor: '#FECDD3',
-    shadowColor: '#DC2626',
+    borderColor: '#B4474A',
+    shadowColor: '#B4474A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -855,8 +862,8 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     fontSize: 14,
-    fontWeight: '900',
-    color: '#DC2626',
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
 });

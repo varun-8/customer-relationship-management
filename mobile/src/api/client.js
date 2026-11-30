@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, NativeModules } from 'react-native';
+import * as Network from 'expo-network';
+import { discoverServer, raceHosts, normalizeApiBase } from './discovery';
 
 // Real app version, kept in sync with the repo root by scripts/version.js
 let APP_VERSION = '1.0.0';
@@ -14,6 +16,31 @@ const USER_STORAGE_KEY = 'vasantham_mobile_user';
 const DEVICE_ID_STORAGE_KEY = 'vasantham_mobile_device_id';
 let cachedDeviceId = null;
 let cachedWorkingHost = null;
+const SERVER_ID_KEY = 'vasantham_server_id';
+const MANUAL_DISCONNECT_KEY = 'vasantham_manual_disconnect';
+let activeSearch = null;
+
+// The phone's own Wi-Fi address tells us which network to search.
+// Skipped on web, where expo-network would ask an internet service for the public address instead.
+const getDeviceIp = async () => {
+  if (Platform.OS === 'web') return null;
+  try {
+    const ip = await Network.getIpAddressAsync();
+    return ip && ip !== '0.0.0.0' ? ip : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+// Remember where the desktop is, and which desktop it is
+const rememberServer = async (hit) => {
+  cachedWorkingHost = hit.host;
+  await AsyncStorage.setItem(HOST_STORAGE_KEY, hit.host);
+  await AsyncStorage.setItem('vasantham_is_paired', 'true');
+  await AsyncStorage.removeItem(MANUAL_DISCONNECT_KEY);
+  if (hit.serverId) await AsyncStorage.setItem(SERVER_ID_KEY, hit.serverId);
+  else await AsyncStorage.removeItem(SERVER_ID_KEY);
+};
 
 // Purge any legacy cached data keys on startup
 (async () => {
@@ -260,6 +287,10 @@ export const apiClient = {
     cachedWorkingHost = cleanUrl;
     await AsyncStorage.setItem(HOST_STORAGE_KEY, cleanUrl);
     await AsyncStorage.setItem('vasantham_is_paired', 'true');
+    await AsyncStorage.removeItem(MANUAL_DISCONNECT_KEY);
+    raceHosts([cleanUrl], { concurrency: 1, timeoutMs: 3000 })
+      .then((hit) => (hit ? rememberServer(hit) : null))
+      .catch(() => {});
     return cleanUrl;
   },
 
@@ -275,7 +306,7 @@ export const apiClient = {
     await AsyncStorage.removeItem(TOKEN_KEY);
   },
 
-  async login(identifier, password) {
+  async login(identifier, password, hasRetried = false) {
     try {
       const base = await this.getApiBase();
       const deviceId = await this.getDeviceId();
@@ -307,7 +338,12 @@ export const apiClient = {
       }
       return { success: false, message: data.message || 'Invalid username or password' };
     } catch (e) {
-      return { success: false, message: e.message || 'Unable to connect to server' };
+      if (!hasRetried) {
+        const before = await this.getApiBase();
+        const found = await this.findDesktopServer();
+        if (found.success && found.host !== before) return this.login(identifier, password, true);
+      }
+      return { success: false, message: 'Cannot reach the desktop CRM. Check that it is open and on the same Wi-Fi.' };
     }
   },
 
@@ -446,48 +482,52 @@ export const apiClient = {
     return null;
   },
 
-  // Check if mobile app is already paired & desktop server is reachable with automatic IP self-healing
-  async checkIsPairedAndOnline() {
-    try {
-      // 1. Try stored host first
-      const storedHost = await AsyncStorage.getItem(HOST_STORAGE_KEY);
-      if (storedHost && storedHost.trim() !== '') {
-        const cleanHost = storedHost.trim().replace(/\/+$/, '');
-        const baseApi = cleanHost.endsWith('/api') ? cleanHost : `${cleanHost}/api`;
-        const healthUrl = `${baseApi}/health`;
+  async isManualDisconnect() {
+    return (await AsyncStorage.getItem(MANUAL_DISCONNECT_KEY)) === 'true';
+  },
 
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-        try {
-          const res = await fetch(healthUrl, { signal: controller.signal });
-          clearTimeout(timeoutId);
-
-          if (res.ok) {
-            const data = await res.json();
-            cachedWorkingHost = baseApi;
-            await AsyncStorage.setItem(HOST_STORAGE_KEY, baseApi);
-            await AsyncStorage.setItem('vasantham_is_paired', 'true');
-            return { isPaired: true, host: baseApi, data };
-          }
-        } catch (fetchErr) {
-          clearTimeout(timeoutId);
+  /**
+   * Find the desktop CRM on this network: saved address first, then (fullScan) every address on the phone's network.
+   * userInitiated also accepts a different desktop, e.g. after the showroom PC was replaced.
+   */
+  async findDesktopServer({ onProgress, shouldStop, fullScan = true, userInitiated = false } = {}) {
+    // one search at a time: overlapping scans would only slow each other down
+    if (activeSearch) {
+      const running = await activeSearch;
+      // a tap on "Find automatically" still gets its own, wider search if the background one found nothing
+      if (running.success || !userInitiated) return running;
+    }
+    activeSearch = (async () => {
+      try {
+        const [stored, pinnedId, deviceIp] = await Promise.all([
+          AsyncStorage.getItem(HOST_STORAGE_KEY),
+          AsyncStorage.getItem(SERVER_ID_KEY),
+          getDeviceIp(),
+        ]);
+        const options = { storedHost: stored, extraHosts: getCandidateHosts(), deviceIp, fullScan, onProgress, shouldStop };
+        let hit = await discoverServer({ ...options, pinnedId });
+        if (!hit && userInitiated && pinnedId) hit = await discoverServer({ ...options, pinnedId: null });
+        if (!hit) {
+          return { success: false, error: 'Desktop CRM not found. Open it on the PC and keep both on the same Wi-Fi.' };
         }
+        if (shouldStop && shouldStop()) return { success: false, error: 'Search cancelled' };
+        await rememberServer(hit);
+        return { success: true, host: hit.host, data: hit.data };
+      } catch (e) {
+        return { success: false, error: e.message || 'Network search failed' };
+      } finally {
+        activeSearch = null;
       }
+    })();
+    return activeSearch;
+  },
 
-      // 2. Self-Healing: Try auto-discovering candidate hosts (Metro bundle URL, ENV IP, LAN defaults)
-      const testResult = await this.testConnection();
-      if (testResult && testResult.success) {
-        return { isPaired: true, host: testResult.host, data: testResult.data };
-      }
-
-      // 3. Subnet Auto-Detection: Scan local network subnets automatically
-      const autoResult = await this.autoDetectServer();
-      if (autoResult && autoResult.success) {
-        return { isPaired: true, host: autoResult.host, data: autoResult.data };
-      }
-    } catch (e) {}
-
+  // Startup check. Gives up after 15s so the connect screen appears (searching continues from there).
+  async checkIsPairedAndOnline(onProgress) {
+    if (await this.isManualDisconnect()) return { isPaired: false, host: null, reason: 'Disconnected by user' };
+    const deadline = Date.now() + 15000;
+    const found = await this.findDesktopServer({ onProgress, shouldStop: () => Date.now() > deadline });
+    if (found.success) return { isPaired: true, host: found.host, data: found.data };
     return { isPaired: false, host: null, reason: 'Server unreachable' };
   },
 
@@ -521,162 +561,34 @@ export const apiClient = {
     try {
       cachedWorkingHost = null;
       await AsyncStorage.removeItem(HOST_STORAGE_KEY);
+      await AsyncStorage.removeItem(SERVER_ID_KEY);
+      // the user chose to disconnect: don't silently reconnect until they pair or search again
+      await AsyncStorage.setItem(MANUAL_DISCONNECT_KEY, 'true');
       await AsyncStorage.removeItem('vasantham_is_paired');
       await AsyncStorage.removeItem('vasantham_auth_role');
       await AsyncStorage.removeItem(TOKEN_KEY);
     } catch (e) {}
   },
 
-  // Test connection to backend via parallel candidate URL pings (Ethernet & Wi-Fi supported)
+  // Check specific addresses (typed address or QR code): the first one that answers wins
   async testConnection(customBase = null) {
-    const candidates = [];
-    if (Array.isArray(customBase)) {
-      customBase.forEach((u) => {
-        if (u && typeof u === 'string') {
-          let clean = u.trim().replace(/\/+$/, '');
-          if (!clean.endsWith('/api')) clean += '/api';
-          candidates.push(clean);
-        }
-      });
-    } else if (customBase && typeof customBase === 'string') {
-      let clean = customBase.trim().replace(/\/+$/, '');
-      if (!clean.endsWith('/api')) clean += '/api';
-      candidates.push(clean);
-    } else {
-      const stored = await AsyncStorage.getItem(HOST_STORAGE_KEY);
-      if (stored) {
-        let cleanStored = stored.trim().replace(/\/+$/, '');
-        if (!cleanStored.endsWith('/api')) cleanStored += '/api';
-        candidates.push(cleanStored);
-      }
-      candidates.push(...getCandidateHosts());
+    let candidates = (Array.isArray(customBase) ? customBase : [customBase]).filter((u) => typeof u === 'string' && u.trim());
+    if (candidates.length === 0) {
+      candidates = [await AsyncStorage.getItem(HOST_STORAGE_KEY), ...getCandidateHosts()].filter(Boolean);
     }
-
-    const uniqueCandidates = [...new Set(candidates.filter(Boolean))];
-
-    // Execute parallel pings for fast multi-interface connection matching
-    const pingPromises = uniqueCandidates.map((host) => {
-      return new Promise(async (resolve) => {
-        try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-          const res = await fetch(`${host}/health`, { signal: controller.signal });
-          clearTimeout(timeoutId);
-
-          if (res.ok) {
-            const data = await res.json();
-            resolve({ success: true, host, data });
-            return;
-          }
-        } catch (e) {}
-        resolve(null);
-      });
-    });
-
-    const results = await Promise.all(pingPromises);
-    const winner = results.find((r) => r && r.success);
-    if (winner) {
-      cachedWorkingHost = winner.host;
-      await AsyncStorage.setItem(HOST_STORAGE_KEY, winner.host);
-      await AsyncStorage.setItem('vasantham_is_paired', 'true');
-      return winner;
+    const urls = [...new Set(candidates.map(normalizeApiBase))];
+    const hit = await raceHosts(urls, { concurrency: urls.length || 1, timeoutMs: 4000 });
+    if (hit) {
+      await rememberServer(hit);
+      return { success: true, host: hit.host, data: hit.data };
     }
-
-    return { success: false, error: 'Cannot connect to backend API server. Verify Desktop CRM is running.' };
+    return { success: false, error: 'Cannot reach the desktop CRM at that address. Check that it is open on the PC.' };
   },
 
-  // Auto-detect Desktop CRM Server across local subnets with dynamic subnet extraction (zero hardcoded IPs)
+  // "Find automatically" button
   async autoDetectServer(onProgress) {
-    const candidateSubnets = [];
-    const priorityOctets = [];
-
-    // 1. Extract host and subnet dynamically from Metro dev packager scriptURL or web
-    const metroHost = getMetroHost();
-    if (metroHost) {
-      const match = metroHost.match(/^(\d+\.\d+\.\d+)\.(\d+)$/);
-      if (match && match[1]) {
-        candidateSubnets.push(match[1]);
-        priorityOctets.push(parseInt(match[2], 10));
-      }
-    }
-
-    // 2. Extract subnet from stored host
-    try {
-      const stored = await AsyncStorage.getItem(HOST_STORAGE_KEY);
-      if (stored) {
-        const match = stored.match(/https?:\/\/(\d+\.\d+\.\d+)\.(\d+)/);
-        if (match && match[1]) {
-          candidateSubnets.push(match[1]);
-          priorityOctets.push(parseInt(match[2], 10));
-        }
-      }
-    } catch (e) {}
-
-    // 3. Extract subnet from env if present
-    if (process.env.EXPO_PUBLIC_SERVER_IP) {
-      const match = process.env.EXPO_PUBLIC_SERVER_IP.match(/^(\d+\.\d+\.\d+)\.(\d+)$/);
-      if (match && match[1]) {
-        candidateSubnets.push(match[1]);
-        priorityOctets.push(parseInt(match[2], 10));
-      }
-    }
-
-    // 4. Standard common private LAN subnets (RFC 1918)
-    candidateSubnets.push(
-      '192.168.1',
-      '192.168.0',
-      '192.168.29',
-      '192.168.137',
-      '10.0.0',
-      '10.0.1',
-      '172.20.10'
-    );
-
-    const uniqueSubnets = [...new Set(candidateSubnets.filter(Boolean))];
-    const uniquePriorityOctets = [...new Set(priorityOctets.filter((o) => !isNaN(o) && o >= 1 && o <= 254))];
-
-    for (const subnet of uniqueSubnets) {
-      if (onProgress) onProgress(`Scanning ${subnet}.* for Desktop CRM...`);
-
-      // Priority host octets followed by common router / static / DHCP allocation pools
-      const ipBatches = [
-        [...new Set([...uniquePriorityOctets, 1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 40, 50, 100, 101, 102, 103, 104, 105, 110, 120, 150, 200])],
-      ];
-
-      for (const batch of ipBatches) {
-        const promises = batch.map((lastOctet) => {
-          const targetUrl = `http://${subnet}.${lastOctet}:5000/api`;
-          return new Promise(async (resolve) => {
-            try {
-              const ctrl = new AbortController();
-              const tid = setTimeout(() => ctrl.abort(), 1200);
-              const r = await fetch(`${targetUrl}/health`, { signal: ctrl.signal });
-              clearTimeout(tid);
-              if (r.ok) {
-                const data = await r.json();
-                if (data.online || data.status === 'online' || data.status === 'ok' || data.service) {
-                  resolve({ success: true, host: targetUrl, data });
-                  return;
-                }
-              }
-            } catch (e) {}
-            resolve(null);
-          });
-        });
-
-        const results = await Promise.all(promises);
-        const found = results.find((r) => r && r.success);
-        if (found) {
-          cachedWorkingHost = found.host;
-          await AsyncStorage.setItem(HOST_STORAGE_KEY, found.host);
-          await AsyncStorage.setItem('vasantham_is_paired', 'true');
-          return found;
-        }
-      }
-    }
-
-    return { success: false, error: 'No Desktop CRM server found on local network. Try scanning the QR code.' };
+    await AsyncStorage.removeItem(MANUAL_DISCONNECT_KEY);
+    return this.findDesktopServer({ onProgress, userInitiated: true });
   },
 
   // Fetch active form configuration live from server
@@ -794,7 +706,7 @@ export const apiClient = {
       logoType: 'icon',
       logoIcon: 'Box',
       logoImage: '',
-      primaryColor: '#2563EB',
+      primaryColor: '#176560',
     };
   },
 

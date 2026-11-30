@@ -1,5 +1,15 @@
 // Automated API test script to verify all backend functionality
 require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
+
+// SAFETY: this suite publishes forms and WIPES the database, so it must never touch live showroom data.
+// It always runs against "<your database>_test". Override the whole URI with TEST_MONGODB_URI if needed.
+const toTestUri = (uri) => {
+  const url = new URL(uri || 'mongodb://127.0.0.1:27017/vasantham_crm');
+  const name = url.pathname.split('/').filter(Boolean)[0] || 'vasantham_crm';
+  url.pathname = '/' + (name.endsWith('_test') ? name : name + '_test');
+  return url.toString();
+};
+process.env.MONGODB_URI = process.env.TEST_MONGODB_URI || toTestUri(process.env.MONGODB_URI);
 const mongoose = require('mongoose');
 const app = require('../app');
 const http = require('http');
@@ -29,7 +39,15 @@ const runTests = async () => {
   console.log('🧪 Starting Vasantham CRM Backend Test Suite...');
   
   await mongoose.connect(process.env.MONGODB_URI);
-  console.log('✅ Connected to MongoDB Atlas for tests');
+  if (!mongoose.connection.name.endsWith('_test')) {
+    await mongoose.disconnect();
+    throw new Error(`Refusing to run: "${mongoose.connection.name}" is not a _test database.`);
+  }
+  console.log(`✅ Connected to isolated test database "${mongoose.connection.name}"`);
+
+  // Start every run from the same clean, seeded state
+  await mongoose.connection.db.dropDatabase();
+  await require('../utils/seedData').autoSeedIfEmpty();
 
   server = http.createServer(app);
   await new Promise((resolve) => {

@@ -16,8 +16,14 @@ import {
   Easing,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatCard } from '../../ui/StatCard';
-import { Ionicons } from '@expo/vector-icons';
+import { callPhone } from '../../utils/contact';
+import { ContactButtons } from '../../ui/ContactButtons';
+import { InfoTable } from '../../ui/InfoTable';
+import { ListItemIn } from '../../ui/motion';
+import { accents } from '../../theme/accents';
+import { StatStrip } from '../../ui/StatStrip';
+import { isSameStaff, formatDay } from '../../utils/records';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { typography } from '../../theme/typography';
 
 const formatRelativeUrgency = (nextFollowUp) => {
@@ -31,74 +37,29 @@ const formatRelativeUrgency = (nextFollowUp) => {
     target.setHours(0, 0, 0, 0);
 
     const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
-    if (diffDays < 0) {
-      return {
-        label: `${Math.abs(diffDays)}d overdue`,
-        color: '#DC2626',
-        bg: '#FEF2F2',
-        border: '#FECDD3',
-        dot: '#EF4444',
-        accent: '#EF4444',
-        isOverdue: true,
-        isToday: false,
-      };
-    }
-    if (diffDays === 0) {
-      return {
-        label: 'Today',
-        color: '#1D4ED8',
-        bg: '#EFF6FF',
-        border: '#BFDBFE',
-        dot: '#2563EB',
-        accent: '#2563EB',
-        isOverdue: false,
-        isToday: true,
-      };
-    }
-    if (diffDays === 1) {
-      return {
-        label: 'Tomorrow',
-        color: '#047857',
-        bg: '#ECFDF5',
-        border: '#A7F3D0',
-        dot: '#10B981',
-        accent: '#10B981',
-        isOverdue: false,
-        isToday: false,
-      };
-    }
-    return {
-      label: `In ${diffDays}d (${nextFollowUp.split('-').slice(1).join('/')})`,
-      color: '#334155',
-      bg: '#F8FAFC',
-      border: '#E2E8F0',
-      dot: '#64748B',
-      accent: '#64748B',
-      isOverdue: false,
-      isToday: false,
+    const look = (name, label, isOverdue = false, isToday = false) => {
+      const a = accents[name];
+      return { label, color: a.strong, bg: a.soft, border: a.line, dot: a.solid, accent: a.solid, isOverdue, isToday };
     };
+    if (diffDays < 0) return look('red', `${Math.abs(diffDays)}d overdue`, true);
+    if (diffDays === 0) return look('amber', 'Today', false, true);
+    if (diffDays === 1) return look('blue', 'Tomorrow');
+    return look('blue', `In ${diffDays}d (${nextFollowUp.split('-').slice(1).join('/')})`);
   } catch (e) {
     return { label: nextFollowUp, color: '#64748B', bg: '#F1F5F9', border: '#E2E8F0', dot: '#94A3B8', accent: '#CBD5E1', isOverdue: false, isToday: false };
   }
 };
 
-const getCustomerTypeColors = (type) => {
-  switch (type) {
-    case 'Building Owner': return { bg: '#FFF7ED', text: '#C2410C', border: '#FED7AA', icon: 'home-outline' };
-    case 'Architect': return { bg: '#EFF6FF', text: '#1D4ED8', border: '#BFDBFE', icon: 'business-outline' };
-    case 'Mason': return { bg: '#FAF5FF', text: '#7E22CE', border: '#DDD6FE', icon: 'hammer-outline' };
-    case 'Contractor': return { bg: '#F0FDF4', text: '#15803D', border: '#BBF7D0', icon: 'construct-outline' };
-    case 'Engineer': return { bg: '#ECFEF8', text: '#0F766E', border: '#99F6E4', icon: 'compass-outline' };
-    default: return { bg: '#FFFBEB', text: '#B45309', border: '#FDE68A', icon: 'person-outline' };
-  }
-};
+// customer type is information, not a status: one neutral style, only the icon differs
+const TYPE_ICONS = { 'Building Owner': 'home-outline', Architect: 'business-outline', Mason: 'hammer-outline', Contractor: 'construct-outline', Engineer: 'compass-outline' };
+const getCustomerTypeColors = (type) => ({ bg: '#F1F5F9', text: '#334155', border: '#E2E8F0', icon: TYPE_ICONS[type] || 'person-outline' });
 
 const getRequirementChipStyle = (val) => {
   const v = (val || '').toLowerCase();
-  if (v.includes('tile')) return { bg: '#EFF6FF', border: '#BFDBFE', text: '#1D4ED8' };
-  if (v.includes('sanitary') || v.includes('bath') || v.includes('toilet') || v.includes('basin')) return { bg: '#ECFDF5', border: '#A7F3D0', text: '#059669' };
-  if (v.includes('cp') || v.includes('tap') || v.includes('faucet') || v.includes('shower')) return { bg: '#F0FDFA', border: '#99F6E4', text: '#0F766E' };
-  if (v.includes('adhesive') || v.includes('grout')) return { bg: '#FAF5FF', border: '#DDD6FE', text: '#7E22CE' };
+  if (v.includes('tile')) return { bg: '#F1F7F6', border: '#CDE2DF', text: '#176560' };
+  if (v.includes('sanitary') || v.includes('bath') || v.includes('toilet') || v.includes('basin')) return { bg: '#F1F7F6', border: '#CDE2DF', text: '#176560' };
+  if (v.includes('cp') || v.includes('tap') || v.includes('faucet') || v.includes('shower')) return { bg: '#F1F7F6', border: '#CDE2DF', text: '#176560' };
+  if (v.includes('adhesive') || v.includes('grout')) return { bg: '#F1F5F9', border: '#CBD5E1', text: '#475569' };
   return { bg: '#F8FAFC', border: '#E2E8F0', text: '#334155' };
 };
 
@@ -191,11 +152,7 @@ export function MobileFollowupSheet({
     });
 
     if (!isEmployee || !staffName) return activeOnly;
-    return activeOnly.filter((f) => {
-      const s = (f.salesperson || '').trim().toLowerCase();
-      // Exact match only: substring matching leaked leads between "Varun" / "Varun S" and showed unassigned leads (empty name) to everyone
-      return s === staffName;
-    });
+    return activeOnly.filter((f) => isSameStaff(f.salesperson, staffName));
   }, [followups, isEmployee, staffName]);
 
   // Compute dynamic counts strictly for the active user's scope
@@ -267,9 +224,9 @@ export function MobileFollowupSheet({
 
   const tempPill = useMemo(() => {
     const t = String(fullDetailItem?.leadTemperature || 'Hot').toLowerCase();
-    if (t === 'hot') return { bg: '#FFFFFF', border: '#DC2626', text: '#DC2626', icon: 'flame' };
-    if (t === 'warm') return { bg: '#FFFFFF', border: '#D97706', text: '#D97706', icon: 'flash' };
-    return { bg: '#FFFFFF', border: '#0F766E', text: '#0F766E', icon: 'calendar' };
+    if (t === 'hot') return { bg: '#FFFFFF', border: '#B4474A', text: '#B4474A', icon: 'flame' };
+    if (t === 'warm') return { bg: '#FFFFFF', border: '#865B18', text: '#865B18', icon: 'flash' };
+    return { bg: '#FFFFFF', border: '#176560', text: '#176560', icon: 'calendar' };
   }, [fullDetailItem?.leadTemperature]);
 
   // Parse discussion history to construct a vertical activity timeline
@@ -357,11 +314,6 @@ export function MobileFollowupSheet({
               </Text>
             </View>
 
-            {isEmployee && (
-              <View style={styles.employeeIdentityChip}>
-                <Text style={styles.employeeIdentityChipText}>{currentProfile?.name}</Text>
-              </View>
-            )}
           </View>
         </View>
 
@@ -374,10 +326,10 @@ export function MobileFollowupSheet({
                 label: 'Due Today',
                 icon: 'time',
                 count: activeCounts?.today || 0,
-                accentColor: '#2563EB',
-                activeBorder: '#3B82F6',
-                activeBg: '#EFF6FF',
-                iconBg: '#DBEAFE',
+                accentColor: '#176560',
+                activeBorder: '#176560',
+                activeBg: '#F1F7F6',
+                iconBg: '#E2EEEC',
                 valBg: '#F1F5F9',
                 subText: (activeCounts?.today || 0) > 0 ? `${activeCounts.today} Pending` : 'All Clear',
               },
@@ -386,22 +338,22 @@ export function MobileFollowupSheet({
                 label: 'Overdue',
                 icon: 'alert-circle',
                 count: activeCounts?.overdue || 0,
-                accentColor: (activeCounts?.overdue || 0) > 0 ? '#DC2626' : '#64748B',
-                activeBorder: '#EF4444',
-                activeBg: '#FEF2F2',
-                iconBg: (activeCounts?.overdue || 0) > 0 ? '#FEE2E2' : '#F1F5F9',
-                valBg: (activeCounts?.overdue || 0) > 0 ? '#FEE2E2' : '#F1F5F9',
+                accentColor: (activeCounts?.overdue || 0) > 0 ? '#B4474A' : '#64748B',
+                activeBorder: '#B4474A',
+                activeBg: '#FAF2F2',
+                iconBg: (activeCounts?.overdue || 0) > 0 ? '#FAF2F2' : '#F1F5F9',
+                valBg: (activeCounts?.overdue || 0) > 0 ? '#FAF2F2' : '#F1F5F9',
                 subText: (activeCounts?.overdue || 0) > 0 ? `${activeCounts.overdue} Action Req.` : 'Zero Backlog',
               },
               {
                 id: 'upcoming',
-                label: 'Next 7 Days',
+                label: 'Upcoming',
                 icon: 'calendar',
                 count: activeCounts?.upcoming || 0,
-                accentColor: '#16A34A',
-                activeBorder: '#22C55E',
-                activeBg: '#F0FDF4',
-                iconBg: '#DCFCE7',
+                accentColor: '#176560',
+                activeBorder: '#176560',
+                activeBg: '#F1F7F6',
+                iconBg: '#E2EEEC',
                 valBg: '#F1F5F9',
                 subText: (activeCounts?.upcoming || 0) > 0 ? `${activeCounts.upcoming} Scheduled` : 'None Due',
               },
@@ -419,32 +371,19 @@ export function MobileFollowupSheet({
               },
             ];
 
-            const TONE_BY_ID = { today: 'blue', overdue: 'red', upcoming: 'green', all: 'slate' };
-            const renderCard = (tab) => (
-              <StatCard
-                key={tab.id}
-                layout="row"
-                icon={tab.icon}
-                tone={tab.id === 'overdue' && tab.count === 0 ? 'slate' : TONE_BY_ID[tab.id]}
-                label={tab.label}
-                sub={tab.subText}
-                value={String(tab.count)}
-                selected={activeTab === tab.id}
-                onPress={() => onTabChange(tab.id)}
-              />
-            );
-
+            // four equal columns that double as the filter tabs
+            const SHORT_LABEL = { today: 'Due today', overdue: 'Overdue', upcoming: 'Upcoming', all: 'All' };
             return (
-              <>
-                <View style={styles.headerStatRow}>
-                  {renderCard(statItems[0])}
-                  {renderCard(statItems[1])}
-                </View>
-                <View style={styles.headerStatRow}>
-                  {renderCard(statItems[2])}
-                  {renderCard(statItems[3])}
-                </View>
-              </>
+              <StatStrip
+                items={statItems.map((tab) => ({
+                  key: tab.id,
+                  label: SHORT_LABEL[tab.id] || tab.label,
+                  value: String(tab.count),
+                  color: { today: 'amber', overdue: 'red', upcoming: 'blue' }[tab.id] || 'teal',
+                  selected: activeTab === tab.id,
+                  onPress: () => onTabChange(tab.id),
+                }))}
+              />
             );
           })()}
         </View>
@@ -462,7 +401,7 @@ export function MobileFollowupSheet({
           />
           {localSearch ? (
             <TouchableOpacity onPress={() => setLocalSearch('')} style={styles.clearSearchBtn}>
-              <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '800' }}>✕</Text>
+              <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '700' }}>✕</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -471,7 +410,7 @@ export function MobileFollowupSheet({
       {/* 3. Follow-up Cards List */}
       {loading && (!displayedFollowups || displayedFollowups.length === 0) ? (
         <View style={styles.loadingBox}>
-          <ActivityIndicator size="small" color="#2563EB" />
+          <ActivityIndicator size="small" color="#176560" />
           <Text style={styles.loadingText}>Fetching your follow-ups schedule...</Text>
         </View>
       ) : (
@@ -480,9 +419,9 @@ export function MobileFollowupSheet({
           keyExtractor={(item, index) => item._id || item.customerId || `fu_${item.phone}_${index}`}
           extraData={{ activeTab, refreshing, isEmployee, staffName }}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 95, paddingTop: 4 }}
+          contentContainerStyle={{ paddingBottom: 16, paddingTop: 4 }}
           refreshControl={
-            <RefreshControl refreshing={refreshing || (loading && displayedFollowups.length > 0)} onRefresh={onRefresh} tintColor="#2563EB" />
+            <RefreshControl refreshing={refreshing || (loading && displayedFollowups.length > 0)} onRefresh={onRefresh} tintColor="#176560" />
           }
           ListEmptyComponent={
             <View style={styles.emptyBox}>
@@ -504,21 +443,17 @@ export function MobileFollowupSheet({
               </Text>
             </View>
           }
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const urgency = formatRelativeUrgency(item.nextFollowUp);
             const initial = (item.customerName || 'C').charAt(0).toUpperCase();
             const typeColors = getCustomerTypeColors(item.customerType);
 
-            // Accent strip border color
-            const accentBorderColor = urgency.isOverdue
-              ? '#EF4444'
-              : urgency.isToday
-              ? '#2563EB'
-              : '#10B981';
+            const accentBorderColor = urgency.dot;
 
             return (
+              <ListItemIn index={index}>
               <TouchableOpacity
-                style={[styles.card, { borderLeftColor: accentBorderColor, borderLeftWidth: 4 }]}
+                style={[styles.card, { borderLeftColor: accentBorderColor, borderLeftWidth: 3 }]}
                 activeOpacity={0.75}
                 onPress={() => {
                   setDetailTab('overview');
@@ -527,13 +462,13 @@ export function MobileFollowupSheet({
               >
                 {/* Header Row: Avatar, Customer Name & Relative Urgency Pill */}
                 <View style={styles.cardHeader}>
-                  <View style={styles.avatarCircle}>
-                    <Text style={styles.avatarText}>{initial}</Text>
+                  <View style={[styles.avatarCircle, { backgroundColor: urgency.bg, borderColor: urgency.border }]}>
+                    <Text style={[styles.avatarText, { color: urgency.color }]}>{initial}</Text>
                   </View>
 
                   <View style={{ flex: 1, marginLeft: 10, marginRight: 6 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                      <Text style={styles.customerName} numberOfLines={1}>
+                      <Text style={styles.customerName} numberOfLines={2}>
                         {item.customerName || 'Unnamed Lead'}
                       </Text>
                       {item.customerId && (
@@ -553,7 +488,7 @@ export function MobileFollowupSheet({
                         {item.phone && item.location ? <Text style={styles.metaDot}>•</Text> : null}
                         {item.location ? (
                           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            <Ionicons name="location" size={10.5} color="#0F766E" style={{ marginRight: 2 }} />
+                            <Ionicons name="location" size={10.5} color="#176560" style={{ marginRight: 2 }} />
                             <Text style={styles.metaLocation} numberOfLines={1}>
                               {item.location}
                             </Text>
@@ -605,12 +540,10 @@ export function MobileFollowupSheet({
                     )}
                   </View>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Text style={styles.tapToViewText}>Review details</Text>
-                    <Text style={styles.chevronIcon}>›</Text>
-                  </View>
+                  <ContactButtons phone={item.phone} name={item.customerName} onWhatsApp={() => openWhatsApp(item)} size={36} />
                 </View>
               </TouchableOpacity>
+              </ListItemIn>
             );
           }}
         />
@@ -644,7 +577,7 @@ export function MobileFollowupSheet({
               <View style={styles.dHeroSection}>
                 <View style={styles.dHeroTop}>
                   <LinearGradient
-                    colors={['#0F766E', '#14B8A6']}
+                    colors={['#176560', '#176560']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.dHeroAvatarBox}
@@ -656,7 +589,7 @@ export function MobileFollowupSheet({
 
                   <View style={{ flex: 1 }}>
                     <View style={styles.dHeroNameRow}>
-                      <Text style={styles.dHeroName} numberOfLines={1}>
+                      <Text style={styles.dHeroName} numberOfLines={2}>
                         {fullDetailItem?.customerName || 'Customer'}
                       </Text>
                       {fullDetailItem?.customerId && (
@@ -668,9 +601,9 @@ export function MobileFollowupSheet({
 
                     <View style={styles.dHeroMetaRow}>
                       {fullDetailItem?.customerType && (
-                        <View style={[styles.dHeroTypePill, { backgroundColor: detailTypeColors?.bg || '#FFFBEB', borderColor: detailTypeColors?.border || '#FDE68A' }]}>
-                          <Ionicons name={detailTypeColors?.icon || 'person-outline'} size={12} color={detailTypeColors?.text || '#B45309'} style={{ marginRight: 4 }} />
-                          <Text style={[styles.dHeroTypePillText, { color: detailTypeColors?.text || '#B45309' }]}>
+                        <View style={[styles.dHeroTypePill, { backgroundColor: detailTypeColors?.bg || '#FAF6ED', borderColor: detailTypeColors?.border || '#EBDDBE' }]}>
+                          <Ionicons name={detailTypeColors?.icon || 'person-outline'} size={12} color={detailTypeColors?.text || '#865B18'} style={{ marginRight: 4 }} />
+                          <Text style={[styles.dHeroTypePillText, { color: detailTypeColors?.text || '#865B18' }]}>
                             {fullDetailItem.customerType}
                           </Text>
                         </View>
@@ -678,14 +611,14 @@ export function MobileFollowupSheet({
 
                       {fullDetailItem?.phone && (
                         <View style={styles.dHeroPhoneBadge}>
-                          <Ionicons name="call-outline" size={11} color="#2563EB" style={{ marginRight: 3 }} />
+                          <Ionicons name="call-outline" size={11} color="#176560" style={{ marginRight: 3 }} />
                           <Text style={styles.dHeroPhoneText}>{fullDetailItem.phone}</Text>
                         </View>
                       )}
 
                       {fullDetailItem?.location && (
                         <View style={styles.dHeroLocationBadge}>
-                          <Ionicons name="location" size={12} color="#0F766E" style={{ marginRight: 3 }} />
+                          <Ionicons name="location" size={12} color="#176560" style={{ marginRight: 3 }} />
                           <Text style={styles.dHeroLocation} numberOfLines={1}>
                             {fullDetailItem.location}
                           </Text>
@@ -708,12 +641,12 @@ export function MobileFollowupSheet({
                 {detailUrgency && (
                   <View style={[styles.dStatusRibbon, { backgroundColor: detailUrgency.bg, borderColor: detailUrgency.border }]}>
                     <View style={[styles.dStatusDot, { backgroundColor: detailUrgency.dot || detailUrgency.accent }]} />
-                    <Text style={[styles.dStatusText, { color: detailUrgency.color, fontWeight: '800' }]}>
+                    <Text style={[styles.dStatusText, { color: detailUrgency.color, fontWeight: '700' }]}>
                       {detailUrgency.label}
                     </Text>
                     {fullDetailItem?.nextFollowUp && (
                       <Text style={styles.dStatusDateText}>
-                        • Next Due: {fullDetailItem.nextFollowUp}
+                        • Next Due: {formatDay(fullDetailItem.nextFollowUp, true)}
                       </Text>
                     )}
                   </View>
@@ -762,11 +695,13 @@ export function MobileFollowupSheet({
                       <View style={styles.detailHeroActionsRow}>
                         <TouchableOpacity
                           style={styles.detailActionBtnCall}
-                          onPress={() => Linking.openURL(`tel:${fullDetailItem.phone}`)}
+                          onPress={() => callPhone(fullDetailItem.phone)}
+                          accessibilityRole="button"
+                          accessibilityLabel="Call"
                           activeOpacity={0.8}
                         >
                           <View style={styles.detailActionIconCircleCall}>
-                            <Ionicons name="call" size={14} color="#2563EB" />
+                            <Ionicons name="call" size={15} color="#37567F" />
                           </View>
                           <Text style={styles.detailActionBtnCallText}>Call</Text>
                         </TouchableOpacity>
@@ -774,10 +709,12 @@ export function MobileFollowupSheet({
                         <TouchableOpacity
                           style={styles.detailActionBtnWhatsApp}
                           onPress={() => openWhatsApp(fullDetailItem)}
+                          accessibilityRole="button"
+                          accessibilityLabel="WhatsApp"
                           activeOpacity={0.8}
                         >
                           <View style={styles.detailActionIconCircleWA}>
-                            <Ionicons name="logo-whatsapp" size={15} color="#059669" />
+                            <Ionicons name="logo-whatsapp" size={17} color="#2F6B4C" />
                           </View>
                           <Text style={styles.detailActionBtnWhatsAppText}>WhatsApp</Text>
                         </TouchableOpacity>
@@ -811,7 +748,7 @@ export function MobileFollowupSheet({
 
                       {fullDetailItem?.tileBudget ? (
                         <View style={styles.dBudgetChip}>
-                          <Ionicons name="wallet-outline" size={14} color="#0F766E" />
+                          <Ionicons name="wallet-outline" size={14} color="#176560" />
                           <Text style={styles.dBudgetChipText}>
                             Tile Budget: ₹ {Number(fullDetailItem.tileBudget).toLocaleString('en-IN')}
                           </Text>
@@ -831,7 +768,7 @@ export function MobileFollowupSheet({
                           </View>
                           {fullDetailItem?.nextFollowUp && (
                             <Text style={[styles.dReminderDate, { color: '#0F172A' }]}>
-                              {fullDetailItem.nextFollowUp}
+                              {formatDay(fullDetailItem.nextFollowUp, true)}
                             </Text>
                           )}
                         </View>
@@ -853,7 +790,7 @@ export function MobileFollowupSheet({
                     <View style={styles.dSection}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Ionicons name="cube-outline" size={16} color="#0F766E" />
+                          <Ionicons name="cube-outline" size={16} color="#176560" />
                           <Text style={styles.dSectionTitle}>Requirement Snapshot</Text>
                         </View>
                         <TouchableOpacity onPress={() => handleTabSwitch('specs')} activeOpacity={0.7} style={styles.dSectionLinkBtn}>
@@ -894,7 +831,7 @@ export function MobileFollowupSheet({
                     <View style={styles.dSection}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Ionicons name="chatbubbles-outline" size={16} color="#0F766E" />
+                          <Ionicons name="chatbubbles-outline" size={16} color="#176560" />
                           <Text style={styles.dSectionTitle}>Recent Interaction</Text>
                         </View>
                         {activityTimeline.length > 0 && (
@@ -927,114 +864,38 @@ export function MobileFollowupSheet({
 
                 {/* ── TAB 2: SPECS & SITE ── */}
                 {detailTab === 'specs' && (
-                  <View>
-                    {/* Material Specifications Card */}
-                    <View style={styles.dSection}>
-                      <View style={styles.dSectionHead}>
-                        <Ionicons name="layers-outline" size={16} color="#0F766E" />
-                        <Text style={styles.dSectionTitle}>Tile & Flooring Requirements</Text>
-                      </View>
-
-                      {reqItems.length > 0 ? (
-                        <View style={styles.dTagRow}>
-                          {reqItems.map((req, idx) => {
-                            return (
-                              <View
-                                key={idx}
-                                style={[
-                                  styles.dTagChip,
-                                  { backgroundColor: '#FFFFFF', borderColor: '#CBD5E1' },
-                                ]}
-                              >
-                                <Text style={[styles.dTagChipText, { color: '#0F172A' }]}>{req}</Text>
-                              </View>
-                            );
-                          })}
-                        </View>
-                      ) : (
-                        <Text style={styles.dNotesEmpty}>General tile requirement.</Text>
-                      )}
-
-                      {fullDetailItem?.approxQuantity ? (
-                        <View style={styles.dMetricHighlightChip}>
-                          <Text style={styles.dMetricHighlightText}>
-                            {fullDetailItem.approxQuantity} sq.ft Approx Flooring Quantity
-                          </Text>
-                        </View>
-                      ) : null}
-
-                      {fullDetailItem?.sanitaryRequirement ? (
-                        <View style={styles.dSectionMetaRow}>
-                          <Text style={styles.dSectionMetaLabel}>Sanitary Ware Spec</Text>
-                          <Text style={styles.dSectionMetaVal}>{fullDetailItem.sanitaryRequirement}</Text>
-                        </View>
-                      ) : null}
-
-                      {fullDetailItem?.adhesiveRequirement ? (
-                        <View style={styles.dSectionMetaRow}>
-                          <Text style={styles.dSectionMetaLabel}>Adhesives & Grouts</Text>
-                          <Text style={styles.dSectionMetaVal}>{fullDetailItem.adhesiveRequirement}</Text>
-                        </View>
-                      ) : null}
-
-                      {fullDetailItem?.crossSell ? (
-                        <View style={styles.dSectionMetaRow}>
-                          <Text style={styles.dSectionMetaLabel}>Cross-Sell Interest</Text>
-                          <Text style={styles.dSectionMetaVal}>{fullDetailItem.crossSell}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    {/* Site Progress Card */}
-                    <View style={styles.dSection}>
-                      <View style={styles.dSectionHead}>
-                        <Ionicons name="construct-outline" size={16} color="#0F766E" />
-                        <Text style={styles.dSectionTitle}>Site Progress & Construction</Text>
-                      </View>
-
-                      {fullDetailItem?.houseStage ? (
-                        <View style={styles.dSectionMetaRow}>
-                          <Text style={styles.dSectionMetaLabel}>Construction Phase</Text>
-                          <Text style={styles.dSectionMetaVal}>{fullDetailItem.houseStage}</Text>
-                        </View>
-                      ) : null}
-
-                      {fullDetailItem?.location ? (
-                        <View style={styles.dSectionMetaRow}>
-                          <Text style={styles.dSectionMetaLabel}>Site Location</Text>
-                          <Text style={styles.dSectionMetaVal}>{fullDetailItem.location}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    {/* Customer & Staff Details */}
-                    <View style={styles.dSection}>
-                      <View style={styles.dSectionHead}>
-                        <Ionicons name="people-outline" size={16} color="#0F766E" />
-                        <Text style={styles.dSectionTitle}>Sales & Contact Details</Text>
-                      </View>
-
-                      {fullDetailItem?.salesperson ? (
-                        <View style={styles.dSectionMetaRow}>
-                          <Text style={styles.dSectionMetaLabel}>Assigned Staff</Text>
-                          <Text style={styles.dSectionMetaVal}>{fullDetailItem.salesperson}</Text>
-                        </View>
-                      ) : null}
-
-                      {fullDetailItem?.leadSource ? (
-                        <View style={styles.dSectionMetaRow}>
-                          <Text style={styles.dSectionMetaLabel}>Inquiry Source</Text>
-                          <Text style={styles.dSectionMetaVal}>{fullDetailItem.leadSource}</Text>
-                        </View>
-                      ) : null}
-
-                      {fullDetailItem?.phone ? (
-                        <View style={styles.dSectionMetaRow}>
-                          <Text style={styles.dSectionMetaLabel}>Contact Phone</Text>
-                          <Text style={styles.dSectionMetaVal}>{fullDetailItem.phone}</Text>
-                        </View>
-                      ) : null}
-                    </View>
+                  <View style={{ paddingHorizontal: 14 }}>
+                    <InfoTable
+                      title="Material requirements"
+                      icon="cube-outline"
+                      accent="blue"
+                      rows={[
+                        { key: 'req', label: 'Requirement', value: reqItems },
+                        { key: 'qty', label: 'Approx. quantity', value: fullDetailItem?.approxQuantity ? `${fullDetailItem.approxQuantity} sq.ft` : '' },
+                        { key: 'san', label: 'Sanitary ware', value: String(fullDetailItem?.sanitaryRequirement || '') },
+                        { key: 'adh', label: 'Adhesives & grouts', value: String(fullDetailItem?.adhesiveRequirement || '') },
+                        { key: 'cross', label: 'Cross-sell interest', value: Array.isArray(fullDetailItem?.crossSell) ? fullDetailItem.crossSell : String(fullDetailItem?.crossSell || '') },
+                      ]}
+                    />
+                    <InfoTable
+                      title="Site progress"
+                      icon="construct-outline"
+                      accent="amber"
+                      rows={[
+                        { key: 'stage', label: 'Construction phase', value: String(fullDetailItem?.houseStage || '') },
+                        { key: 'loc', label: 'Site location', value: String(fullDetailItem?.location || '') },
+                      ]}
+                    />
+                    <InfoTable
+                      title="Sales & contact"
+                      icon="people-outline"
+                      accent="teal"
+                      rows={[
+                        { key: 'staff', label: 'Assigned staff', value: String(fullDetailItem?.salesperson || '') },
+                        { key: 'source', label: 'Enquiry source', value: String(fullDetailItem?.leadSource || '') },
+                        { key: 'phone', label: 'Phone', value: String(fullDetailItem?.phone || ''), emphasis: true },
+                      ]}
+                    />
                   </View>
                 )}
 
@@ -1042,7 +903,7 @@ export function MobileFollowupSheet({
                 {detailTab === 'timeline' && (
                   <View style={styles.dSection}>
                     <View style={styles.dSectionHead}>
-                      <Ionicons name="time-outline" size={16} color="#0F766E" />
+                      <Ionicons name="time-outline" size={16} color="#176560" />
                       <Text style={styles.dSectionTitle}>Customer Activity Timeline</Text>
                     </View>
 
@@ -1054,7 +915,7 @@ export function MobileFollowupSheet({
                           const outcomeLower = act.outcome.toLowerCase();
                           const isPositive = outcomeLower.includes('won') || outcomeLower.includes('confirmed') || outcomeLower.includes('order');
                           const isNegative = outcomeLower.includes('lost') || outcomeLower.includes('postponed');
-                          const dotColor = isPositive ? '#10B981' : isNegative ? '#EF4444' : '#0F766E';
+                          const dotColor = isPositive ? '#176560' : isNegative ? '#B4474A' : '#176560';
 
                           return (
                             <View key={index} style={styles.timelineItem}>
@@ -1064,7 +925,7 @@ export function MobileFollowupSheet({
 
                               <View style={styles.timelineContent}>
                                 <View style={styles.timelineHeaderRow}>
-                                  <Text style={[styles.timelineTitle, { color: dotColor, fontWeight: '900' }]}>
+                                  <Text style={[styles.timelineTitle, { color: dotColor, fontWeight: '700' }]}>
                                     {act.outcome}
                                   </Text>
                                   {act.date ? (
@@ -1104,7 +965,7 @@ export function MobileFollowupSheet({
                 activeOpacity={0.85}
               >
                 <View style={styles.dLogActivityGradient}>
-                  <Ionicons name="create-outline" size={18} color="#1D4ED8" style={{ marginRight: 6 }} />
+                  <Ionicons name="create-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
                   <Text style={styles.dLogActivityText}>Log Activity</Text>
                 </View>
               </TouchableOpacity>
@@ -1120,7 +981,7 @@ export function MobileFollowupSheet({
                 activeOpacity={0.85}
               >
                 <View style={styles.dMarkLostGradient}>
-                  <Ionicons name="close-circle-outline" size={16} color="#DC2626" style={{ marginRight: 4 }} />
+                  <Ionicons name="close-circle-outline" size={16} color="#B4474A" style={{ marginRight: 4 }} />
                   <Text style={styles.dMarkLostText}>Lost</Text>
                 </View>
               </TouchableOpacity>
@@ -1145,14 +1006,14 @@ const styles = StyleSheet.create({
   sheetTopTitle: {
     fontFamily: typography.fontHeading,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.4,
   },
   sheetTopCountBadge: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#CDE2DF',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
@@ -1160,8 +1021,8 @@ const styles = StyleSheet.create({
   sheetTopCountBadgeText: {
     fontFamily: typography.fontHeading,
     fontSize: 11.5,
-    fontWeight: '900',
-    color: '#2563EB',
+    fontWeight: '700',
+    color: '#176560',
     fontVariant: ['tabular-nums'],
   },
   sheetTopSubtitle: {
@@ -1181,7 +1042,7 @@ const styles = StyleSheet.create({
   },
   employeeIdentityChipText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#334155',
   },
   filterTabBar: {
@@ -1209,8 +1070,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   filterTabActive: {
-    backgroundColor: '#1E3A5F',
-    borderColor: '#1E3A5F',
+    backgroundColor: '#0F172A',
+    borderColor: '#0F172A',
     shadowOpacity: 0.18,
     shadowRadius: 6,
     elevation: 3,
@@ -1222,7 +1083,7 @@ const styles = StyleSheet.create({
   },
   filterTabTextActive: {
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   filterTabBadge: {
     backgroundColor: '#F1F5F9',
@@ -1237,7 +1098,7 @@ const styles = StyleSheet.create({
   },
   filterTabBadgeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#475569',
   },
   filterTabBadgeTextActive: {
@@ -1275,25 +1136,25 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   employeeIdentityBadge: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#CDE2DF',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4.5,
   },
   employeeIdentityText: {
     fontSize: 11,
-    color: '#1E40AF',
+    color: '#176560',
     fontWeight: '600',
   },
   offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FAF2F2',
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: '#ECD6D7',
     marginHorizontal: 14,
     marginTop: 6,
     marginBottom: 4,
@@ -1305,22 +1166,22 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#EF4444',
+    backgroundColor: '#B4474A',
   },
   offlineBannerText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#B91C1C',
+    color: '#99393C',
   },
   offlineRetryBtn: {
-    backgroundColor: '#DC2626',
+    backgroundColor: '#B4474A',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
   offlineRetryBtnText: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   loadingBox: {
@@ -1342,7 +1203,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 14.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     textAlign: 'center',
   },
@@ -1375,20 +1236,20 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 11,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#DBEAFE',
+    borderColor: '#E2EEEC',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
     fontSize: 15,
-    fontWeight: '900',
-    color: '#2563EB',
+    fontWeight: '700',
+    color: '#176560',
   },
   customerName: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
@@ -1399,8 +1260,8 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   idBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
     color: '#64748B',
   },
   metaPhone: {
@@ -1427,16 +1288,16 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   urgencyLabel: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
   },
   sheetHeaderWrapper: {
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#EDF0F5',
+    borderBottomColor: '#F1F5F9',
     paddingBottom: 10,
     marginBottom: 4,
-    shadowColor: '#1E3A5F',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 6,
@@ -1446,9 +1307,9 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FAF6ED',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#EBDDBE',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1470,12 +1331,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 11,
     borderWidth: 1,
-    borderColor: '#E9EFF6',
+    borderColor: '#E2E8F0',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 58,
-    shadowColor: '#1E3A5F',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 6,
@@ -1510,12 +1371,12 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontHeading,
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#0F172A',
     letterSpacing: -0.2,
   },
   headerStatSubText: {
     fontFamily: typography.fontFamily,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '500',
     color: '#64748B',
     marginTop: 2,
@@ -1532,7 +1393,7 @@ const styles = StyleSheet.create({
   headerStatVal: {
     fontFamily: typography.fontHeading,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   activeStatIndicator: {
@@ -1561,8 +1422,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   cardTypePillText: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
   },
   cardReqTag: {
     backgroundColor: '#F8FAFC',
@@ -1574,14 +1435,14 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   cardReqTagText: {
-    fontSize: 10,
+    fontSize: 11,
     color: '#475569',
     fontWeight: '600',
   },
   valuationBadge: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: '#CDE2DF',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1597,8 +1458,8 @@ const styles = StyleSheet.create({
   },
   footerValuationText: {
     fontSize: 13.5,
-    fontWeight: '900',
-    color: '#059669',
+    fontWeight: '700',
+    color: '#176560',
   },
   footerValuationMuted: {
     fontSize: 11,
@@ -1670,7 +1531,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -1678,7 +1539,7 @@ const styles = StyleSheet.create({
   },
   dHeroAvatarLetter: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   dHeroNameRow: {
@@ -1689,7 +1550,7 @@ const styles = StyleSheet.create({
   },
   dHeroName: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.3,
     flexShrink: 1,
@@ -1725,37 +1586,37 @@ const styles = StyleSheet.create({
   },
   dHeroTypePillText: {
     fontSize: 11.5,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   dHeroLocationBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#99F6E4',
+    borderColor: '#CDE2DF',
     maxWidth: 220,
   },
   dHeroLocation: {
     fontSize: 11.5,
-    color: '#0F766E',
+    color: '#176560',
     fontWeight: '700',
   },
   dHeroPhoneBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F1F7F6',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#CDE2DF',
   },
   dHeroPhoneText: {
     fontSize: 11.5,
-    color: '#1D4ED8',
+    color: '#176560',
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
@@ -1772,7 +1633,7 @@ const styles = StyleSheet.create({
   dCloseBtnText: {
     fontSize: 13,
     color: '#64748B',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   dStatusRibbon: {
     flexDirection: 'row',
@@ -1791,7 +1652,7 @@ const styles = StyleSheet.create({
   },
   dStatusText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   dStatusDateText: {
     fontSize: 11.5,
@@ -1808,7 +1669,7 @@ const styles = StyleSheet.create({
   },
   detailActionBtnCall: {
     flex: 1,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F2F5F9',
     paddingVertical: 11,
     paddingHorizontal: 14,
     borderRadius: 14,
@@ -1817,12 +1678,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
-    shadowColor: '#2563EB',
+    borderColor: '#D8E1ED',
+    shadowColor: '#466A9C',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0,
     shadowRadius: 5,
-    elevation: 2,
+    elevation: 0,
+    minHeight: 50,
   },
   detailActionIconCircleCall: {
     width: 28,
@@ -1831,22 +1693,22 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563EB',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0,
     shadowRadius: 2,
-    elevation: 1,
+    elevation: 0,
   },
   detailActionBtnCallText: {
     fontFamily: typography.fontHeading,
-    color: '#1D4ED8',
+    color: '#37567F',
     fontWeight: '700',
     fontSize: 14,
     letterSpacing: -0.2,
   },
   detailActionBtnWhatsApp: {
     flex: 1,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: '#F2F7F4',
     paddingVertical: 11,
     paddingHorizontal: 14,
     borderRadius: 14,
@@ -1855,12 +1717,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
-    shadowColor: '#059669',
+    borderColor: '#D3E4DA',
+    shadowColor: '#2F6B4C',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0,
     shadowRadius: 5,
-    elevation: 2,
+    elevation: 0,
+    minHeight: 50,
   },
   detailActionIconCircleWA: {
     width: 28,
@@ -1869,15 +1732,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#059669',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0,
     shadowRadius: 2,
-    elevation: 1,
+    elevation: 0,
   },
   detailActionBtnWhatsAppText: {
     fontFamily: typography.fontHeading,
-    color: '#065F46',
+    color: '#2F6B4C',
     fontWeight: '700',
     fontSize: 14,
     letterSpacing: -0.2,
@@ -1914,8 +1777,8 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   dSegmentBtnTextActive: {
-    fontWeight: '800',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
   },
   dTabContentWrapper: {
     flex: 1,
@@ -1923,14 +1786,14 @@ const styles = StyleSheet.create({
 
   /* ── Deal Valuation & Pipeline Banner ── */
   dValuationBanner: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     marginHorizontal: 14,
     marginTop: 12,
     borderRadius: 14,
     padding: 16,
     borderWidth: 1.2,
-    borderColor: '#99F6E4',
-    shadowColor: '#0F766E',
+    borderColor: '#CDE2DF',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 3,
@@ -1943,15 +1806,15 @@ const styles = StyleSheet.create({
   },
   dValuationLabel: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   dValuationAmount: {
     fontSize: 26,
-    fontWeight: '900',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
     letterSpacing: -0.5,
     marginTop: 3,
   },
@@ -1969,8 +1832,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dPriorityPillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
   },
   dStagePill: {
     backgroundColor: '#FFFFFF',
@@ -1981,7 +1844,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   dStagePillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: '#334155',
   },
@@ -1992,12 +1855,12 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#CCFBF1',
+    borderTopColor: '#E2EEEC',
   },
   dBudgetChipText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#0F766E',
+    color: '#176560',
   },
 
   /* ── Reminder & Objective Card ── */
@@ -2020,7 +1883,7 @@ const styles = StyleSheet.create({
   },
   dReminderTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   dReminderDate: {
     fontSize: 11.5,
@@ -2033,8 +1896,8 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(0,0,0,0.06)',
   },
   dObjectiveLabel: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.3,
   },
@@ -2073,15 +1936,15 @@ const styles = StyleSheet.create({
   dSectionLinkText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#0F766E',
+    color: '#176560',
   },
   dMetricHighlightChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
@@ -2089,8 +1952,8 @@ const styles = StyleSheet.create({
   },
   dMetricHighlightText: {
     fontSize: 12,
-    fontWeight: '800',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
   },
   dRecentActivityBox: {
     backgroundColor: '#F8FAFC',
@@ -2101,17 +1964,17 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   dRecentOutcomeBadge: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 5,
   },
   dRecentOutcomeText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
   },
 
   /* ── Info Grid Tiles (legacy fallback) ── */
@@ -2133,9 +1996,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   dInfoTileHighlight: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -2143,7 +2006,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   dInfoTileLabel: {
-    fontSize: 9.5,
+    fontSize: 10.5,
     fontWeight: '700',
     color: '#64748B',
     textTransform: 'uppercase',
@@ -2152,13 +2015,13 @@ const styles = StyleSheet.create({
   },
   dInfoTileValue: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   dInfoTileValueGreen: {
     fontSize: 14.5,
-    fontWeight: '900',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
   },
 
   /* ── Info Sections ── */
@@ -2186,9 +2049,9 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 7,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2196,14 +2059,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   dSectionIconLetter: {
-    fontSize: 8.5,
-    fontWeight: '900',
-    color: '#0F766E',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#176560',
     letterSpacing: 0.2,
   },
   dSectionTitle: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.1,
   },
@@ -2244,11 +2107,11 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   dNotesBubble: {
-    backgroundColor: '#FFFDF7',
+    backgroundColor: '#FAF6ED',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#EBDDBE',
     borderLeftWidth: 3,
-    borderLeftColor: '#F59E0B',
+    borderLeftColor: '#865B18',
     borderRadius: 8,
     paddingHorizontal: 11,
     paddingVertical: 8,
@@ -2256,7 +2119,7 @@ const styles = StyleSheet.create({
   },
   dNotesQuote: {
     fontSize: 13,
-    color: '#78350F',
+    color: '#865B18',
     fontStyle: 'italic',
     lineHeight: 19,
     fontWeight: '500',
@@ -2269,7 +2132,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   dNotesTimestamp: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#94A3B8',
     fontWeight: '600',
     marginTop: 8,
@@ -2295,10 +2158,10 @@ const styles = StyleSheet.create({
     flex: 2,
     borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#176560',
     borderWidth: 1.5,
-    borderColor: '#BFDBFE',
-    shadowColor: '#2563EB',
+    borderColor: '#176560',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 4,
@@ -2311,17 +2174,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 16,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#176560',
   },
   dLogActivityIcon: {
     fontSize: 16,
-    color: '#1D4ED8',
-    fontWeight: '900',
+    color: '#176560',
+    fontWeight: '700',
   },
   dLogActivityText: {
     fontSize: 14.5,
-    fontWeight: '800',
-    color: '#1D4ED8',
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
 
@@ -2330,9 +2193,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     borderWidth: 1.5,
-    borderColor: '#FECDD3',
-    backgroundColor: '#FFF1F2',
-    shadowColor: '#FDA4AF',
+    borderColor: '#ECD6D7',
+    backgroundColor: '#FAF2F2',
+    shadowColor: '#ECD6D7',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
     shadowRadius: 4,
@@ -2340,7 +2203,7 @@ const styles = StyleSheet.create({
   },
   dMarkLostGradient: {
     height: 50,
-    backgroundColor: '#FFF1F2',
+    backgroundColor: '#FAF2F2',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2349,13 +2212,13 @@ const styles = StyleSheet.create({
   },
   dMarkLostIcon: {
     fontSize: 14,
-    color: '#DC2626',
-    fontWeight: '900',
+    color: '#B4474A',
+    fontWeight: '700',
   },
   dMarkLostText: {
     fontSize: 13.5,
-    fontWeight: '800',
-    color: '#DC2626',
+    fontWeight: '700',
+    color: '#B4474A',
     letterSpacing: -0.1,
   },
 
@@ -2409,11 +2272,11 @@ const styles = StyleSheet.create({
   },
   timelineTitle: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.1,
   },
   timelineDate: {
-    fontSize: 10,
+    fontSize: 11,
     color: '#64748B',
     fontWeight: '700',
   },
@@ -2426,23 +2289,23 @@ const styles = StyleSheet.create({
   timelineObjectiveBox: {
     marginTop: 10,
     padding: 10,
-    backgroundColor: '#FFFDF5',
+    backgroundColor: '#FAF6ED',
     borderWidth: 1,
-    borderColor: '#FEF3C7',
+    borderColor: '#FAF6ED',
     borderRadius: 8,
     borderLeftWidth: 3,
-    borderLeftColor: '#F59E0B',
+    borderLeftColor: '#865B18',
   },
   timelineObjectiveLabel: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#92400E',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#865B18',
     letterSpacing: 0.1,
     marginBottom: 2,
   },
   timelineObjectiveVal: {
     fontSize: 12,
-    color: '#78350F',
+    color: '#865B18',
     fontWeight: '600',
     lineHeight: 17,
   },

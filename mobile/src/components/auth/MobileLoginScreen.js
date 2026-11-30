@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '../../api/client';
 import { colors } from '../../theme/colors';
 import { Button } from '../../ui/Button';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 const APP_LOGO = require('../../../assets/logo.png');
 
@@ -65,12 +66,12 @@ function MobileLoginScreenComponent({
           email: user.email,
           role: isOwner ? 'owner' : 'employee',
           phone: user.phone || '',
-          icon: isOwner ? '👑' : '💼',
+          icon: '',
           roleTitle: isOwner ? 'Showroom Owner' : 'Sales Executive',
           subtitle: isOwner ? 'Full Showroom Command & Oversight' : 'Showroom Sales & Assigned Leads',
-          color: isOwner ? '#D97706' : '#0F766E',
-          bg: isOwner ? '#FEF3C7' : '#ECFEF8',
-          border: isOwner ? '#FDE68A' : '#CCFBF1',
+          color: isOwner ? '#865B18' : '#176560',
+          bg: isOwner ? '#FAF6ED' : '#F1F7F6',
+          border: isOwner ? '#EBDDBE' : '#E2EEEC',
         };
 
         await apiClient.sendDeviceHeartbeat(profile, 'Mobile App Login');
@@ -118,9 +119,6 @@ function MobileLoginScreenComponent({
                 <Text style={styles.serverHostValue} numberOfLines={1}>
                   {cleanHostDisplay}
                 </Text>
-                <View style={styles.connectedBadge}>
-                  <Text style={styles.connectedBadgeText}>PAIRED</Text>
-                </View>
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -131,7 +129,7 @@ function MobileLoginScreenComponent({
                     activeOpacity={0.7}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Text style={styles.rePairBtnText}>📷 Scan QR</Text>
+                    <Text style={styles.rePairBtnText}>Scan QR</Text>
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity
@@ -162,7 +160,7 @@ function MobileLoginScreenComponent({
               {/* Error Notification Banner */}
               {error ? (
                 <View style={styles.errorBanner}>
-                  <Text style={styles.errorIcon}>⚠️</Text>
+                  <Ionicons name="alert-circle" size={18} color="#B4474A" style={{ marginRight: 8 }} />
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
               ) : null}
@@ -178,7 +176,7 @@ function MobileLoginScreenComponent({
                       focusedField === 'username' && styles.inputFieldBoxFocused,
                     ]}
                   >
-                    <Text style={styles.inputPrefixIcon}>👤</Text>
+                    <Ionicons name="person-outline" size={18} color="#64748B" style={{ marginRight: 10 }} />
                     <TextInput
                       style={styles.textInput}
                       placeholder="Enter username or email"
@@ -218,7 +216,7 @@ function MobileLoginScreenComponent({
                       focusedField === 'password' && styles.inputFieldBoxFocused,
                     ]}
                   >
-                    <Text style={styles.inputPrefixIcon}>🔒</Text>
+                    <Ionicons name="lock-closed-outline" size={18} color="#64748B" style={{ marginRight: 10 }} />
                     <TextInput
                       ref={passwordInputRef}
                       style={styles.textInput}
@@ -244,7 +242,7 @@ function MobileLoginScreenComponent({
                       activeOpacity={0.7}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <Text style={{ fontSize: 15 }}>{showPassword ? '👁️' : '🙈'}</Text>
+                      <Ionicons name={showPassword ? 'eye-outline' : 'eye-off-outline'} size={20} color="#64748B" />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -264,13 +262,13 @@ function MobileLoginScreenComponent({
               {/* Desktop Verification Note */}
               <View style={styles.desktopNoticeCard}>
                 <Text style={styles.noticeDesc}>
-                  Employee accounts are managed in Desktop CRM under <Text style={{ fontWeight: '800', color: '#0F172A' }}>Employees</Text>. Both Sales Executives and Showroom Admins can log in using their credentials.
+                  Employee accounts are managed in Desktop CRM under <Text style={{ fontWeight: '700', color: '#0F172A' }}>Employees</Text>. Both Sales Executives and Showroom Admins can log in using their credentials.
                 </Text>
               </View>
 
               {/* Security Assurance Footer */}
               <View style={styles.securityBadgeRow}>
-                <Text style={styles.securityBadgeText}>🔒 Encrypted Direct Showroom Network</Text>
+                <Text style={styles.securityBadgeText}>Direct showroom network connection</Text>
               </View>
             </View>
           </ScrollView>
@@ -322,7 +320,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#059669',
+    backgroundColor: '#176560',
   },
   serverHostValue: {
     fontSize: 12.5,
@@ -330,17 +328,17 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   connectedBadge: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: '#CDE2DF',
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 6,
   },
   connectedBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#059669',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#176560',
     letterSpacing: 0.4,
   },
   rePairBtn: {
@@ -348,9 +346,9 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   rePairBtnText: {
-    color: '#0F766E',
+    color: '#176560',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   cardContainer: {
     width: '100%',
@@ -383,7 +381,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 14,
     padding: 7,
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -395,7 +393,7 @@ const styles = StyleSheet.create({
   },
   brandTitle: {
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.4,
     marginBottom: 4,
@@ -412,9 +410,9 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FAF2F2',
     borderWidth: 1,
-    borderColor: '#FEE2E2',
+    borderColor: '#FAF2F2',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -426,7 +424,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     flex: 1,
-    color: '#DC2626',
+    color: '#B4474A',
     fontSize: 12,
     fontWeight: '700',
     lineHeight: 16,
@@ -439,8 +437,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   inputLabel: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     color: '#475569',
     letterSpacing: 0.5,
     marginBottom: 6,
@@ -456,7 +454,7 @@ const styles = StyleSheet.create({
     height: 48,
   },
   inputFieldBoxFocused: {
-    borderColor: '#0F766E',
+    borderColor: '#176560',
     backgroundColor: '#FFFFFF',
   },
   inputPrefixIcon: {
@@ -478,7 +476,7 @@ const styles = StyleSheet.create({
   clearBtnText: {
     fontSize: 11,
     color: '#94A3B8',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   passwordToggleBtn: {
     padding: 4,
@@ -488,11 +486,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     borderRadius: 12,
     height: 48,
     marginTop: 6,
-    shadowColor: '#0F766E',
+    shadowColor: '#176560',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
@@ -504,7 +502,7 @@ const styles = StyleSheet.create({
   signInBtnText: {
     color: '#FFFFFF',
     fontSize: 14.5,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.2,
   },
   desktopNoticeCard: {

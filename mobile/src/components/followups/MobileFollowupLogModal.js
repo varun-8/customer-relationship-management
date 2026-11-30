@@ -15,20 +15,22 @@ import {
   Linking,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { ContactButtons } from '../../ui/ContactButtons';
+import { openWhatsAppChat } from '../../utils/contact';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { apiClient } from '../../api/client';
 import { MobileCalendarModal } from '../common/MobileCalendarModal';
 import { toLocalDateStr } from '../../utils/date';
 
 const OUTCOMES = [
-  { label: 'Spoke with Customer / Positive Interest', shortLabel: 'Positive Interest', icon: 'checkmark-circle', color: '#2563EB' },
-  { label: 'Customer Visiting Showroom Today / Soon', shortLabel: 'Visiting Showroom', icon: 'storefront-outline', color: '#059669' },
-  { label: 'Sent Revised Quotation / Discount Provided', shortLabel: 'Sent Revised Quote', icon: 'document-text-outline', color: '#7C3AED' },
-  { label: 'No Answer / Customer Busy / Callback Requested', shortLabel: 'No Answer / Busy', icon: 'time-outline', color: '#D97706' },
-  { label: 'Negotiating Final Price / Competitor Comparison', shortLabel: 'Price Negotiation', icon: 'cash-outline', color: '#0284C7' },
-  { label: 'Site Measurement Scheduled', shortLabel: 'Site Measurement', icon: 'compass-outline', color: '#4F46E5' },
-  { label: 'Order Confirmed / Ready for Billing', shortLabel: 'Order Confirmed', icon: 'ribbon-outline', color: '#10B981' },
-  { label: 'Deal Lost / Postponed', shortLabel: 'Deal Lost / Postponed', icon: 'close-circle-outline', color: '#DC2626' },
+  { label: 'Spoke with Customer / Positive Interest', shortLabel: 'Positive Interest', icon: 'checkmark-circle', color: '#176560' },
+  { label: 'Customer Visiting Showroom Today / Soon', shortLabel: 'Visiting Showroom', icon: 'storefront-outline', color: '#176560' },
+  { label: 'Sent Revised Quotation / Discount Provided', shortLabel: 'Sent Revised Quote', icon: 'document-text-outline', color: '#475569' },
+  { label: 'No Answer / Customer Busy / Callback Requested', shortLabel: 'No Answer / Busy', icon: 'time-outline', color: '#865B18' },
+  { label: 'Negotiating Final Price / Competitor Comparison', shortLabel: 'Price Negotiation', icon: 'cash-outline', color: '#176560' },
+  { label: 'Site Measurement Scheduled', shortLabel: 'Site Measurement', icon: 'compass-outline', color: '#176560' },
+  { label: 'Order Confirmed / Ready for Billing', shortLabel: 'Order Confirmed', icon: 'ribbon-outline', color: '#176560' },
+  { label: 'Deal Lost / Postponed', shortLabel: 'Deal Lost / Postponed', icon: 'close-circle-outline', color: '#B4474A' },
 ];
 
 const PIPELINE_STATUSES = [
@@ -50,9 +52,9 @@ const STAGES = [
 ];
 
 const TEMPERATURES = [
-  { label: 'Hot', title: 'Hot Deal', icon: 'flame', color: '#DC2626', bg: '#FEF2F2', border: '#FECACA' },
-  { label: 'Warm', title: 'Warm Lead', icon: 'flash', color: '#D97706', bg: '#FFFBEB', border: '#FDE68A' },
-  { label: 'Future', title: 'Future', icon: 'calendar', color: '#0F766E', bg: '#F0FDFA', border: '#99F6E4' },
+  { label: 'Hot', title: 'Hot Deal', icon: 'flame', color: '#B4474A', bg: '#FAF2F2', border: '#ECD6D7' },
+  { label: 'Warm', title: 'Warm Lead', icon: 'flash', color: '#865B18', bg: '#FAF6ED', border: '#EBDDBE' },
+  { label: 'Future', title: 'Future', icon: 'calendar', color: '#176560', bg: '#F1F7F6', border: '#CDE2DF' },
 ];
 
 const QUICK_SNIPPETS = [
@@ -325,13 +327,8 @@ export function MobileFollowupLogModal({
     }
   };
 
-  const openWhatsApp = () => {
-    if (!phone) return;
-    const cleanPhone = phone.replace(/[^0-9]/g, '');
-    const formattedPhone = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
-    const text = encodeURIComponent(`Hello ${customerName || 'Customer'}, following up on your tile requirement.`);
-    Linking.openURL(`https://wa.me/${formattedPhone}?text=${text}`);
-  };
+  const openWhatsApp = () =>
+    openWhatsAppChat(phone, `Hello ${customerName || 'Customer'}, following up on your tile requirement.`);
 
   const handleSubmit = async () => {
     const isLostTrigger =
@@ -464,7 +461,7 @@ export function MobileFollowupLogModal({
           {/* Executive Header Bar */}
           <View style={styles.headerLight}>
             <View style={styles.headerIconBoxLight}>
-              <Ionicons name="create-outline" size={20} color="#0F766E" />
+              <Ionicons name="create-outline" size={20} color="#176560" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.headerTitleMain}>Log Follow-up Activity</Text>
@@ -493,7 +490,7 @@ export function MobileFollowupLogModal({
               <Ionicons
                 name="clipboard-outline"
                 size={14}
-                color={activeTab === 'log' ? '#0F766E' : '#64748B'}
+                color={activeTab === 'log' ? '#176560' : '#64748B'}
                 style={{ marginRight: 6 }}
               />
               <Text style={[styles.segmentedTabText, activeTab === 'log' && styles.segmentedTabTextActive]}>
@@ -513,7 +510,7 @@ export function MobileFollowupLogModal({
               <Ionicons
                 name="person-circle-outline"
                 size={15}
-                color={activeTab === 'info' ? '#0F766E' : '#64748B'}
+                color={activeTab === 'info' ? '#176560' : '#64748B'}
                 style={{ marginRight: 6 }}
               />
               <Text style={[styles.segmentedTabText, activeTab === 'info' && styles.segmentedTabTextActive]}>
@@ -533,7 +530,7 @@ export function MobileFollowupLogModal({
 
               <View style={{ flex: 1 }}>
                 <View style={styles.customerNameRow}>
-                  <Text style={styles.customerNameText} numberOfLines={1}>
+                  <Text style={styles.customerNameText} numberOfLines={2}>
                     {customerName || 'Customer Lead'}
                   </Text>
                   {customerId && (
@@ -560,24 +557,7 @@ export function MobileFollowupLogModal({
               </View>
 
               {/* Quick Communication Shortcuts */}
-              {phone ? (
-                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                  <TouchableOpacity
-                    style={styles.headerActionBtnCall}
-                    onPress={() => Linking.openURL(`tel:${phone}`)}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name="call" size={13} color="#2563EB" />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.headerActionBtnWa}
-                    onPress={openWhatsApp}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name="logo-whatsapp" size={14} color="#15803D" />
-                  </TouchableOpacity>
-                </View>
-              ) : null}
+              <ContactButtons phone={phone} name={customerName} onWhatsApp={openWhatsApp} size={38} />
             </View>
 
             {/* TAB 1: LOG ACTIVITY FORM (Active by default) */}
@@ -586,7 +566,7 @@ export function MobileFollowupLogModal({
                 {/* CARD 1: DISCUSSION OUTCOME & PRIORITY DROPDOWN */}
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionHeadingRow}>
-                    <Ionicons name="checkmark-circle-outline" size={16} color="#0F766E" />
+                    <Ionicons name="checkmark-circle-outline" size={16} color="#176560" />
                     <Text style={styles.sectionHeading}>Call Outcome & Lead Priority</Text>
                   </View>
 
@@ -602,7 +582,7 @@ export function MobileFollowupLogModal({
                         <Ionicons name={selectedOutcomeObj.icon} size={15} color="#FFFFFF" />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.dropdownTriggerValueText, { color: selectedOutcomeObj.color }]} numberOfLines={1}>
+                        <Text style={[styles.dropdownTriggerValueText, { color: selectedOutcomeObj.color }]} numberOfLines={2}>
                           {selectedOutcomeObj.label}
                         </Text>
                         <Text style={styles.dropdownTriggerHint}>Tap to change outcome</Text>
@@ -650,7 +630,7 @@ export function MobileFollowupLogModal({
                                 <View style={[styles.outcomeListIconBadge, { backgroundColor: o.color }]}>
                                   <Ionicons name={o.icon} size={14} color="#FFFFFF" />
                                 </View>
-                                <Text style={[styles.outcomeListItemText, isSelected && { color: o.color, fontWeight: '900' }]}>
+                                <Text style={[styles.outcomeListItemText, isSelected && { color: o.color, fontWeight: '700' }]}>
                                   {o.label}
                                 </Text>
                                 {isSelected && (
@@ -682,7 +662,7 @@ export function MobileFollowupLogModal({
                           activeOpacity={0.75}
                         >
                           <Ionicons name={temp.icon} size={14} color={isSelected ? temp.color : '#94A3B8'} />
-                          <Text style={[styles.tempBtnText, isSelected && { color: temp.color, fontWeight: '800' }]}>
+                          <Text style={[styles.tempBtnText, isSelected && { color: temp.color, fontWeight: '700' }]}>
                             {temp.title}
                           </Text>
                         </TouchableOpacity>
@@ -700,11 +680,11 @@ export function MobileFollowupLogModal({
                     activeOpacity={0.8}
                   >
                     <View style={styles.dropdownTriggerLeftGroup}>
-                      <View style={[styles.outcomeIconBadge, { backgroundColor: '#2563EB' }]}>
+                      <View style={[styles.outcomeIconBadge, { backgroundColor: '#176560' }]}>
                         <Ionicons name="git-network-outline" size={15} color="#FFFFFF" />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.dropdownTriggerValueText, { color: '#1E293B', fontWeight: '800' }]} numberOfLines={1}>
+                        <Text style={[styles.dropdownTriggerValueText, { color: '#0F172A', fontWeight: '700' }]} numberOfLines={1}>
                           {pipelineStatus}
                         </Text>
                         <Text style={styles.dropdownTriggerHint}>Tap to update deal pipeline status</Text>
@@ -741,7 +721,7 @@ export function MobileFollowupLogModal({
                                 key={ps}
                                 style={[
                                   styles.outcomeListItem,
-                                  isSelected && { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
+                                  isSelected && { borderColor: '#176560', backgroundColor: '#F1F7F6' },
                                 ]}
                                 onPress={() => {
                                   setPipelineStatus(ps);
@@ -749,14 +729,14 @@ export function MobileFollowupLogModal({
                                 }}
                                 activeOpacity={0.75}
                               >
-                                <View style={[styles.outcomeListIconBadge, { backgroundColor: isSelected ? '#2563EB' : '#94A3B8' }]}>
+                                <View style={[styles.outcomeListIconBadge, { backgroundColor: isSelected ? '#176560' : '#94A3B8' }]}>
                                   <Ionicons name="funnel-outline" size={14} color="#FFFFFF" />
                                 </View>
-                                <Text style={[styles.outcomeListItemText, isSelected && { color: '#2563EB', fontWeight: '900' }]}>
+                                <Text style={[styles.outcomeListItemText, isSelected && { color: '#176560', fontWeight: '700' }]}>
                                   {ps}
                                 </Text>
                                 {isSelected && (
-                                  <Ionicons name="checkmark-sharp" size={18} color="#2563EB" />
+                                  <Ionicons name="checkmark-sharp" size={18} color="#176560" />
                                 )}
                               </TouchableOpacity>
                             );
@@ -770,7 +750,7 @@ export function MobileFollowupLogModal({
                 {/* CARD 2: SITE STAGE & MATERIAL REQUIREMENTS */}
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionHeadingRow}>
-                    <Ionicons name="business-outline" size={16} color="#0F766E" />
+                    <Ionicons name="business-outline" size={16} color="#176560" />
                     <Text style={styles.sectionHeading}>Site Stage & Requirements</Text>
                   </View>
 
@@ -782,7 +762,7 @@ export function MobileFollowupLogModal({
                     activeOpacity={0.8}
                   >
                     <View style={styles.dropdownTriggerLeftGroup}>
-                      <View style={[styles.outcomeIconBadge, { backgroundColor: '#0F766E' }]}>
+                      <View style={[styles.outcomeIconBadge, { backgroundColor: '#176560' }]}>
                         <Ionicons name="home-outline" size={15} color="#FFFFFF" />
                       </View>
                       <View style={{ flex: 1 }}>
@@ -823,7 +803,7 @@ export function MobileFollowupLogModal({
                                 key={stg}
                                 style={[
                                   styles.outcomeListItem,
-                                  isSelected && { borderColor: '#0F766E', backgroundColor: '#F0FDFA' },
+                                  isSelected && { borderColor: '#176560', backgroundColor: '#F1F7F6' },
                                 ]}
                                 onPress={() => {
                                   setHouseStage(stg);
@@ -831,14 +811,14 @@ export function MobileFollowupLogModal({
                                 }}
                                 activeOpacity={0.75}
                               >
-                                <View style={[styles.outcomeListIconBadge, { backgroundColor: isSelected ? '#0F766E' : '#E2E8F0' }]}>
+                                <View style={[styles.outcomeListIconBadge, { backgroundColor: isSelected ? '#176560' : '#E2E8F0' }]}>
                                   <Ionicons name="hammer-outline" size={14} color={isSelected ? '#FFFFFF' : '#64748B'} />
                                 </View>
-                                <Text style={[styles.outcomeListItemText, isSelected && { color: '#0F766E', fontWeight: '900' }]}>
+                                <Text style={[styles.outcomeListItemText, isSelected && { color: '#176560', fontWeight: '700' }]}>
                                   {stg}
                                 </Text>
                                 {isSelected && (
-                                  <Ionicons name="checkmark-sharp" size={18} color="#0F766E" />
+                                  <Ionicons name="checkmark-sharp" size={18} color="#176560" />
                                 )}
                               </TouchableOpacity>
                             );
@@ -890,19 +870,19 @@ export function MobileFollowupLogModal({
 
                   {/* Confirmed Order Value (Shown when Order Confirmed option is selected) */}
                   {(outcome === 'Order Confirmed / Ready for Billing' || pipelineStatus === 'Order Confirmed') && (
-                    <View style={{ marginTop: 14, backgroundColor: '#F0FDF4', borderWidth: 1.5, borderColor: '#86EFAC', borderRadius: 14, padding: 14 }}>
+                    <View style={{ marginTop: 14, backgroundColor: '#F1F7F6', borderWidth: 1.5, borderColor: '#CDE2DF', borderRadius: 14, padding: 14 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                        <Ionicons name="ribbon" size={16} color="#059669" />
-                        <Text style={{ fontSize: 11, fontWeight: '900', color: '#166534', letterSpacing: 0.5 }}>
+                        <Ionicons name="ribbon" size={16} color="#176560" />
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#114E4A', letterSpacing: 0.5 }}>
                           CONFIRMED ORDER VALUE (₹) *
                         </Text>
                       </View>
                       <View style={styles.quoteValueInputWrapper}>
-                        <View style={[styles.currencyPrefixBadgeEmerald, { backgroundColor: '#10B981' }]}>
+                        <View style={[styles.currencyPrefixBadgeEmerald, { backgroundColor: '#176560' }]}>
                           <Text style={[styles.currencyPrefixTextEmerald, { color: '#FFFFFF' }]}>₹</Text>
                         </View>
                         <TextInput
-                          style={[styles.quoteTextInput, { flex: 1, backgroundColor: '#FFFFFF', borderColor: '#86EFAC', fontWeight: '900', color: '#065F46' }]}
+                          style={[styles.quoteTextInput, { flex: 1, backgroundColor: '#FFFFFF', borderColor: '#CDE2DF', fontWeight: '700', color: '#114E4A' }]}
                           value={orderValueAmount}
                           onChangeText={setOrderValueAmount}
                           keyboardType="numeric"
@@ -910,7 +890,7 @@ export function MobileFollowupLogModal({
                           placeholderTextColor="#94A3B8"
                         />
                       </View>
-                      <Text style={{ fontSize: 11.5, color: '#15803D', fontWeight: '700', marginTop: 6 }}>
+                      <Text style={{ fontSize: 11.5, color: '#176560', fontWeight: '700', marginTop: 6 }}>
                         ✓ Setting this value marks the deal as Order Confirmed and records total billing revenue.
                       </Text>
                     </View>
@@ -921,7 +901,7 @@ export function MobileFollowupLogModal({
                 {/* CARD 3: SCHEDULE REMINDER DATE */}
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionHeadingRow}>
-                    <Ionicons name="calendar-outline" size={16} color="#0F766E" />
+                    <Ionicons name="calendar-outline" size={16} color="#176560" />
                     <Text style={styles.sectionHeading}>Next Follow-up Reminder Schedule</Text>
                   </View>
 
@@ -950,7 +930,7 @@ export function MobileFollowupLogModal({
                   >
                     <View style={styles.dateTriggerLeft}>
                       <View style={styles.calendarIconCircle}>
-                        <Ionicons name="calendar" size={16} color="#0F766E" />
+                        <Ionicons name="calendar" size={16} color="#176560" />
                       </View>
                       <View>
                         <Text style={styles.dateTriggerLabel}>SCHEDULED FOR</Text>
@@ -969,7 +949,7 @@ export function MobileFollowupLogModal({
                     onSelect={(date) => setNextFollowUp(date)}
                     onClose={() => setCalendarVisible(false)}
                     title="Schedule Follow-up Date"
-                    accentColor="#0F766E"
+                    accentColor="#176560"
                   />
                 </View>
 
@@ -979,7 +959,7 @@ export function MobileFollowupLogModal({
                   <View style={styles.sectionHeadingRow}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                       <View style={styles.notesSectionIconCircle}>
-                        <Ionicons name="chatbubble-ellipses" size={16} color="#0F766E" />
+                        <Ionicons name="chatbubble-ellipses" size={16} color="#176560" />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.sectionHeading}>4. Discussion & Customer Notes</Text>
@@ -1017,7 +997,7 @@ export function MobileFollowupLogModal({
                   {/* Sub-bar with quick save note option */}
                   <View style={styles.addNoteActionRow}>
                     <Text style={styles.notesSubHint} numberOfLines={1}>
-                      💡 Auto-saved to history on submit.
+                      Auto-saved to history on submit.
                     </Text>
                     <TouchableOpacity
                       style={[
@@ -1042,27 +1022,27 @@ export function MobileFollowupLogModal({
                 {/* 1. Contact & Profile Details Card */}
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionHeadingRow}>
-                    <Ionicons name="person-outline" size={16} color="#2563EB" />
+                    <Ionicons name="person-outline" size={16} color="#176560" />
                     <Text style={styles.sectionHeading}>1. Contact & Profile Information</Text>
                   </View>
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Customer ID</Text>
-                    <Text style={[styles.infoValue, { fontFamily: 'monospace', fontWeight: '800', color: '#2563EB' }]}>
+                    <Text style={[styles.infoValue, { fontFamily: 'monospace', fontWeight: '700', color: '#176560' }]}>
                       {customerId}
                     </Text>
                   </View>
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Client Name</Text>
-                    <Text style={[styles.infoValue, { fontWeight: '800' }]}>
+                    <Text style={[styles.infoValue, { fontWeight: '700' }]}>
                       {customerName || '—'}
                     </Text>
                   </View>
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Mobile Number</Text>
-                    <Text style={[styles.infoValue, { fontFamily: 'monospace', fontWeight: '800' }]}>
+                    <Text style={[styles.infoValue, { fontFamily: 'monospace', fontWeight: '700' }]}>
                       {phone || '—'}
                     </Text>
                   </View>
@@ -1090,7 +1070,7 @@ export function MobileFollowupLogModal({
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Salesperson Assigned</Text>
-                    <Text style={[styles.infoValue, { color: '#2563EB', fontWeight: '800' }]}>
+                    <Text style={[styles.infoValue, { color: '#176560', fontWeight: '700' }]}>
                       {salesperson}
                     </Text>
                   </View>
@@ -1106,14 +1086,14 @@ export function MobileFollowupLogModal({
                 {/* 2. Project & Material Specifications Card */}
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionHeadingRow}>
-                    <Ionicons name="cube-outline" size={16} color="#059669" />
+                    <Ionicons name="cube-outline" size={16} color="#176560" />
                     <Text style={styles.sectionHeading}>2. Project & Material Specifications</Text>
                   </View>
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>House Stage</Text>
-                    <View style={[styles.infoBadge, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
-                      <Text style={[styles.infoBadgeText, { color: '#1D4ED8' }]}>{houseStage}</Text>
+                    <View style={[styles.infoBadge, { backgroundColor: '#F1F7F6', borderColor: '#CDE2DF' }]}>
+                      <Text style={[styles.infoBadgeText, { color: '#176560' }]}>{houseStage}</Text>
                     </View>
                   </View>
 
@@ -1126,14 +1106,14 @@ export function MobileFollowupLogModal({
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Approx Coverage Area</Text>
-                    <Text style={[styles.infoValue, { fontWeight: '800' }]}>
+                    <Text style={[styles.infoValue, { fontWeight: '700' }]}>
                       {approxQuantity ? `${approxQuantity} sq.ft` : '—'}
                     </Text>
                   </View>
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Tile Target Budget</Text>
-                    <Text style={[styles.infoValue, { fontWeight: '800', color: '#0F172A' }]}>
+                    <Text style={[styles.infoValue, { fontWeight: '700', color: '#0F172A' }]}>
                       {tileBudget ? `₹ ${Number(tileBudget).toLocaleString('en-IN')}` : '—'}
                     </Text>
                   </View>
@@ -1149,27 +1129,27 @@ export function MobileFollowupLogModal({
                 {/* 3. Quotation & Commercial Details Card */}
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionHeadingRow}>
-                    <Ionicons name="cash-outline" size={16} color="#EA580C" />
+                    <Ionicons name="cash-outline" size={16} color="#865B18" />
                     <Text style={styles.sectionHeading}>3. Quotation & Commercial Details</Text>
                   </View>
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Quotation Value</Text>
-                    <Text style={[styles.infoValue, { fontSize: 15, fontWeight: '900', color: '#0F172A' }]}>
+                    <Text style={[styles.infoValue, { fontSize: 15, fontWeight: '700', color: '#0F172A' }]}>
                       {quotationValue ? `₹ ${Number(quotationValue).toLocaleString('en-IN')}` : '—'}
                     </Text>
                   </View>
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Pipeline Status</Text>
-                    <Text style={[styles.infoValue, { fontWeight: '800', color: '#2563EB' }]}>
+                    <Text style={[styles.infoValue, { fontWeight: '700', color: '#176560' }]}>
                       {data.status || 'Follow-up'}
                     </Text>
                   </View>
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Confirmed Order Value</Text>
-                    <Text style={[styles.infoValue, { fontWeight: '800', color: orderValue ? '#15803D' : '#94A3B8' }]}>
+                    <Text style={[styles.infoValue, { fontWeight: '700', color: orderValue ? '#176560' : '#94A3B8' }]}>
                       {orderValue ? `₹ ${Number(orderValue).toLocaleString('en-IN')}` : 'Pending Confirmation'}
                     </Text>
                   </View>
@@ -1185,13 +1165,13 @@ export function MobileFollowupLogModal({
                 {/* 4. Follow-up History & Activity Summary Card */}
                 <View style={styles.sectionCard}>
                   <View style={styles.sectionHeadingRow}>
-                    <Ionicons name="time-outline" size={16} color="#2563EB" />
+                    <Ionicons name="time-outline" size={16} color="#176560" />
                     <Text style={styles.sectionHeading}>4. Follow-up Activity Records</Text>
                   </View>
 
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Total Follow-ups Logged</Text>
-                    <Text style={[styles.infoValue, { fontWeight: '800' }]}>
+                    <Text style={[styles.infoValue, { fontWeight: '700' }]}>
                       {followUpCount} interaction(s)
                     </Text>
                   </View>
@@ -1205,7 +1185,7 @@ export function MobileFollowupLogModal({
 
                   <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
                     <Text style={styles.infoLabel}>Next Scheduled Follow-up</Text>
-                    <Text style={[styles.infoValue, { fontWeight: '800', color: '#2563EB' }]}>
+                    <Text style={[styles.infoValue, { fontWeight: '700', color: '#176560' }]}>
                       {formatDisplayDate(nextFollowUp)}
                     </Text>
                   </View>
@@ -1226,7 +1206,7 @@ export function MobileFollowupLogModal({
                   onPress={() => setActiveTab('log')}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="arrow-back-outline" size={15} color="#0F766E" />
+                  <Ionicons name="arrow-back-outline" size={15} color="#176560" />
                   <Text style={styles.switchBackToLogText}>Return to Logging Form</Text>
                 </TouchableOpacity>
               </View>
@@ -1246,9 +1226,9 @@ export function MobileFollowupLogModal({
                 style={[
                   styles.saveBtn,
                   {
-                    backgroundColor: outcome === 'Deal Lost / Postponed' ? '#FEF2F2' : '#EFF6FF',
+                    backgroundColor: outcome === 'Deal Lost / Postponed' ? '#B4474A' : '#176560',
                     borderWidth: 1.5,
-                    borderColor: outcome === 'Deal Lost / Postponed' ? '#FECDD3' : '#BFDBFE',
+                    borderColor: outcome === 'Deal Lost / Postponed' ? '#B4474A' : '#176560',
                   },
                 ]}
                 onPress={handleSubmit}
@@ -1257,18 +1237,18 @@ export function MobileFollowupLogModal({
               >
                 <View style={styles.saveBtnGradient}>
                   {submitting ? (
-                    <ActivityIndicator size="small" color={outcome === 'Deal Lost / Postponed' ? '#DC2626' : '#1D4ED8'} />
+                    <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                       <Ionicons
                         name={outcome === 'Deal Lost / Postponed' ? 'close-outline' : 'checkmark-outline'}
                         size={18}
-                        color={outcome === 'Deal Lost / Postponed' ? '#DC2626' : '#1D4ED8'}
+                        color="#FFFFFF"
                       />
                       <Text
                         style={[
                           styles.saveBtnText,
-                          { color: outcome === 'Deal Lost / Postponed' ? '#DC2626' : '#1D4ED8' },
+                          { color: '#FFFFFF' },
                         ]}
                       >
                         {outcome === 'Deal Lost / Postponed' ? 'Record Lost Deal' : 'Save Follow-up Activity'}
@@ -1287,15 +1267,15 @@ export function MobileFollowupLogModal({
               <TouchableOpacity
                 style={[
                   styles.saveBtn,
-                  { flex: 1.5, backgroundColor: '#EFF6FF', borderWidth: 1.5, borderColor: '#BFDBFE' },
+                  { flex: 1.5, backgroundColor: '#176560', borderWidth: 1.5, borderColor: '#176560' },
                 ]}
                 onPress={() => setActiveTab('log')}
                 activeOpacity={0.85}
               >
                 <View style={styles.saveBtnGradient}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                    <Ionicons name="clipboard-outline" size={16} color="#1D4ED8" />
-                    <Text style={[styles.saveBtnText, { color: '#1D4ED8' }]}>Log Activity Now</Text>
+                    <Ionicons name="clipboard-outline" size={16} color="#FFFFFF" />
+                    <Text style={[styles.saveBtnText, { color: '#FFFFFF' }]}>Log Activity Now</Text>
                   </View>
                 </View>
               </TouchableOpacity>
@@ -1344,15 +1324,15 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitleMain: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
@@ -1392,8 +1372,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   segmentedTabBtnActive: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#99F6E4',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#CDE2DF',
   },
   segmentedTabText: {
     fontSize: 12.5,
@@ -1401,14 +1381,14 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   segmentedTabTextActive: {
-    color: '#0F766E',
-    fontWeight: '800',
+    color: '#176560',
+    fontWeight: '700',
   },
   segmentedActiveDot: {
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     marginLeft: 6,
   },
   scroll: {
@@ -1434,13 +1414,13 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: '#0F766E',
+    backgroundColor: '#176560',
     alignItems: 'center',
     justifyContent: 'center',
   },
   customerAvatarText: {
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   customerNameRow: {
@@ -1452,7 +1432,7 @@ const styles = StyleSheet.create({
   },
   customerNameText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
@@ -1465,8 +1445,8 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
   },
   headerIdBadgeTextLight: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     color: '#475569',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
   },
@@ -1492,25 +1472,25 @@ const styles = StyleSheet.create({
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
   },
   customerTypePill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FAF6ED',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#EBDDBE',
   },
   customerTypePillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#B45309',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#865B18',
   },
   headerActionBtnCall: {
     width: 32,
     height: 32,
     borderRadius: 9,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#CDE2DF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1518,9 +1498,9 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 9,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: '#CDE2DF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1539,16 +1519,16 @@ const styles = StyleSheet.create({
   },
   notesDedicatedCard: {
     borderLeftWidth: 4,
-    borderLeftColor: '#0F766E',
+    borderLeftColor: '#176560',
     backgroundColor: '#FFFFFF',
   },
   notesSectionIconCircle: {
     width: 28,
     height: 28,
     borderRadius: 9,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1566,13 +1546,13 @@ const styles = StyleSheet.create({
   },
   sectionHeading: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.1,
   },
   fieldMicroLabel: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     color: '#64748B',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -1607,10 +1587,10 @@ const styles = StyleSheet.create({
   },
   dropdownTriggerValueText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   dropdownTriggerHint: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#94A3B8',
     fontWeight: '500',
     marginTop: 1,
@@ -1648,7 +1628,7 @@ const styles = StyleSheet.create({
   },
   outcomeModalTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   modalCloseBtn: {
@@ -1657,8 +1637,8 @@ const styles = StyleSheet.create({
   },
   modalCloseBtnText: {
     fontSize: 13,
-    fontWeight: '800',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
   },
   outcomeListItem: {
     flexDirection: 'row',
@@ -1682,7 +1662,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#0F172A',
   },
   tempRow: {
     flexDirection: 'row',
@@ -1719,8 +1699,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   reqTagBtnActive: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#99F6E4',
+    backgroundColor: '#F1F7F6',
+    borderColor: '#CDE2DF',
   },
   reqTagBtnText: {
     fontSize: 12,
@@ -1728,8 +1708,8 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   reqTagBtnTextActive: {
-    color: '#0F766E',
-    fontWeight: '800',
+    color: '#176560',
+    fontWeight: '700',
   },
   quoteValueInputWrapper: {
     flexDirection: 'row',
@@ -1741,23 +1721,23 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   currencyPrefixBadgeEmerald: {
-    backgroundColor: '#CCFBF1',
+    backgroundColor: '#E2EEEC',
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRightWidth: 1,
-    borderRightColor: '#99F6E4',
+    borderRightColor: '#CDE2DF',
   },
   currencyPrefixTextEmerald: {
     fontSize: 15,
-    fontWeight: '900',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
   },
   quoteTextInput: {
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
     color: '#0F172A',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   scheduleRowHeader: {
     flexDirection: 'row',
@@ -1776,8 +1756,8 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
   },
   quickDayText: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     color: '#475569',
   },
   modernDateTrigger: {
@@ -1799,19 +1779,19 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 9,
-    backgroundColor: '#CCFBF1',
+    backgroundColor: '#E2EEEC',
     alignItems: 'center',
     justifyContent: 'center',
   },
   dateTriggerLabel: {
-    fontSize: 9.5,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
     color: '#64748B',
     letterSpacing: 0.3,
   },
   dateTriggerVal: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     marginTop: 1,
   },
@@ -1825,40 +1805,40 @@ const styles = StyleSheet.create({
   },
   changeDatePillText: {
     fontSize: 11.5,
-    fontWeight: '800',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
   },
   snippetChip: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 7,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
   },
   snippetChipText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#0F766E',
+    color: '#176560',
   },
   previousContextBox: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: '#FAF6ED',
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#EBDDBE',
     borderRadius: 10,
     padding: 10,
     marginVertical: 8,
   },
   previousContextLabel: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#B45309',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#865B18',
     letterSpacing: 0.3,
     marginBottom: 2,
   },
   previousContextText: {
     fontSize: 12,
-    color: '#78350F',
+    color: '#865B18',
     fontWeight: '600',
     fontStyle: 'italic',
   },
@@ -1892,7 +1872,7 @@ const styles = StyleSheet.create({
   },
   notesCountBadgeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#334155',
   },
   noNotesBox: {
@@ -1936,27 +1916,27 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   noteDateBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '700',
     color: '#334155',
   },
   noteOutcomeBadge: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#CCFBF1',
+    borderColor: '#E2EEEC',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 5,
     maxWidth: '60%',
   },
   noteOutcomeBadgeText: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#0F766E',
+    color: '#176560',
   },
   noteBodyText: {
     fontSize: 12,
-    color: '#1E293B',
+    color: '#0F172A',
     lineHeight: 16,
     fontWeight: '500',
   },
@@ -2003,34 +1983,34 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   infoBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FAF6ED',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: '#EBDDBE',
   },
   infoBadgeText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#B45309',
+    fontWeight: '700',
+    color: '#865B18',
   },
   switchBackToLogBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: '#F1F7F6',
     borderWidth: 1,
-    borderColor: '#99F6E4',
+    borderColor: '#CDE2DF',
     paddingVertical: 12,
     borderRadius: 12,
     marginTop: 4,
   },
   switchBackToLogText: {
     fontSize: 13,
-    fontWeight: '800',
-    color: '#0F766E',
+    fontWeight: '700',
+    color: '#176560',
   },
   footerRow: {
     flexDirection: 'row',
@@ -2053,7 +2033,7 @@ const styles = StyleSheet.create({
   },
   cancelBtnText: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#64748B',
   },
   saveBtn: {
@@ -2069,7 +2049,7 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     fontSize: 13.5,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },

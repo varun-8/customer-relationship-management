@@ -49,7 +49,7 @@ class ErrorBoundary extends React.Component {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F4F7FB', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  container: { flex: 1, backgroundColor: '#F8FAFC', justifyContent: 'center', alignItems: 'center', padding: 24 },
   card: {
     width: '100%',
     maxWidth: 420,
@@ -58,20 +58,20 @@ const styles = StyleSheet.create({
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E6ECF4',
-    shadowColor: '#1E293B',
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.08,
     shadowRadius: 20,
     elevation: 4,
   },
   emoji: { fontSize: 38, marginBottom: 10 },
-  title: { fontSize: 19, fontWeight: '900', color: colors.text, letterSpacing: -0.3 },
+  title: { fontSize: 19, fontWeight: '700', color: colors.text, letterSpacing: -0.3 },
   subtitle: { fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 19, marginTop: 6 },
   detail: {
     fontSize: 11.5,
-    color: '#B91C1C',
-    backgroundColor: '#FEF2F2',
+    color: '#99393C',
+    backgroundColor: '#FAF2F2',
     borderRadius: 10,
     padding: 10,
     marginTop: 14,

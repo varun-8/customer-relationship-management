@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, ActivityIndicator, View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { radius, shadow, tone as tones } from './tokens';
 
 const SIZES = {
@@ -44,7 +44,7 @@ export const Button = React.memo(function Button({
   if (variant === 'outline') {
     bg = '#FFFFFF';
     fg = tone === 'neutral' ? '#334155' : t.bg;
-    border = '#DDE5F0';
+    border = '#E2E8F0';
   }
   if (variant === 'ghost') {
     bg = 'transparent';
@@ -94,5 +94,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  text: { fontWeight: '800', letterSpacing: -0.1 },
+  text: { fontWeight: '700', letterSpacing: -0.1 },
 });
