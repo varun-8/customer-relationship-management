@@ -326,7 +326,6 @@ export const Sidebar = ({
                 >
                   <Shield size={10} color="#38BDF8" />
                   <span>{userRole}</span>
-                  <span style={{ opacity: 0.6 }}>· v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''}</span>
                 </div>
               </div>
             )}
@@ -338,26 +337,6 @@ export const Sidebar = ({
               onClick={() => setShowLogoutModal(true)}
               className="sidebar-logout-btn"
               title="Sign Out / Logout"
-              style={{
-                padding: '8px',
-                borderRadius: '8px',
-                border: '1px solid rgba(239, 68, 68, 0.25)',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                color: '#FCA5A5',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'all 0.2s ease',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.25)';
-                e.currentTarget.style.color = '#FFFFFF';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
-                e.currentTarget.style.color = '#FCA5A5';
-              }}
             >
               <LogOut size={15} />
             </button>
@@ -370,31 +349,16 @@ export const Sidebar = ({
             type="button"
             onClick={() => setShowLogoutModal(true)}
             title="Log Out (Sign Out)"
-            style={{
-              marginTop: '8px',
-              width: '100%',
-              padding: '9px 0',
-              borderRadius: '10px',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
-              color: '#FCA5A5',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.2s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.3)';
-              e.currentTarget.style.color = '#FFFFFF';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.12)';
-              e.currentTarget.style.color = '#FCA5A5';
-            }}
+            className="sidebar-logout-btn sidebar-logout-btn-collapsed"
           >
             <LogOut size={16} />
           </button>
+        )}
+
+        {!isCollapsed && (
+          <div className="sidebar-version">
+            {appShortName || 'Vasantham CRM'} · v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''}
+          </div>
         )}
       </div>
 

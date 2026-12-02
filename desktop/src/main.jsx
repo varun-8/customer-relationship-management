@@ -5,6 +5,7 @@ import './styles/index.css';
 import './styles/premium.css';
 import './styles/forms.css';
 import './styles/tables.css';
+import './styles/sidebar.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
