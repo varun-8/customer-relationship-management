@@ -294,7 +294,7 @@ export const LostSaleDetailModal = ({ record, onClose, onEdit, onReopen }) => {
               borderLeft: '4px solid #0F172A',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569', fontSize: '11.5px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569', fontSize: '13.5px', fontWeight: '700' }}>
               <AlertCircle size={14} color="#0F172A" />
               <span>Primary Reason for Loss</span>
             </div>
@@ -304,7 +304,7 @@ export const LostSaleDetailModal = ({ record, onClose, onEdit, onReopen }) => {
 
             {record.notes && (
               <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E2E8F0' }}>
-                <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: '600', color: '#64748B' }}>
                   Executive Remarks & Intel
                 </div>
                 <div style={{ fontSize: '13px', color: '#334155', marginTop: '5px', lineHeight: '1.5', whiteSpace: 'pre-line' }}>
@@ -327,7 +327,7 @@ export const LostSaleDetailModal = ({ record, onClose, onEdit, onReopen }) => {
             }}
           >
             <div>
-              <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: '600', color: '#64748B' }}>
                 Assigned Sales Executive
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
@@ -355,7 +355,7 @@ export const LostSaleDetailModal = ({ record, onClose, onEdit, onReopen }) => {
             </div>
 
             <div>
-              <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: '600', color: '#64748B' }}>
                 Contact Phone
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', fontSize: '13.5px', fontWeight: '600', color: '#0F172A' }}>
@@ -374,7 +374,7 @@ export const LostSaleDetailModal = ({ record, onClose, onEdit, onReopen }) => {
               border: '1px solid #E2E8F0',
             }}
           >
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '8px' }}>
+            <div style={{ fontSize: '12.5px', fontWeight: '600', color: '#64748B', marginBottom: '8px' }}>
               Quoted Product Categories
             </div>
             {prods.length > 0 ? (

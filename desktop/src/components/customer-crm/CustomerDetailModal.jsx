@@ -615,47 +615,43 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                     backgroundColor: '#FFFFFF',
                     borderRadius: '16px',
                     border: '1px solid #E2E8F0',
-                    borderLeft: '5px solid #2563EB',
                     padding: '20px',
                     boxShadow: '0 2px 6px rgba(37, 99, 235, 0.06)',
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#1E40AF', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#1E40AF', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <div style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <User size={16} color="#2563EB" />
                       </div>
-                      <span style={{ fontSize: '13px', fontWeight: '800' }}>Contact & Profile Details</span>
+                      <span style={{ fontSize: '14.5px', fontWeight: '700', letterSpacing: '-0.005em' }}>Contact & Profile Details</span>
                     </div>
-                    <span style={{ backgroundColor: '#EFF6FF', color: '#2563EB', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '6px', border: '1px solid #BFDBFE' }}>
-                      SECTION 1
-                    </span>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '11px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Customer ID</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Customer ID</span>
                       <span style={{ fontSize: '13px', fontWeight: '800', color: '#1E293B', fontFamily: 'monospace' }}>
                         {customer.customerId || data.customerId || '—'}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Registration Date</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Registration Date</span>
                       <span style={{ fontSize: '13px', fontWeight: '700', color: '#1E293B' }}>
                         {data.entryDate || registeredDateStr}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Full Client Name</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Full Client Name</span>
                       <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#0F172A' }}>
                         {data.customerName || customer.customerName || '—'}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Mobile Phone</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Mobile Phone</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span style={{ fontSize: '13px', fontWeight: '800', color: '#0F172A', fontFamily: 'monospace' }}>
                           {data.phone || '—'}
@@ -674,21 +670,21 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Site / City Location</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Site / City Location</span>
                       <span style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
                         {data.location || '—'}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Customer Type</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Customer Type</span>
                       <span style={{ fontSize: '12px', fontWeight: '800', color: '#334155', background: '#F8FAFC', padding: '2px 8px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
                         {data.customerType || 'Building Owner'}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Lead Source</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Lead Source</span>
                       <span style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
                         {data.leadSource || 'Showroom Walk-in'}
                       </span>
@@ -696,7 +692,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
 
                     {data.referrer ? (
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                        <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Referred By</span>
+                        <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Referred By</span>
                         <span style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
                           {(activeForm?.fields || []).find((f) => f.name === 'referrer')?.options?.find((o) => o.value === data.referrer)?.label || data.referrer}
                         </span>
@@ -704,7 +700,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                     ) : null}
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Salesperson Assigned</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Salesperson Assigned</span>
                       <span style={{ fontSize: '13px', fontWeight: '800', color: '#0F172A' }}>
                         {data.salesperson || 'Unassigned'}
                       </span>
@@ -718,54 +714,50 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                     backgroundColor: '#FFFFFF',
                     borderRadius: '16px',
                     border: '1px solid #E2E8F0',
-                    borderLeft: '5px solid #059669',
                     padding: '20px',
                     boxShadow: '0 2px 6px rgba(5, 150, 105, 0.06)',
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#065F46', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#065F46', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <div style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#ECFDF5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Layers size={16} color="#059669" />
                       </div>
-                      <span style={{ fontSize: '13px', fontWeight: '800' }}>Project & Material Specs</span>
+                      <span style={{ fontSize: '14.5px', fontWeight: '700', letterSpacing: '-0.005em' }}>Project & Material Specs</span>
                     </div>
-                    <span style={{ backgroundColor: '#ECFDF5', color: '#059669', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '6px', border: '1px solid #A7F3D0' }}>
-                      SECTION 2
-                    </span>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '11px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>House / Project Stage</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>House / Project Stage</span>
                       <span style={{ fontSize: '12px', fontWeight: '800', color: '#334155', backgroundColor: '#F8FAFC', padding: '2px 8px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
                         {data.houseStage || 'Planning'}
                       </span>
                     </div>
 
                     <div style={{ paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>Requirement Categories</div>
+                      <div style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600', marginBottom: '6px' }}>Requirement Categories</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {renderRequirementTags(data.requirement)}
                       </div>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Approx Coverage Area</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Approx Coverage Area</span>
                       <span style={{ fontSize: '13px', fontWeight: '800', color: '#0F172A' }}>
                         {data.approxQuantity ? `${data.approxQuantity} sq.ft / units` : '—'}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Tile Target Budget</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Tile Target Budget</span>
                       <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#0F172A' }}>
                         {formatCurrency(data.tileBudget)}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Adhesive / Epoxy Requirement</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Adhesive / Epoxy Requirement</span>
                       <span
                         style={{
                           fontSize: '11.5px',
@@ -792,47 +784,43 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                     backgroundColor: '#FFFFFF',
                     borderRadius: '16px',
                     border: '1px solid #E2E8F0',
-                    borderLeft: '5px solid #D97706',
                     padding: '20px',
                     boxShadow: '0 2px 6px rgba(217, 119, 6, 0.06)',
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#92400E', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#92400E', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <div style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <DollarSign size={16} color="#D97706" />
                       </div>
-                      <span style={{ fontSize: '13px', fontWeight: '800' }}>Quotation & Commercials</span>
+                      <span style={{ fontSize: '14.5px', fontWeight: '700', letterSpacing: '-0.005em' }}>Quotation & Commercials</span>
                     </div>
-                    <span style={{ backgroundColor: '#FEF3C7', color: '#D97706', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '6px', border: '1px solid #FDE68A' }}>
-                      SECTION 3
-                    </span>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '11px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Quotation Shared Value</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Quotation Shared Value</span>
                       <span style={{ fontSize: '16px', fontWeight: '900', color: '#0F172A' }}>
                         {formatCurrency(data.quotationValue)}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Quotation Date</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Quotation Date</span>
                       <span style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
                         {data.quotationDate || '—'}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Pipeline Status</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Pipeline Status</span>
                       <span style={{ fontSize: '12px', fontWeight: '800', color: statusStyle.text }}>
                         {statusStyle.label}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Confirmed Order Value</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Confirmed Order Value</span>
                       <span
                         style={{
                           fontSize: isConfirmed ? '15.5px' : '13px',
@@ -845,7 +833,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                     </div>
 
                     <div>
-                      <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>Cross-Sell Products</div>
+                      <div style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600', marginBottom: '6px' }}>Cross-Sell Products</div>
                       {data.crossSell && (Array.isArray(data.crossSell) ? data.crossSell.length > 0 : String(data.crossSell).trim() !== '') ? (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                           {(Array.isArray(data.crossSell) ? data.crossSell : String(data.crossSell).split(',')).map((cs, idx) => (
@@ -878,26 +866,22 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                     backgroundColor: '#FFFFFF',
                     borderRadius: '16px',
                     border: '1px solid #E2E8F0',
-                    borderLeft: '5px solid #7C3AED',
                     padding: '20px',
                     boxShadow: '0 2px 6px rgba(124, 58, 237, 0.06)',
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#5B21B6', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#5B21B6', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <div style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#F3E8FF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Clock size={16} color="#7C3AED" />
                       </div>
-                      <span style={{ fontSize: '13px', fontWeight: '800' }}>Follow-up & Records</span>
+                      <span style={{ fontSize: '14.5px', fontWeight: '700', letterSpacing: '-0.005em' }}>Follow-up & Records</span>
                     </div>
-                    <span style={{ backgroundColor: '#F3E8FF', color: '#7C3AED', fontSize: '11px', fontWeight: '800', padding: '3px 8px', borderRadius: '6px', border: '1px solid #DDD6FE' }}>
-                      SECTION 4
-                    </span>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '11px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
-                      <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Next Follow-up Date</span>
+                      <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Next Follow-up Date</span>
                       <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#0F172A' }}>
                         {data.nextFollowUp || 'None Scheduled'}
                       </span>
@@ -905,7 +889,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Last Follow-up Date</span>
+                        <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Last Follow-up Date</span>
                         <span style={{ fontSize: '10px', color: '#64748B', backgroundColor: '#F1F5F9', padding: '1px 6px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                           <Lock size={9} /> Auto
                         </span>
@@ -917,7 +901,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Follow-up Interactions Count</span>
+                        <span style={{ fontSize: '12.5px', color: '#64748B', fontWeight: '600' }}>Follow-up Interactions Count</span>
                         <span style={{ fontSize: '10px', color: '#64748B', backgroundColor: '#F1F5F9', padding: '1px 6px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                           <Lock size={9} /> Auto
                         </span>
@@ -972,7 +956,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
           {activeTab === 'timeline' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '24px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em', margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ fontSize: '14px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.005em', margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <History size={17} color="#2563EB" />
                   <span>Chronological Follow-up & Discussion Timeline</span>
                 </h3>
@@ -1026,7 +1010,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
           {/* TAB 3: QUICK ACTIVITY LOGGER */}
           {activeTab === 'quick_log' && (
             <div style={{ maxWidth: '680px', margin: '0 auto', backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', padding: '24px', boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)' }}>
-              <div style={{ fontSize: '13px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ fontSize: '13px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.005em', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Target size={16} color="#0F172A" />
                 <span>Record New Follow-up & Discussion Activity</span>
               </div>
@@ -1040,7 +1024,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
 
               <form onSubmit={handleLogFollowUp} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div>
-                  <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155', display: 'block', marginBottom: '6px' }}>
                     PIPELINE STATUS
                   </label>
                   <select
@@ -1070,7 +1054,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                   <div>
-                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155', display: 'block', marginBottom: '6px' }}>
                       NEXT FOLLOW-UP DATE
                     </label>
                     <input
@@ -1092,7 +1076,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155', display: 'block', marginBottom: '6px' }}>
                       ORDER VALUE (IF CONFIRMED)
                     </label>
                     <input
@@ -1116,7 +1100,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155', display: 'block', marginBottom: '6px' }}>
                     DISCUSSION REMARKS & OBJECTIVE
                   </label>
                   <textarea
