@@ -248,7 +248,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
             </div>
           </div>
           <div style={{ fontSize: '22px', fontWeight: '900', color: counts.overdue > 0 ? '#DC2626' : '#0F172A', marginTop: '6px' }}>
-            {counts.overdue} Leads
+            {counts.overdue} {counts.overdue === 1 ? "Lead" : "Leads"}
           </div>
           <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
             Scheduled date has passed
@@ -277,7 +277,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
             </div>
           </div>
           <div style={{ fontSize: '22px', fontWeight: '900', color: '#0F172A', marginTop: '6px' }}>
-            {counts.today} Calls
+            {counts.today} {counts.today === 1 ? "Call" : "Calls"}
           </div>
           <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
             Active calls & showroom visits

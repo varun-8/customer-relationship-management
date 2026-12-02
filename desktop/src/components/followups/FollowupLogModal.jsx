@@ -448,13 +448,13 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
         {/* Header Bar */}
         <div
           style={{
-            backgroundColor: '#0F172A',
+            background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)',
             padding: '18px 24px',
-            color: '#FFFFFF',
+            color: '#0F172A',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+            borderBottom: '1px solid #E2E8F0',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -475,7 +475,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: '#FFFFFF', letterSpacing: '-0.01em' }}>
+                <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.01em' }}>
                   {activeSection === 'log' ? 'Log Activity & Follow-up' : 'Follow-up Activity & Timeline Info'}
                 </h3>
                 {customerId && (
@@ -484,14 +484,13 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
-                      backgroundColor: 'rgba(15, 118, 110, 0.5)',
+                      backgroundColor: '#F0FDFA',
                       padding: '2px 8px',
                       borderRadius: '6px',
-                      fontFamily: 'monospace',
                       fontSize: '11.5px',
-                      fontWeight: '800',
-                      color: '#5EEAD4',
-                      border: '1px solid rgba(94, 234, 212, 0.3)',
+                      fontWeight: '700',
+                      color: '#0F766E',
+                      border: '1px solid #99F6E4',
                     }}
                   >
                     <Hash size={11} />
@@ -499,7 +498,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                   </span>
                 )}
               </div>
-              <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#94A3B8' }}>
+              <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: '#64748B' }}>
                 {customerName} • {activeSection === 'timeline' ? 'Read-only activity log and history timeline' : 'Record discussion remarks and schedule next reminder'}
               </p>
             </div>
@@ -509,11 +508,11 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
             type="button"
             onClick={onClose}
             style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.1)',
-              border: 'none',
+              backgroundColor: '#F1F5F9',
+              border: '1px solid #E2E8F0',
               borderRadius: '10px',
               padding: '8px',
-              color: '#94A3B8',
+              color: '#64748B',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -742,15 +741,15 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                 {/* Search if no customer selected */}
                 {!selectedFollowUp && (
                   <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '16px', position: 'relative' }}>
-                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>
-                      SEARCH & SELECT CUSTOMER LEAD *
+                    <label className="form-label">
+                      Search & Select Customer Lead *
                     </label>
                     <input
                       type="text"
                       placeholder="Search by customer name, phone, or ID (e.g. #CUS-000001)..."
                       value={searchCrm}
                       onChange={(e) => setSearchCrm(e.target.value)}
-                      style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '13px', color: '#0F172A', backgroundColor: '#FFFFFF' }}
+                      className="form-input"
                       autoFocus
                     />
 
@@ -795,8 +794,8 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
                     {/* Outcome Dropdown List Box */}
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        CALL OUTCOME RESULT <span style={{ color: '#E11D48' }}>*</span>
+                      <label className="form-label">
+                        Call Outcome Result <span style={{ color: '#E11D48' }}>*</span>
                       </label>
                       <div style={{ position: 'relative' }}>
                         <select
@@ -829,8 +828,8 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
 
                     {/* Pipeline Status Dropdown List Box */}
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        EDIT PIPELINE STATUS <span style={{ color: '#E11D48' }}>*</span>
+                      <label className="form-label">
+                        Edit Pipeline Status <span style={{ color: '#E11D48' }}>*</span>
                       </label>
                       <div style={{ position: 'relative' }}>
                         <select
@@ -864,8 +863,8 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
 
                     {/* Priority Dropdown List Box */}
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        LEAD PRIORITY TEMPERATURE <span style={{ color: '#E11D48' }}>*</span>
+                      <label className="form-label">
+                        Lead Priority Temperature <span style={{ color: '#E11D48' }}>*</span>
                       </label>
                       <div style={{ position: 'relative' }}>
                         <select
@@ -914,8 +913,8 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
                     {/* Construction Stage Dropdown List Box */}
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        CONSTRUCTION / PROJECT STAGE
+                      <label className="form-label">
+                        Construction / Project Stage
                       </label>
                       <div style={{ position: 'relative' }}>
                         <select
@@ -948,8 +947,8 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
 
                     {/* Deal / Quotation Value */}
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        DEAL / QUOTATION VALUE (₹)
+                      <label className="form-label">
+                        Deal / Quotation Value (₹)
                       </label>
                       <div style={{ position: 'relative' }}>
                         <span style={{ position: 'absolute', left: '12px', top: '9px', fontSize: '15px', fontWeight: '900', color: '#0F766E' }}>₹</span>
@@ -1014,8 +1013,8 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
 
                   {/* Requirements Multi-Select Pills */}
                   <div>
-                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      MATERIAL CATEGORIES NEEDED (MULTI-SELECT)
+                    <label className="form-label">
+                      Material Categories Needed (Multi-Select)
                     </label>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       {REQUIREMENTS_LIST.map((req) => {
@@ -1056,8 +1055,8 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
                     <div style={{ flex: 1, minWidth: '240px' }}>
-                      <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        NEXT SCHEDULED FOLLOW-UP DATE <span style={{ color: '#E11D48' }}>*</span>
+                      <label className="form-label">
+                        Next Scheduled Follow-Up Date <span style={{ color: '#E11D48' }}>*</span>
                       </label>
                       <input
                         type="date"
@@ -1170,8 +1169,8 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                   </div>
 
                   {/* Textarea */}
-                  <label style={{ fontSize: '11px', fontWeight: '800', color: '#475569', display: 'block', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    DISCUSSION REMARK / CUSTOMER NOTES
+                  <label className="form-label">
+                    Discussion Remark / Customer Notes
                   </label>
                   <textarea
                     rows={4}

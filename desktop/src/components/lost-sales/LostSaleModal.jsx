@@ -303,7 +303,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
         bottom: 0,
         width: '100vw',
         height: '100vh',
-        backgroundColor: 'rgba(15, 23, 42, 0.85)',
+        backgroundColor: 'rgba(15, 23, 42, 0.55)',
         backdropFilter: 'blur(6px)',
         WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
@@ -332,9 +332,10 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
         {/* Header */}
         <div
           style={{
-            background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
+            background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)',
+            borderBottom: '1px solid #E2E8F0',
             padding: '20px 24px',
-            color: '#FFFFFF',
+            color: '#0F172A',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -346,19 +347,19 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
                 width: '44px',
                 height: '44px',
                 borderRadius: '14px',
-                background: 'rgba(255, 255, 255, 0.1)',
-                color: '#FFFFFF',
+                background: '#FEF2F2',
+                color: '#DC2626',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
+                border: '1px solid #FECACA',
               }}
             >
               <FileX size={20} />
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', letterSpacing: '-0.01em', color: '#FFFFFF' }}>
+                <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', letterSpacing: '-0.01em', color: '#0F172A' }}>
                   {initialData ? 'Edit Lost Sale Intelligence' : 'Record Lost Sale & Competitor Intelligence'}
                 </h3>
                 {customerId && (
@@ -367,13 +368,13 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '3px',
-                      background: 'rgba(255, 255, 255, 0.12)',
+                      background: '#F1F5F9',
+                      border: '1px solid #E2E8F0',
                       padding: '2px 8px',
                       borderRadius: '6px',
-                      fontFamily: 'monospace',
                       fontSize: '11.5px',
-                      fontWeight: '800',
-                      color: '#E2E8F0',
+                      fontWeight: '700',
+                      color: '#334155',
                     }}
                   >
                     <Hash size={11} />
@@ -381,7 +382,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
                   </span>
                 )}
               </div>
-              <p style={{ margin: '3px 0 0', fontSize: '12px', color: '#94A3B8' }}>
+              <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: '#64748B' }}>
                 Analyze winning competitor dealers, discount gaps, and reasons for lost quotes.
               </p>
             </div>
@@ -391,11 +392,11 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
             type="button"
             onClick={onClose}
             style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.1)',
-              border: 'none',
+              backgroundColor: '#F1F5F9',
+              border: '1px solid #E2E8F0',
               borderRadius: '10px',
               padding: '8px',
-              color: '#94A3B8',
+              color: '#64748B',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -426,7 +427,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
               {!initialData && !customer && (
                 <div style={{ position: 'relative', marginBottom: '14px' }}>
                   <label className="form-label" style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>
-                    LINK EXISTING CRM CUSTOMER (OPTIONAL)
+                    Link an existing CRM customer (optional)
                   </label>
                   <input
                     type="text"
@@ -497,7 +498,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
                 <div className="form-group">
                   <label className="form-label" style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A' }}>Quotation Value (₹) *</label>
                   <div className="input-icon-wrapper" style={{ position: 'relative' }}>
-                    <span style={{ position: 'absolute', left: '12px', top: '10px', fontWeight: '900', color: '#0F172A', fontSize: '15px' }}>₹</span>
+                    <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', fontWeight: '800', color: '#0F172A', fontSize: '14px', pointerEvents: 'none' }}>₹</span>
                     <input
                       type="number"
                       className="form-input"
@@ -506,7 +507,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
                       onChange={(e) => setQuoteValue(e.target.value)}
                       required
                       min="0"
-                      style={{ paddingLeft: '28px', paddingRight: '12px', paddingTop: '9px', paddingBottom: '9px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontWeight: '900', color: '#0F172A', fontSize: '15px' }}
+                      style={{ paddingLeft: '32px', fontWeight: '700', color: '#0F172A' }}
                     />
                   </div>
                 </div>
@@ -827,7 +828,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
                   placeholder="e.g. Customer liked our design but Supreme Tiles offered 10% lower bill + free site delivery..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid #CBD5E1', fontSize: '12.5px', color: '#0F172A', backgroundColor: '#FFFFFF', outline: 'none' }}
+                  className="form-textarea"
                 />
               </div>
             </div>
