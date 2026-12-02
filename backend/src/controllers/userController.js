@@ -18,10 +18,17 @@ const VALID_MENU_IDS = new Set([
   'kpi',
   'followups',
   'lost',
+  'referrers',
   'employees',
   'mobile-pairing',
   'settings',
 ]);
+
+// a login is a plain username or an email address
+const LOGIN_ID = /^[\w.+-]+(@[\w.-]+\.[A-Za-z]{2,})?$/;
+
+/** Is there another active owner besides this one? The shop must never be left without one. */
+const hasAnotherActiveOwner = async (userId) => (await User.countDocuments({ role: 'owner', active: { $ne: false }, _id: { $ne: userId } })) > 0;
 
 const sanitizeAllowedMenus = (menus) => {
   if (!Array.isArray(menus)) return undefined;
@@ -55,13 +62,22 @@ const createUser = async (req, res) => {
   try {
     const { name, email, password, role = 'employee', phone, active = true, allowedMenus } = req.body;
 
-    if (!name || !name.trim()) {
+    if (typeof name !== 'string' || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Staff name is required' });
     }
-    if (!email || !email.trim()) {
+    if (name.trim().length > 80) {
+      return res.status(400).json({ success: false, message: 'Staff name is too long (80 letters at most)' });
+    }
+    if (typeof email !== 'string' || !email.trim()) {
       return res.status(400).json({ success: false, message: 'Login email is required' });
     }
-    if (!password || password.length < 6) {
+    if (email.trim().length > 100 || !LOGIN_ID.test(email.trim())) {
+      return res.status(400).json({ success: false, message: 'Use a username or email with letters, numbers, dots, dashes or underscores only (no spaces)' });
+    }
+    if (phone !== undefined && phone !== null && typeof phone !== 'string') {
+      return res.status(400).json({ success: false, message: 'Phone number must be text' });
+    }
+    if (typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
     }
     if (isPublishedPassword(password)) {
@@ -84,7 +100,7 @@ const createUser = async (req, res) => {
       email: normalizedEmail,
       password: password.trim(),
       role: role === 'owner' ? 'owner' : 'employee',
-      phone: phone ? phone.trim() : '',
+      phone: phone ? phone.trim().slice(0, 20) : '',
       active: Boolean(active),
       ...(sanitizedMenus !== undefined ? { allowedMenus: sanitizedMenus } : {}),
     });
@@ -112,6 +128,16 @@ const updateUser = async (req, res) => {
     const { id } = req.params;
     const { name, email, password, role, phone, active, allowedMenus } = req.body;
 
+    if ((name !== undefined && typeof name !== 'string') || (email !== undefined && typeof email !== 'string') || (phone !== undefined && phone !== null && typeof phone !== 'string')) {
+      return res.status(400).json({ success: false, message: 'Name, login and phone must be text' });
+    }
+    if (typeof name === 'string' && name.trim().length > 80) {
+      return res.status(400).json({ success: false, message: 'Staff name is too long (80 letters at most)' });
+    }
+    if (email && (email.trim().length > 100 || !LOGIN_ID.test(email.trim()))) {
+      return res.status(400).json({ success: false, message: 'Use a username or email with letters, numbers, dots, dashes or underscores only (no spaces)' });
+    }
+
     const user = await User.findById(id);
     if (!user) {
       return res.status(404).json({ success: false, message: 'Employee record not found' });
@@ -137,7 +163,7 @@ const updateUser = async (req, res) => {
     if (role && (role === 'owner' || role === 'employee' || role === 'admin')) {
       user.role = role;
     }
-    if (phone !== undefined) user.phone = phone ? phone.trim() : '';
+    if (phone !== undefined) user.phone = phone ? phone.trim().slice(0, 20) : '';
     if (active !== undefined) user.active = Boolean(active);
 
     const sanitizedMenus = sanitizeAllowedMenus(allowedMenus);
@@ -155,6 +181,14 @@ const updateUser = async (req, res) => {
         return res.status(400).json({ success: false, message: PUBLISHED_PASSWORD_MESSAGE });
       }
       user.password = newPassword;
+    }
+
+    // the shop must always keep one active owner: no demoting or switching off the last one
+    if (user.isModified('role') || user.isModified('active')) {
+      const wasActiveOwner = (await User.findById(user._id).select('role active').lean());
+      if (wasActiveOwner?.role === 'owner' && wasActiveOwner.active !== false && (user.role !== 'owner' || user.active === false) && !(await hasAnotherActiveOwner(user._id))) {
+        return res.status(400).json({ success: false, message: 'There must always be one active owner. Make someone else an owner first.' });
+      }
     }
 
     await user.save();
@@ -216,6 +250,12 @@ const deleteUser = async (req, res) => {
     // Protect primary owner account from deletion
     if (user.email === 'owner@vasantham.com') {
       return res.status(400).json({ success: false, message: 'Cannot delete the primary showroom owner account' });
+    }
+    if (String(req.user?._id) === String(user._id)) {
+      return res.status(400).json({ success: false, message: 'You cannot delete the account you are signed in with.' });
+    }
+    if (user.role === 'owner' && !(await hasAnotherActiveOwner(user._id))) {
+      return res.status(400).json({ success: false, message: 'The last owner account cannot be deleted.' });
     }
 
     const deletedUserName = user.name;

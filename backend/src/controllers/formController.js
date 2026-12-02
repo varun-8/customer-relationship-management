@@ -1,5 +1,7 @@
 const CustomerForm = require('../models/CustomerForm');
 const User = require('../models/User');
+const Referrer = require('../models/Referrer');
+const { getSettings: getCommissionSettings } = require('../utils/commission');
 
 // Helper: Sanitize field label (strip corrupted currency symbols and emojis)
 // A field "name" is the key its value is stored under, so it must be unique within a form. Older data can contain
@@ -442,6 +444,34 @@ const getActiveForm = async (req, res) => {
       return updated;
     });
 
+    // "Referred By": added to the form the staff fill in. It lives outside the stored form versions, so it
+    // appears for every existing form without republishing, and the Form Builder never lists or breaks it.
+    try {
+      const commission = await getCommissionSettings();
+      if (commission.enabled && !formObj.fields.some((f) => f.name === 'referrer')) {
+        const referrers = await Referrer.find({ active: true }).sort({ name: 1 }).select('code name type').lean();
+        const anchor = formObj.fields.find((f) => f.name === 'leadSource');
+        formObj.fields.push({
+          id: 'field_referrer',
+          name: 'referrer',
+          label: 'Referred By',
+          type: 'select',
+          required: false,
+          active: true,
+          order: (anchor ? Number(anchor.order) : 5) + 0.5,
+          placeholder: '-- No referrer --',
+          description: 'Architect, engineer or mason who sent this customer',
+          defaultValue: '',
+          options: referrers.map((r) => ({ label: `${r.name} (${r.type})`, value: r.code, isDefault: false })),
+          validation: {},
+          virtual: true,
+        });
+        formObj.fields.sort((a, b) => a.order - b.order);
+      }
+    } catch (referrerError) {
+      console.warn('Could not add the Referred By field:', referrerError.message);
+    }
+
     res.json({
       success: true,
       data: formObj,
@@ -583,12 +613,66 @@ const publishForm = async (req, res) => {
 
 // @desc Add a new field to draft
 // @route POST /api/customer-form/fields
+const FIELD_TYPES = ['text', 'textarea', 'number', 'phone', 'email', 'date', 'time', 'datetime', 'checkbox', 'radio', 'select', 'multiselect', 'currency', 'url', 'auto_number'];
+const FIELD_NAME = /^[A-Za-z0-9_]{1,60}$/;
+const RESERVED_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
+// the app cannot work without these: they cannot be removed, renamed, hidden or changed to another type
+const ESSENTIAL_FIELDS = { customerName: 'Customer name', phone: 'Mobile number', status: 'Status' };
+
+/** A plain message when a field's settings are not usable, otherwise null. */
+const checkFieldInput = (data, creating) => {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return 'Send the field settings as an object.';
+  if (creating || data.name !== undefined) {
+    if (typeof data.name !== 'string' || !FIELD_NAME.test(data.name.trim()) || RESERVED_NAMES.has(data.name.trim())) {
+      return 'The field name can use only letters, numbers and underscores (no spaces), up to 60 characters.';
+    }
+  }
+  if (creating || data.label !== undefined) {
+    if (typeof data.label !== 'string' || !data.label.trim() || data.label.length > 100) return 'Give the field a label of up to 100 characters.';
+  }
+  if (creating || data.type !== undefined) {
+    if (!FIELD_TYPES.includes(data.type)) return `The field type must be one of: ${FIELD_TYPES.join(', ')}.`;
+  }
+  for (const key of ['placeholder', 'description']) {
+    if (data[key] !== undefined && data[key] !== null && (typeof data[key] !== 'string' || data[key].length > 300)) return `The ${key} must be text of up to 300 characters.`;
+  }
+  for (const key of ['required', 'active']) {
+    if (data[key] !== undefined && typeof data[key] !== 'boolean') return `"${key}" must be true or false.`;
+  }
+  if (data.options !== undefined) {
+    if (!Array.isArray(data.options) || data.options.length > 500) return 'The choices must be a list of up to 500 items.';
+    for (const o of data.options) {
+      if (!o || typeof o.label !== 'string' || typeof o.value !== 'string' || o.label.length > 200 || o.value.length > 200) return 'Every choice needs a text label and value (up to 200 characters).';
+    }
+  }
+  if (data.validation !== undefined) {
+    const v = data.validation;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return 'The validation settings must be an object.';
+    for (const key of ['min', 'max', 'minLength', 'maxLength']) {
+      if (v[key] !== undefined && v[key] !== null && v[key] !== '' && !Number.isFinite(Number(v[key]))) return `The ${key} limit must be a number.`;
+    }
+    if (v.pattern !== undefined && v.pattern !== null && v.pattern !== '') {
+      if (typeof v.pattern !== 'string' || v.pattern.length > 300) return 'The pattern must be text of up to 300 characters.';
+      try {
+        new RegExp(v.pattern);
+      } catch (e) {
+        return 'The pattern is not a valid format.';
+      }
+    }
+  }
+  return null;
+};
+
 const addField = async (req, res) => {
   try {
     const fieldData = req.body;
 
-    if (!fieldData.name || !fieldData.label || !fieldData.type) {
+    if (!fieldData || !fieldData.name || !fieldData.label || !fieldData.type) {
       return res.status(400).json({ success: false, message: 'Field name, label, and type are required' });
+    }
+    const fieldProblem = checkFieldInput(fieldData, true);
+    if (fieldProblem) {
+      return res.status(400).json({ success: false, message: fieldProblem });
     }
 
     // Ensure draft form exists
@@ -653,6 +737,19 @@ const updateField = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Field not found in draft' });
     }
 
+    const updateProblem = checkFieldInput(updateData, false);
+    if (updateProblem) {
+      return res.status(400).json({ success: false, message: updateProblem });
+    }
+    const current = draftForm.fields[fieldIndex];
+    if (ESSENTIAL_FIELDS[current.name] && ((updateData.name !== undefined && updateData.name.trim() !== current.name) || (updateData.type !== undefined && updateData.type !== current.type) || updateData.active === false)) {
+      return res.status(400).json({ success: false, message: `"${ESSENTIAL_FIELDS[current.name]}" is needed by the app: it cannot be renamed, hidden or changed to another type.` });
+    }
+    if (updateData.name !== undefined && updateData.name.trim().toLowerCase() !== String(current.name).toLowerCase()
+      && draftForm.fields.some((f) => f.id !== id && String(f.name || '').trim().toLowerCase() === updateData.name.trim().toLowerCase())) {
+      return res.status(409).json({ success: false, message: `A field named "${updateData.name.trim()}" already exists in this form.` });
+    }
+
     draftForm.fields[fieldIndex] = {
       ...draftForm.fields[fieldIndex].toObject(),
       ...updateData,
@@ -683,6 +780,13 @@ const deleteField = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Draft form not found' });
     }
 
+    const target = draftForm.fields.find((f) => f.id === id);
+    if (!target) {
+      return res.status(404).json({ success: false, message: 'Field not found in draft' });
+    }
+    if (ESSENTIAL_FIELDS[target.name]) {
+      return res.status(400).json({ success: false, message: `"${ESSENTIAL_FIELDS[target.name]}" is needed by the app and cannot be removed.` });
+    }
     draftForm.fields = draftForm.fields.filter((f) => f.id !== id);
 
     // Re-index remaining fields

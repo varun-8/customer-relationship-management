@@ -47,19 +47,21 @@ const updateSequenceConfig = async (req, res) => {
       sequence = new Sequence({ key: 'customer_id' });
     }
 
-    if (prefix !== undefined) sequence.prefix = String(prefix).trim().toUpperCase();
-    if (startValue !== undefined && !isNaN(Number(startValue)) && Number(startValue) >= 0) {
-      sequence.startValue = Number(startValue);
+    const whole = (v, min, max) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max;
+    const refuse = (message) => res.status(400).json({ success: false, message });
+    if (prefix !== undefined && (typeof prefix !== 'string' || !/^[A-Za-z0-9_-]{0,12}$/.test(prefix.trim()))) {
+      return refuse('The ID prefix can have up to 12 letters, numbers, dashes or underscores (for example CUS-).');
     }
-    if (padding !== undefined && !isNaN(Number(padding)) && Number(padding) >= 1 && Number(padding) <= 12) {
-      sequence.padding = Number(padding);
-    }
-    if (step !== undefined && !isNaN(Number(step)) && Number(step) >= 1) {
-      sequence.step = Number(step);
-    }
-    if (currentValue !== undefined && !isNaN(Number(currentValue)) && Number(currentValue) >= 0) {
-      sequence.currentValue = Number(currentValue);
-    }
+    if (startValue !== undefined && !whole(startValue, 0, 1e9)) return refuse('The starting number must be a whole number from 0 to 1,000,000,000.');
+    if (padding !== undefined && !whole(padding, 1, 12)) return refuse('The number of digits must be a whole number from 1 to 12.');
+    if (step !== undefined && !whole(step, 1, 1000)) return refuse('The step must be a whole number from 1 to 1,000.');
+    if (currentValue !== undefined && !whole(currentValue, 0, 1e12)) return refuse('The current number must be a whole number of zero or more.');
+
+    if (prefix !== undefined) sequence.prefix = prefix.trim().toUpperCase();
+    if (startValue !== undefined) sequence.startValue = Number(startValue);
+    if (padding !== undefined) sequence.padding = Number(padding);
+    if (step !== undefined) sequence.step = Number(step);
+    if (currentValue !== undefined) sequence.currentValue = Number(currentValue);
 
     sequence.updatedAt = new Date();
     await sequence.save();

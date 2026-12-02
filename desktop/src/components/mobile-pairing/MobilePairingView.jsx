@@ -15,6 +15,7 @@ import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
+import { copyText } from '../../utils/clipboard';
 
 export const MobilePairingView = ({ isModal = false, onClose = null }) => {
   const { primaryColor } = useBranding();
@@ -109,7 +110,7 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
   });
 
   const handleCopyUrl = () => {
-    navigator.clipboard.writeText(currentApiUrl);
+    copyText(currentApiUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };

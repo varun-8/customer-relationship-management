@@ -1,7 +1,7 @@
 const DailyKPI = require('../models/DailyKPI');
 const Customer = require('../models/Customer');
 const { toDateString } = require('../utils/date');
-const { isSameStaff } = require('../utils/staff');
+const { isSameStaff, normalizeStaff } = require('../utils/staff');
 
 /**
  * Helper: Extract Customer fields safely whether Map or Object
@@ -20,6 +20,9 @@ const extractCustomerData = (customerDoc) => {
     salesperson: d.salesperson || (c.createdBy?.name || 'Showroom Staff'),
     entryDate: d.entryDate || (c.createdAt ? toDateString(c.createdAt) : toDateString(new Date())),
     quotationValue: Number(d.quotationValue) || Number(d.orderValue) || Number(d.tileBudget) || 0,
+    quotedValue: Number(d.quotationValue) || 0, // an actual quotation (a tile budget is not one)
+    quotationDate: typeof d.quotationDate === 'string' ? d.quotationDate.slice(0, 10) : '',
+    orderDate: typeof d.orderDate === 'string' ? d.orderDate.slice(0, 10) : '',
     orderValue: Number(d.orderValue) || (d.status === 'Order Confirmed' ? (Number(d.quotationValue) || Number(d.tileBudget) || 0) : 0),
     requirement: d.requirement || '',
     approxQuantity: d.approxQuantity || '',
@@ -50,7 +53,9 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
     const updatedToday = toDateString(cust.updatedAt) === targetDateStr;
     const lastFollowUpToday = cust.lastFollowUp && toDateString(cust.lastFollowUp) === targetDateStr;
 
-    const isDateMatch = createdToday || updatedToday || lastFollowUpToday;
+    const orderToday = cust.orderDate === targetDateStr;
+
+    const isDateMatch = createdToday || updatedToday || lastFollowUpToday || orderToday;
     const isStaffMatch = !staffFilter || staffFilter === 'all' || isSameStaff(cust.salesperson, staffFilter);
 
     if (isDateMatch && isStaffMatch) {
@@ -59,6 +64,7 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
         createdToday,
         updatedToday,
         lastFollowUpToday,
+        orderToday,
       });
     }
   });
@@ -78,13 +84,18 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
       visits += 1;
     }
 
-    // 2. Quotations given
-    if (c.status === 'Quotation' || c.status === 'Negotiation' || c.quotationValue > 0) {
+    // 2. Quotations given today: quoted that day (or entered that day with a quotation). An old quotation that
+    //    someone edited today is not a new quotation, and a tile budget is not a quotation.
+    const quotedStage = c.status === 'Quotation' || c.status === 'Negotiation' || c.quotedValue > 0;
+    const quotedToday = c.quotationDate ? c.quotationDate === targetDateStr : c.createdToday;
+    if (quotedStage && quotedToday) {
       quotes += 1;
     }
 
-    // 3. Orders closed & Closed Revenue
-    if (c.status === 'Order Confirmed') {
+    // 3. Orders closed & Closed Revenue: on the day the order was confirmed. (Records from before the confirmation
+    //    date was kept count on the day they were entered or last followed up.)
+    const orderedToday = c.orderDate ? c.orderToday : c.createdToday || c.lastFollowUpToday;
+    if (c.status === 'Order Confirmed' && orderedToday) {
       orders += 1;
       salesValue += (c.orderValue || c.quotationValue || 0);
     }
@@ -106,10 +117,8 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
       c.crossSell.split(',').forEach((item) => crossSellItems.add(item.trim()));
     }
 
-    // 7. Follow-ups recorded
-    if (c.lastFollowUpToday || c.updatedToday) {
-      followUpsCount += (c.followUpCount || 1);
-    } else if (c.createdToday) {
+    // 7. Follow-ups recorded: one for each lead followed up (or first contacted) today, not its lifetime total
+    if (c.lastFollowUpToday || c.createdToday) {
       followUpsCount += 1;
     }
   });
@@ -145,11 +154,35 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
 /**
  * Log or update a Daily KPI entry (Upsert by dateString + staffName)
  */
+const { isValidDay, isAmount, isMonth } = require('../utils/input');
+
+/** A salesperson without the KPI menu only ever sees and saves their own figures. */
+const forcedStaff = (req) =>
+  req.user?.role === 'employee' && !(Array.isArray(req.user.allowedMenus) && req.user.allowedMenus.includes('kpi')) ? req.user.name : null;
+
+/** A plain message when a date or month in the address is not usable, otherwise null. */
+const badDateInput = (query) => {
+  for (const key of ['date', 'startDate', 'endDate']) {
+    if (query[key] !== undefined && query[key] !== '' && !isValidDay(query[key])) return 'Enter dates like 2026-09-01.';
+  }
+  if (query.month !== undefined && query.month !== '' && !isMonth(query.month)) return 'Enter the month like 2026-09.';
+  if (query.staffName !== undefined && typeof query.staffName !== 'string') return 'The staff name must be text.';
+  return null;
+};
+const refuseBadDates = (req, res) => {
+  const problem = badDateInput(req.query);
+  if (problem) {
+    res.status(400).json({ success: false, message: problem });
+    return true;
+  }
+  return false;
+};
+
 exports.createOrUpdateKPI = async (req, res) => {
   try {
     const {
       date,
-      staffName,
+      staffName: askedStaffName,
       staffId,
       walkins = {},
       followUpsCount = 0,
@@ -166,13 +199,29 @@ exports.createOrUpdateKPI = async (req, res) => {
       crossSellNotes = '',
       notes = '',
     } = req.body;
+    const staffName = forcedStaff(req) || askedStaffName;
 
-    if (!staffName) {
+    if (typeof staffName !== 'string' || !staffName.trim()) {
       return res.status(400).json({ success: false, message: 'Staff name is required' });
+    }
+    if (staffName.trim().length > 80) {
+      return res.status(400).json({ success: false, message: 'Staff name is too long' });
+    }
+    if (date !== undefined && date !== null && date !== '' && !isValidDay(date)) {
+      return res.status(400).json({ success: false, message: 'Enter a valid date such as 2026-09-01' });
+    }
+    const w = walkins && typeof walkins === 'object' && !Array.isArray(walkins) ? walkins : {};
+    for (const [label, value] of [
+      ['Walk-in visits', w.visits], ['Quotations', w.quotes], ['Orders', w.orders], ['Follow-up calls', followUpsCount],
+      ['Orders count', ordersCount], ['Sales value', salesValue], ['Repeat customers', oldCustomersCount], ['Engineer calls', engineerCallsCount],
+    ]) {
+      if (value !== undefined && value !== null && value !== '' && !isAmount(value, 1e9)) {
+        return res.status(400).json({ success: false, message: `${label} must be a number from 0 upwards` });
+      }
     }
 
     const targetDate = date ? new Date(date) : new Date();
-    const dateString = toDateString(targetDate);
+    const dateString = toDateString(date ? (typeof date === 'string' ? date.trim() : targetDate) : targetDate);
 
     const updateDoc = {
       date: targetDate,
@@ -180,9 +229,9 @@ exports.createOrUpdateKPI = async (req, res) => {
       staffName: staffName.trim(),
       staffId: staffId || undefined,
       walkins: {
-        visits: Number(walkins.visits) || 0,
-        quotes: Number(walkins.quotes) || 0,
-        orders: Number(walkins.orders) || 0,
+        visits: Number(w.visits) || 0,
+        quotes: Number(w.quotes) || 0,
+        orders: Number(w.orders) || 0,
       },
       followUpsCount: Number(followUpsCount) || 0,
       ordersCount: Number(ordersCount) || 0,
@@ -227,7 +276,9 @@ exports.createOrUpdateKPI = async (req, res) => {
  */
 exports.getKPIList = async (req, res) => {
   try {
-    const { date, startDate, endDate, staffName, month, limit = 100, page = 1 } = req.query;
+    if (refuseBadDates(req, res)) return;
+    const { date, startDate, endDate, month, limit = 100, page = 1 } = req.query;
+    const staffName = forcedStaff(req) || req.query.staffName;
     const query = {};
 
     if (date) {
@@ -286,7 +337,9 @@ exports.getKPIList = async (req, res) => {
  */
 exports.getDayPerformance = async (req, res) => {
   try {
-    const { date, staffName } = req.query;
+    if (refuseBadDates(req, res)) return;
+    const { date } = req.query;
+    const staffName = forcedStaff(req) || req.query.staffName;
     const targetDateStr = date ? toDateString(date) : toDateString(new Date());
 
     // 1. Fetch saved DailyKPI record if any
@@ -381,7 +434,9 @@ exports.getDayPerformance = async (req, res) => {
  */
 exports.getDailyTrends = async (req, res) => {
   try {
-    const { month, staffName } = req.query;
+    if (refuseBadDates(req, res)) return;
+    const { month } = req.query;
+    const staffName = forcedStaff(req) || req.query.staffName;
     const targetMonth = month || toDateString(new Date()).substring(0, 7); // 'YYYY-MM'
 
     const [year, mon] = targetMonth.split('-').map(Number);
@@ -417,25 +472,31 @@ exports.getDailyTrends = async (req, res) => {
       let quotes = 0;
       let followUps = 0;
 
-      if (daySavedKpis.length > 0) {
-        daySavedKpis.forEach((k) => {
-          salesValue += (Number(k.salesValue) || 0);
-          ordersCount += (Number(k.ordersCount) || 0);
-          visits += (Number(k.walkins?.visits) || 0);
-          quotes += (Number(k.walkins?.quotes) || 0);
-          followUps += (Number(k.followUpsCount) || 0);
-        });
-      } else {
-        dayCustomers.forEach((c) => {
-          const cust = extractCustomerData(c);
+      // saved sheets first; then the CRM fills in for people who have no sheet that day (the leads in
+      // `extractedCustomers` are already extracted: running them through the extractor again would blank them out)
+      const wholeDayCovered = daySavedKpis.some((k) => /^(showroom team|all)$/i.test(String(k.staffName || '').trim()));
+      const coveredStaff = new Set(daySavedKpis.map((k) => normalizeStaff(k.staffName)));
+      daySavedKpis.forEach((k) => {
+        salesValue += (Number(k.salesValue) || 0);
+        ordersCount += (Number(k.ordersCount) || 0);
+        visits += (Number(k.walkins?.visits) || 0);
+        quotes += (Number(k.walkins?.quotes) || 0);
+        followUps += (Number(k.followUpsCount) || 0);
+      });
+      if (!wholeDayCovered) {
+        const open = (c) => !coveredStaff.has(normalizeStaff(c.salesperson));
+        dayCustomers.filter(open).forEach((cust) => {
           visits += 1;
-          if (cust.status === 'Quotation' || cust.quotationValue > 0) quotes += 1;
-          if (cust.status === 'Order Confirmed') {
+          if (cust.status === 'Quotation' || cust.status === 'Negotiation' || cust.quotedValue > 0) quotes += 1;
+          followUps += 1;
+        });
+        // orders count on the day they were confirmed
+        extractedCustomers
+          .filter((c) => c.status === 'Order Confirmed' && (c.orderDate || c.entryDate) === dayStr && open(c))
+          .forEach((cust) => {
             ordersCount += 1;
             salesValue += (cust.orderValue || cust.quotationValue || 0);
-          }
-          followUps += (cust.followUpCount || 1);
-        });
+          });
       }
 
       const conversionRate = visits > 0 ? Number(((ordersCount / visits) * 100).toFixed(1)) : 0;
@@ -474,7 +535,9 @@ exports.getDailyTrends = async (req, res) => {
  */
 exports.getKPISummary = async (req, res) => {
   try {
-    const { startDate, endDate, month, staffName } = req.query;
+    if (refuseBadDates(req, res)) return;
+    const { startDate, endDate, month } = req.query;
+    const staffName = forcedStaff(req) || req.query.staffName;
     const currentMonth = month || toDateString(new Date()).substring(0, 7);
 
     // Fetch both saved KPIs and all CRM records (lean + field projection)
@@ -539,47 +602,46 @@ exports.getKPISummary = async (req, res) => {
       staffMap[r.staffName].logsCount += 1;
     });
 
-    // 2. Process CRM customers for days that did not have a manual log
-    const savedDates = new Set(savedKpis.map((k) => k.dateString));
+    // 2. Process CRM customers for the days and people that have no saved sheet. A saved sheet covers one person for
+    //    one day (a "Showroom Team" sheet covers everyone that day), so one person's sheet never hides a colleague's leads.
+    const savedCover = new Set(savedKpis.map((k) => `${k.dateString}|${normalizeStaff(k.staffName)}`));
+    const wholeDayCover = new Set(savedKpis.filter((k) => /^(showroom team|all)$/i.test(String(k.staffName || '').trim())).map((k) => k.dateString));
+    const isCovered = (day, salesperson) => wholeDayCover.has(day) || savedCover.has(`${day}|${normalizeStaff(salesperson)}`);
+    const personRow = (name) => {
+      if (!staffMap[name]) {
+        staffMap[name] = { staffName: name, salesValue: 0, ordersCount: 0, visits: 0, quotes: 0, walkinOrders: 0, followUps: 0, logsCount: 0 };
+      }
+      return staffMap[name];
+    };
 
     allCustomers.forEach((doc) => {
       const c = extractCustomerData(doc);
-      const cMonth = c.entryDate.substring(0, 7);
-      if (cMonth !== currentMonth) return;
       if (staffName && staffName !== 'all' && !isSameStaff(c.salesperson, staffName)) return;
+      const sName = c.salesperson || 'Showroom Staff';
 
-      // If this date is already covered by a saved KPI log, skip to avoid double counting
-      if (savedDates.has(c.entryDate)) return;
+      // walk-ins, quotations and the first contact belong to the day the lead was entered
+      if (c.entryDate.substring(0, 7) === currentMonth && !isCovered(c.entryDate, c.salesperson)) {
+        totalVisits += 1;
+        if (c.status === 'Quotation' || c.status === 'Negotiation' || c.quotedValue > 0) totalQuotes += 1;
+        totalFollowUps += 1;
+        const row = personRow(sName);
+        row.visits += 1;
+        row.followUps += 1;
+        if (c.status === 'Quotation' || c.status === 'Negotiation' || c.quotedValue > 0) row.quotes += 1;
+      }
 
-      totalVisits += 1;
-      if (c.status === 'Quotation' || c.quotationValue > 0) totalQuotes += 1;
-      if (c.status === 'Order Confirmed') {
+      // orders belong to the day they were confirmed
+      const orderDay = c.orderDate || c.entryDate;
+      if (c.status === 'Order Confirmed' && orderDay.substring(0, 7) === currentMonth && !isCovered(orderDay, c.salesperson)) {
+        const value = c.orderValue || c.quotationValue || 0;
         totalOrdersCount += 1;
         totalWalkinOrders += 1;
-        totalSalesValue += (c.orderValue || c.quotationValue || 0);
+        totalSalesValue += value;
+        const row = personRow(sName);
+        row.salesValue += value;
+        row.ordersCount += 1;
+        row.walkinOrders += 1;
       }
-      totalFollowUps += (c.followUpCount || 1);
-
-      const sName = c.salesperson || 'Showroom Staff';
-      if (!staffMap[sName]) {
-        staffMap[sName] = {
-          staffName: sName,
-          salesValue: 0,
-          ordersCount: 0,
-          visits: 0,
-          quotes: 0,
-          walkinOrders: 0,
-          followUps: 0,
-          logsCount: 0,
-        };
-      }
-      if (c.status === 'Order Confirmed') {
-        staffMap[sName].salesValue += (c.orderValue || c.quotationValue || 0);
-        staffMap[sName].ordersCount += 1;
-        staffMap[sName].walkinOrders += 1;
-      }
-      staffMap[sName].visits += 1;
-      staffMap[sName].followUps += (c.followUpCount || 1);
     });
 
     const staffLeaderboard = Object.values(staffMap).map((s) => ({
@@ -638,7 +700,9 @@ exports.getKPISummary = async (req, res) => {
  */
 exports.getAutoFillFromCRM = async (req, res) => {
   try {
-    const { date, staffName } = req.query;
+    if (refuseBadDates(req, res)) return;
+    const { date } = req.query;
+    const staffName = forcedStaff(req) || req.query.staffName;
     const targetDateStr = date ? toDateString(date) : toDateString(new Date());
 
     const result = await calculateCrmKpiForDate(targetDateStr, staffName);

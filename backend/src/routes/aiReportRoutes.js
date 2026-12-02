@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+router.param('id', require('../utils/input').validObjectIdParam);
 const aiReportController = require('../controllers/aiReportController');
 const { protect } = require('../middlewares/authMiddleware');
 const { requireOwnerAdminOrMenu } = require('../middlewares/roleMiddleware');

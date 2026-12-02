@@ -28,6 +28,7 @@ import { LostSaleModal } from '../lost-sales/LostSaleModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
+import { copyText } from '../../utils/clipboard';
 
 export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustomer }) => {
   const { isToneDown } = useToneDown();
@@ -119,7 +120,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
 
   const copyId = (id, e) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(id);
+    copyText(id);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };

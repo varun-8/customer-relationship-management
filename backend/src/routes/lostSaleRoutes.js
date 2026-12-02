@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+router.param('id', require('../utils/input').validObjectIdParam);
 const lostSaleController = require('../controllers/lostSaleController');
 const { protect } = require('../middlewares/authMiddleware');
 

@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const { toDateString } = require('../utils/date');
 const { isSameStaff } = require('../utils/staff');
 const { syncCustomerLostSaleStatus } = require('./customerController');
+const { syncCustomerCommission, cancelCustomerCommission } = require('../utils/commissionSync');
 
 /**
  * Helper to safely extract Customer fields whether Map or Object
@@ -222,6 +223,20 @@ exports.logFollowupActivity = async (req, res) => {
       requirement,
     } = req.body;
 
+    for (const [label, value] of [['Outcome', outcome], ['Notes', discussionNotes], ['Status', statusUpdate], ['Lead temperature', leadTemperature], ['House stage', houseStage]]) {
+      if (value !== undefined && value !== null && typeof value !== 'string') {
+        return res.status(400).json({ success: false, message: `${label} must be text.` });
+      }
+    }
+    if (nextFollowUp !== undefined && nextFollowUp !== null && nextFollowUp !== '' && !require('../utils/input').isValidDay(nextFollowUp)) {
+      return res.status(400).json({ success: false, message: 'The next follow-up date is not valid.' });
+    }
+    for (const [label, value] of [['Quotation value', quotationValue], ['Order value', req.body.orderValue]]) {
+      if (value !== undefined && value !== null && value !== '' && !require('../utils/input').isAmount(value)) {
+        return res.status(400).json({ success: false, message: `${label} must be a number from 0 upwards.` });
+      }
+    }
+
     const customer = mongoose.isValidObjectId(id)
       ? await Customer.findById(id)
       : await Customer.findOne({ customerId: id });
@@ -296,6 +311,7 @@ exports.logFollowupActivity = async (req, res) => {
     if (isLostStatus || wasLost) {
       await syncCustomerLostSaleStatus(customer, currentData, req.user);
     }
+    await syncCustomerCommission(customer, currentData, req.user);
 
     res.status(200).json({
       success: true,

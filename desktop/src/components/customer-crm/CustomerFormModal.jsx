@@ -18,6 +18,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { DynamicFieldInput } from './DynamicFieldInput';
+import { ReferrerQuickAdd } from '../referrers/ReferrerQuickAdd';
 import { useCustomer } from '../../context/CustomerContext';
 import { api } from '../../services/api';
 import { LostSaleModal } from '../lost-sales/LostSaleModal';
@@ -156,7 +157,7 @@ const FIELD_SECTIONS = [
     title: '1. Contact & Lead Profile',
     shortTitle: 'Contact Profile',
     icon: User,
-    fieldNames: ['customerId', 'entryDate', 'customerName', 'phone', 'location', 'leadSource', 'salesperson', 'customerType'],
+    fieldNames: ['customerId', 'entryDate', 'customerName', 'phone', 'location', 'leadSource', 'referrer', 'salesperson', 'customerType'],
     description: 'Basic client details, phone number, location, and showroom lead assignment.',
   },
   {
@@ -184,6 +185,17 @@ const FIELD_SECTIONS = [
     description: 'Follow-up reminders, interaction count, and latest client discussion remarks.',
   },
 ];
+
+// One field of the form. "Referred By" also offers a quick way to add a new referrer on the spot.
+const FieldCell = ({ field, value, onChange, error }) =>
+  field.name === 'referrer' ? (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <DynamicFieldInput field={field} value={value} onChange={onChange} error={error} />
+      <ReferrerQuickAdd onChosen={(code) => onChange('referrer', code)} />
+    </div>
+  ) : (
+    <DynamicFieldInput field={field} value={value} onChange={onChange} error={error} />
+  );
 
 export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
   const { activeForm, createCustomer, updateCustomer, sequenceConfig, fetchActiveForm } = useCustomer();
@@ -763,7 +775,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
                 {/* Multi-Column Responsive Form Fields */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px 18px' }}>
                   {getFieldsForSection(currentSection.fieldNames).map((field) => (
-                    <DynamicFieldInput
+                    <FieldCell
                       key={field.id}
                       field={field}
                       value={formData[field.name]}
@@ -801,7 +813,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
 
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px 18px' }}>
                         {secFields.map((field) => (
-                          <DynamicFieldInput
+                          <FieldCell
                             key={field.id}
                             field={field}
                             value={formData[field.name]}

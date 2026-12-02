@@ -35,6 +35,7 @@ import { useCustomer } from '../../context/CustomerContext';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
+import { copyText } from '../../utils/clipboard';
 
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit, onDelete }) => {
   const { activeForm, updateCustomer } = useCustomer();
@@ -64,7 +65,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
 
   const copyToClipboard = (text, type = 'id') => {
     if (!text) return;
-    navigator.clipboard.writeText(String(text));
+    copyText(text);
     if (type === 'phone') {
       setCopiedPhone(true);
       setTimeout(() => setCopiedPhone(false), 2000);
@@ -195,7 +196,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
   // Extract dynamic custom fields defined outside standard keys
   const standardFieldKeys = [
     'customerId', 'entryDate', 'date', 'customerName', 'name', 'phone', 'mobileNumber', 'mobilePhone',
-    'location', 'city', 'leadSource', 'salesperson', 'customerType',
+    'location', 'city', 'leadSource', 'referrer', 'salesperson', 'customerType',
     'houseStage', 'requirement', 'approxQuantity', 'tileBudget', 'adhesiveRequirement',
     'quotationValue', 'quotationDate', 'status', 'orderValue', 'crossSell',
     'nextFollowUp', 'lastFollowUp', 'followUpCount', 'lastReason', 'notes',
@@ -692,6 +693,15 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                         {data.leadSource || 'Showroom Walk-in'}
                       </span>
                     </div>
+
+                    {data.referrer ? (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '9px', borderBottom: '1px solid #F1F5F9' }}>
+                        <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Referred By</span>
+                        <span style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
+                          {(activeForm?.fields || []).find((f) => f.name === 'referrer')?.options?.find((o) => o.value === data.referrer)?.label || data.referrer}
+                        </span>
+                      </div>
+                    ) : null}
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Salesperson Assigned</span>

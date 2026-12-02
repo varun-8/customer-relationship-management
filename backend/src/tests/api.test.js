@@ -280,6 +280,9 @@ const runTests = async () => {
       makeRequest, baseUrl, ownerToken, ownerPassword: process.env.ADMIN_PASSWORD, ownerEmail: adminEmailForChecks,
     })).ownerToken;
 
+    await require('./commissionChecks')({ makeRequest, ownerToken });
+    await require('./robustnessChecks')({ makeRequest, ownerToken });
+
     // Test 12: Developer Wipe Security (Wrong Dev Key -> 403 Forbidden)
     console.log('\n[Test 12] Developer Wipe Security (Invalid Dev Key rejection)...');
     const invalidWipeRes = await makeRequest('/api/settings/wipe-data', {

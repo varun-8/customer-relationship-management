@@ -26,6 +26,7 @@ import { useToneDown } from '../../context/ToneDownContext';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import './dashboardResponsive.css';
+import { ReferralDashboardCard } from '../referrers/ReferralDashboardCard';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -598,6 +599,9 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
               })()}
             </div>
           </div>
+
+          {/* Referrers: what is waiting for approval and what is owed (hidden when not used or not allowed) */}
+          <ReferralDashboardCard onOpen={onViewAll ? () => onViewAll('referrers') : undefined} />
 
           {/* 4. Actionable Side-by-Side Panels */}
           <div className="dash-panels">

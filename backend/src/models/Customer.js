@@ -55,7 +55,33 @@ customerSchema.index({ 'data.salesperson': 1 });
 customerSchema.index({ 'data.entryDate': -1 });
 customerSchema.index({ 'data.nextFollowUp': 1 });
 customerSchema.index({ 'data.customerType': 1 });
+customerSchema.index({ 'data.referrer': 1 });
 customerSchema.index({ 'data.status': 1, 'data.salesperson': 1 });
 customerSchema.index({ 'data.entryDate': -1, 'data.salesperson': 1 });
+
+// "orderDate" is the day the order was confirmed. It is set the first time a lead becomes an Order Confirmed and
+// removed if the lead stops being one, so a later edit of an old order is never mistaken for a new order.
+const { toDateString } = require('../utils/date');
+const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+customerSchema.pre('save', function stampOrderDate(next) {
+  try {
+    if (this.data instanceof Map) {
+      const status = this.data.get('status') || this.status;
+      if (status === 'Order Confirmed') {
+        if (!isDay(this.data.get('orderDate'))) {
+          const today = toDateString(new Date());
+          const entry = this.data.get('entryDate');
+          // a record typed in afterwards keeps the date of the visit; a lead confirmed now is dated today
+          this.data.set('orderDate', this.isNew && isDay(entry) && entry <= today ? entry : today);
+        }
+      } else if (this.data.has('orderDate')) {
+        this.data.delete('orderDate');
+      }
+    }
+  } catch (e) {
+    // never block a save over a date stamp
+  }
+  next();
+});
 
 module.exports = mongoose.model('Customer', customerSchema);

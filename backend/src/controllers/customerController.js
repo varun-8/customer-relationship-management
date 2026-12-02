@@ -2,9 +2,11 @@ const Customer = require('../models/Customer');
 const CustomerForm = require('../models/CustomerForm');
 const LostSale = require('../models/LostSale');
 const { createWithUniqueId } = require('../utils/idGenerator');
+const { syncCustomerCommission, cancelCustomerCommission } = require('../utils/commissionSync');
 const { containsRegex } = require('../utils/text');
 const { staffNameRegex } = require('../utils/staff');
 const { toDateString } = require('../utils/date');
+const { cleanData } = require('../utils/input');
 
 // @desc Get all customers with dynamic search, filter, sort & pagination
 // @route GET /api/customers
@@ -22,7 +24,11 @@ const getCustomers = async (req, res) => {
       endDate,
     } = req.query;
 
-    const pageNum = Math.max(1, parseInt(page, 10));
+    if (['search', 'customerType', 'status', 'sortBy', 'sortOrder', 'startDate', 'endDate', 'page', 'limit'].some((k) => req.query[k] !== undefined && typeof req.query[k] !== 'string')) {
+      return res.status(400).json({ success: false, message: 'Filters must be plain text' });
+    }
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(500, Math.max(1, parseInt(limit, 10) || 15));
     // apps that fetch every page for themselves don't need the totals recalculated on each page
     const wantSummary = String(req.query.summary ?? '1') !== '0';
@@ -95,11 +101,9 @@ const getCustomers = async (req, res) => {
     // Build sort
     const sort = {};
     const direction = sortOrder === 'asc' ? 1 : -1;
-    if (sortBy.startsWith('data.')) {
-      sort[sortBy] = direction;
-    } else {
-      sort[sortBy] = direction;
-    }
+    // only real, plain field names can be sorted on
+    const sortField = /^(createdAt|updatedAt|customerId|status|data\.[A-Za-z0-9_]{1,60})$/.test(sortBy) ? sortBy : 'createdAt';
+    sort[sortField] = direction;
     sort._id = direction; // a stable order, so pages never repeat or skip a record
 
     const [total, customers, summaryDocs] = await Promise.all([
@@ -276,6 +280,7 @@ const createCustomer = async (req, res) => {
     const { customerId } = customer;
 
     await syncCustomerLostSaleStatus(customer, customerData, req.user);
+    await syncCustomerCommission(customer, customerData, req.user);
 
     res.status(201).json({
       success: true,
@@ -345,6 +350,7 @@ const updateCustomer = async (req, res) => {
     await customer.save();
 
     await syncCustomerLostSaleStatus(customer, mergedData, req.user);
+    await syncCustomerCommission(customer, mergedData, req.user);
 
     res.json({
       success: true,
@@ -378,6 +384,8 @@ const deleteCustomer = async (req, res) => {
     if (!customer) {
       return res.status(404).json({ success: false, message: 'Customer not found' });
     }
+
+    await cancelCustomerCommission(customer, req.user);
 
     res.json({
       success: true,
@@ -455,6 +463,10 @@ const bulkImportCustomers = async (req, res) => {
       return res.status(400).json({ success: false, message: 'No customer data rows provided for import.' });
     }
 
+    if (rows.length > 20000) {
+      return res.status(400).json({ success: false, message: 'Import at most 20,000 rows at a time.' });
+    }
+
     const Sequence = require('../models/Sequence');
     let successCount = 0;
     let maxIdVal = 0;
@@ -475,9 +487,11 @@ const bulkImportCustomers = async (req, res) => {
     const docsToInsert = [];
 
     for (const item of rows) {
-      const customerData = item.data ? (item.data instanceof Map ? Object.fromEntries(item.data) : item.data) : item;
-      
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue; // blank or broken rows are skipped
+      const customerData = cleanData(item.data ? (item.data instanceof Map ? Object.fromEntries(item.data) : item.data) : item);
+
       let customerId = item.customerId || customerData.customerId;
+      customerId = typeof customerId === 'string' || typeof customerId === 'number' ? String(customerId).trim().slice(0, 40) : undefined;
       if (!customerId) {
         currentSeqNum++;
         const padded = String(currentSeqNum).padStart(seqDoc.padding || 6, '0');
@@ -527,6 +541,13 @@ const bulkImportCustomers = async (req, res) => {
       }));
 
       await Customer.bulkWrite(bulkOps, { ordered: false });
+
+      // imported rows that are confirmed orders with a referrer earn commission too
+      const withReferrer = docsToInsert.filter((doc) => String(doc.data?.referrer || '').trim() && doc.data?.status === 'Order Confirmed');
+      if (withReferrer.length > 0) {
+        const saved = await Customer.find({ customerId: { $in: withReferrer.map((doc) => doc.customerId) } });
+        for (const customer of saved) await syncCustomerCommission(customer, customer.data, req.user);
+      }
 
       const newMax = Math.max(currentSeqNum, maxIdVal);
       await Sequence.findOneAndUpdate(

@@ -18,6 +18,7 @@ import { useToast } from '../../context/ToastContext';
 import { EmployeeFormModal } from './EmployeeFormModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { copyText } from '../../utils/clipboard';
 
 export const EmployeeManagementView = () => {
   const toast = useToast();
@@ -104,7 +105,7 @@ export const EmployeeManagementView = () => {
   };
 
   const handleCopyText = (text, id) => {
-    navigator.clipboard.writeText(text);
+    copyText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
     toast.info(`Copied "${text}" to clipboard`, 'Copied');

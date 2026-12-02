@@ -1,8 +1,23 @@
 const LostSale = require('../models/LostSale');
 const Customer = require('../models/Customer');
 const { createWithUniqueId } = require('../utils/idGenerator');
+const { syncCustomerCommission, cancelCustomerCommission } = require('../utils/commissionSync');
 const { containsRegex } = require('../utils/text');
 const { toDateString } = require('../utils/date');
+const { isSameStaff, staffNameRegex } = require('../utils/staff');
+const { isValidDay, isMonth } = require('../utils/input');
+
+// the date and month filters are put into database searches: only real dates and months are accepted
+const badFilterInput = (query) => {
+  for (const key of ['startDate', 'endDate']) {
+    if (query[key] !== undefined && query[key] !== '' && !isValidDay(query[key])) return 'Enter dates like 2026-09-01.';
+  }
+  if (query.month !== undefined && query.month !== '' && !isMonth(query.month)) return 'Enter the month like 2026-09.';
+  for (const key of ['salesperson', 'search', 'product', 'competitor', 'lostReason', 'status']) {
+    if (query[key] !== undefined && typeof query[key] !== 'string') return 'Filters must be plain text.';
+  }
+  return null;
+};
 
 /**
  * Record a new Lost Sale
@@ -27,21 +42,35 @@ exports.createLostSale = async (req, res) => {
       notes,
     } = req.body;
 
-    if (!customerName || !customerName.trim()) {
+    if (typeof customerName !== 'string' || !customerName.trim()) {
       return res.status(400).json({ success: false, message: 'Customer name is required' });
     }
-    if (quoteValue === undefined || quoteValue === null || Number(quoteValue) < 0) {
+    if (quoteValue === undefined || quoteValue === null || quoteValue === '' || !Number.isFinite(Number(quoteValue)) || Number(quoteValue) < 0 || Number(quoteValue) > 1e10) {
       return res.status(400).json({ success: false, message: 'Valid quote value is required' });
     }
-    if (!salesperson || !salesperson.trim()) {
+    if (typeof salesperson !== 'string' || !salesperson.trim()) {
       return res.status(400).json({ success: false, message: 'Salesperson name is required' });
     }
-    if (!lostReason || !lostReason.trim()) {
+    if (typeof lostReason !== 'string' || !lostReason.trim()) {
       return res.status(400).json({ success: false, message: 'Lost reason is required' });
     }
 
+    for (const [label, value] of [['Customer type', customerType], ['Phone', phone], ['Competitor', competitor], ['Notes', notes], ['Customer id', customerId]]) {
+      if (value !== undefined && value !== null && typeof value !== 'string') {
+        return res.status(400).json({ success: false, message: `${label} must be text` });
+      }
+    }
+    for (const [label, value] of [['Price difference', priceDifference], ['Price difference %', priceDiffPercentage]]) {
+      if (value !== undefined && value !== null && value !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 1e10)) {
+        return res.status(400).json({ success: false, message: `${label} must be a number from 0 upwards` });
+      }
+    }
+    if (date !== undefined && date !== null && date !== '' && !require('../utils/input').isValidDay(date)) {
+      return res.status(400).json({ success: false, message: 'Enter a valid date such as 2026-09-01' });
+    }
+
     const targetDate = date ? new Date(date) : new Date();
-    const dateString = toDateString(targetDate);
+    const dateString = toDateString(date ? (typeof date === 'string' ? date.trim() : targetDate) : targetDate);
 
     // Calculate percentage if not provided but difference is given
     let calculatedPercent = Number(priceDiffPercentage) || 0;
@@ -120,11 +149,13 @@ exports.createLostSale = async (req, res) => {
     await newLostSale.save();
 
     // If customerId or customerRef is provided, update customer status to 'Lost' in Customer collection
+    // (an internal id is only searched when the text really is one: "CUS-000004" would make the whole search fail)
+    const isInternalId = (value) => /^[0-9a-fA-F]{24}$/.test(String(value));
     const queryConditions = [];
-    if (customerRef) queryConditions.push({ _id: customerRef });
+    if (customerRef && isInternalId(customerRef)) queryConditions.push({ _id: customerRef });
     if (customerId) {
       queryConditions.push({ customerId: customerId });
-      queryConditions.push({ _id: customerId });
+      if (isInternalId(customerId)) queryConditions.push({ _id: customerId });
     }
     if (queryConditions.length > 0) {
       try {
@@ -141,6 +172,7 @@ exports.createLostSale = async (req, res) => {
           customer.data = currentData;
           customer.markModified('data');
           await customer.save();
+          await syncCustomerCommission(customer, currentData, req.user);
         }
       } catch (err) {
         console.warn('Could not sync status to Customer document:', err.message);
@@ -177,6 +209,10 @@ exports.getLostSalesList = async (req, res) => {
       page = 1,
     } = req.query;
 
+    const filterProblem = badFilterInput(req.query);
+    if (filterProblem) {
+      return res.status(400).json({ success: false, message: filterProblem });
+    }
     const query = {};
 
     // Date / Month filter
@@ -302,7 +338,12 @@ exports.getLostSalesList = async (req, res) => {
 exports.getLostSalesAnalytics = async (req, res) => {
   try {
     const { month, startDate, endDate, salesperson } = req.query;
-    const query = {};
+    const filterProblem = badFilterInput(req.query);
+    if (filterProblem) {
+      return res.status(400).json({ success: false, message: filterProblem });
+    }
+    // deals that were won back are no longer lost
+    const query = { status: { $ne: 'win_back' } };
 
     const targetMonth = month || toDateString(new Date()).substring(0, 7);
 
@@ -312,8 +353,11 @@ exports.getLostSalesAnalytics = async (req, res) => {
       query.dateString = { $regex: `^${targetMonth}` };
     }
 
-    if (salesperson && salesperson !== 'all') {
-      query.salesperson = salesperson;
+    // a salesperson sees their own lost deals only (the list works the same way)
+    if (req.user && req.user.role === 'employee') {
+      query.salesperson = staffNameRegex(req.user.name);
+    } else if (salesperson && salesperson !== 'all') {
+      query.salesperson = staffNameRegex(salesperson);
     }
 
     const allLostSales = await LostSale.find(query);
@@ -432,15 +476,35 @@ exports.getLostSalesAnalytics = async (req, res) => {
 exports.updateLostSale = async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
 
-    if (updates.quoteValue !== undefined) {
-      updates.quoteValue = Number(updates.quoteValue) || 0;
+    // only the details people edit can change here (not the status, who recorded it, or anything internal)
+    const EDITABLE = ['customerName', 'customerType', 'requirements', 'phone', 'quoteValue', 'products', 'salesperson', 'lostReason', 'competitor', 'priceDifference', 'priceDiffPercentage', 'date', 'notes'];
+    const updates = {};
+    for (const key of EDITABLE) {
+      if (body[key] !== undefined) updates[key] = body[key];
     }
-    if (updates.priceDifference !== undefined) {
-      updates.priceDifference = Number(updates.priceDifference) || 0;
+    const statusInput = body.pipelineStatus || body.customerStatus || body.status;
+
+    const refuse = (message) => res.status(400).json({ success: false, message });
+    for (const key of ['customerName', 'customerType', 'phone', 'salesperson', 'lostReason', 'competitor', 'notes']) {
+      if (updates[key] !== undefined && (typeof updates[key] !== 'string' || updates[key].length > 2000)) return refuse(`${key} must be text`);
     }
-    if (updates.date) {
+    for (const key of ['customerName', 'salesperson', 'lostReason']) {
+      if (updates[key] !== undefined && !updates[key].trim()) return refuse(`${key} cannot be empty`);
+    }
+    for (const key of ['requirements', 'products']) {
+      if (updates[key] !== undefined && (!Array.isArray(updates[key]) || updates[key].length > 50 || updates[key].some((v) => typeof v !== 'string' || v.length > 100))) return refuse(`${key} must be a short list of text`);
+    }
+    for (const key of ['quoteValue', 'priceDifference', 'priceDiffPercentage']) {
+      if (updates[key] !== undefined) {
+        const n = Number(updates[key]);
+        if (updates[key] === '' || !Number.isFinite(n) || n < 0 || n > 1e10) return refuse(`${key} must be a number from 0 upwards`);
+        updates[key] = n;
+      }
+    }
+    if (updates.date !== undefined) {
+      if (!require('../utils/input').isValidDay(updates.date)) return refuse('Enter a valid date such as 2026-09-01');
       updates.dateString = toDateString(updates.date);
     }
 
@@ -448,8 +512,11 @@ exports.updateLostSale = async (req, res) => {
     if (!lostSale) {
       return res.status(404).json({ success: false, message: 'Lost sale record not found' });
     }
+    if (req.user?.role === 'employee' && !isSameStaff(lostSale.salesperson, req.user.name)) {
+      return res.status(403).json({ success: false, message: 'You can only change your own lost-sale records.' });
+    }
 
-    const newStatus = updates.pipelineStatus || updates.customerStatus || updates.status;
+    const newStatus = statusInput;
 
     // Check if pipeline status is changed to something OTHER than Lost
     if (newStatus && !String(newStatus).toLowerCase().includes('lost')) {
@@ -480,6 +547,7 @@ exports.updateLostSale = async (req, res) => {
         customerDoc.data = cData;
         customerDoc.markModified('data');
         await customerDoc.save();
+        await syncCustomerCommission(customerDoc, cData, req.user);
       } else {
         // Create customer record if missing so it reflects in the target section
         try {
@@ -607,6 +675,9 @@ exports.reopenLostSale = async (req, res) => {
     if (!lostSale) {
       return res.status(404).json({ success: false, message: 'Lost sale record not found' });
     }
+    if (req.user?.role === 'employee' && !isSameStaff(lostSale.salesperson, req.user.name)) {
+      return res.status(403).json({ success: false, message: 'You can only reopen your own lost-sale records.' });
+    }
 
     const todayStr = toDateString(new Date());
 
@@ -648,6 +719,7 @@ exports.reopenLostSale = async (req, res) => {
       linkedCustomer.data = currentData;
       linkedCustomer.markModified('data');
       await linkedCustomer.save();
+      await syncCustomerCommission(linkedCustomer, currentData, req.user);
     } else {
       // If customer doesn't exist in Customer collection, create one so it appears in Leads and Follow-up sections
       try {

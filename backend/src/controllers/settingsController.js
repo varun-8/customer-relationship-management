@@ -1,6 +1,8 @@
 const Customer = require('../models/Customer');
 const DailyKPI = require('../models/DailyKPI');
 const LostSale = require('../models/LostSale');
+const Commission = require('../models/Commission');
+const Payout = require('../models/Payout');
 const Sequence = require('../models/Sequence');
 const ConnectedDevice = require('../models/ConnectedDevice');
 const SystemSetting = require('../models/SystemSetting');
@@ -43,6 +45,10 @@ exports.wipeDatabase = async (req, res) => {
 
     // 3. Delete all Lost Sale records
     const lostSaleDeleteResult = await LostSale.deleteMany({});
+
+    // 3b. Commission and payments belong to the deleted customers (the referrers themselves are kept)
+    await Commission.deleteMany({});
+    await Payout.deleteMany({});
 
     // 4. Reset Customer ID Sequence generator to 0 and record wipe timestamp
     await Sequence.findOneAndUpdate(
@@ -143,7 +149,7 @@ exports.recordDeviceHeartbeat = async (req, res) => {
   try {
     const { deviceId, deviceName, platform, appVersion, userProfile, action } = req.body;
 
-    if (!deviceId) {
+    if (!deviceId || (typeof deviceId !== 'string' && typeof deviceId !== 'number')) {
       return res.status(400).json({
         success: false,
         message: 'deviceId is required.',

@@ -246,9 +246,12 @@ customer-relationship-management/
 │   ├── assets/                     # Mobile splash, icons, and logo
 │   ├── src/
 │   │   ├── api/                    # API client with auto-discovery & fallbacks
-│   │   ├── components/             # Dynamic field renderers, QR scanner, KPI sheets
+│   │   ├── components/             # Dialogs and widgets: field renderers, QR scanner, KPI sheets, lead card
+│   │   ├── screens/                # Full screens: leads list, lead form, lead detail, follow-ups
+│   │   ├── hooks/                  # App logic: data loading, lead form, connection actions, WhatsApp
+│   │   ├── ui/                     # Shared buttons, icons, tiles, text and animation kit
 │   │   └── theme/                  # Showroom color palettes & typography tokens
-│   ├── App.js                      # Main mobile showroom application
+│   ├── App.js                      # App shell: sign-in/connection state, navigation and the dialogs
 │   └── package.json
 │
 ├── scripts/                        # Standalone utility scripts
@@ -332,6 +335,25 @@ npm test
 
 ---
 
+## 🤝 Referrers & Commission
+
+Track the architects, engineers, masons and contractors who send you customers, the leads and orders each one brought, and the commission you owe them. Open **Referrers & Commission** in the desktop sidebar.
+
+**How it works**
+1. **Add referrers** (desktop *Add referrer*, or *New referrer* under **Referred By** on the lead form, desktop or phone). A mobile number can only be listed once.
+2. **Set the rates** under *Rates & rules* (owner/admin): a percentage, a fixed amount, or different rates by order value, per referrer type. A single referrer can have their own rate. Rates start at 0%, so nothing is calculated until you set them.
+3. **Pick the referrer on a lead** (the **Referred By** list, right after Lead Source). When that lead becomes an *Order Confirmed*, its commission is worked out automatically and waits for approval.
+4. **Approve** commission (owner/admin) to make it count as *owed*, then **record payments** as you pay. A payment is never deleted, only cancelled with a reason.
+5. Open a referrer to see their leads, commission, payments, a **PDF statement** and a WhatsApp summary. The Executive Dashboard shows what is waiting and what is owed.
+
+**Rules worth knowing**
+- *Owed* = approved commission minus payments that have not been cancelled (negative means paid in advance).
+- Changing the order value, reopening or losing the order, removing the referrer, or deleting the customer updates or cancels the commission; the history is kept. A change after approval is flagged for review.
+- Referrers added by a salesperson wait for the owner to confirm them: no commission can be approved or paid until then.
+- Only the owner and admins see rates and amounts, approve, and pay. Staff with the *Referrers* menu can read and edit basic details. Other staff can only pick or add a referrer.
+- *Only count leads entered from* (Rates & rules) keeps old leads from earning commission. Old referral leads with no referrer are listed under *Link old leads*.
+- Referrers, commission, payments and rates are included in backup and restore.
+
 ## 🔐 Sign-in & Access Control
 
 An **empty database** gets one account, the showroom owner:
@@ -352,6 +374,21 @@ An **empty database** gets one account, the showroom owner:
   `node scripts/reset-password.js <login-email> <new-password>`.
 - Traffic on the showroom network is **not encrypted** (plain HTTP). Use a private, password-protected Wi-Fi.
 - For a demo database with a sample staff login and customers: `npm --prefix backend run seed -- --demo`.
+
+**Who can see and change what**
+
+| Area | Owner / admin | Staff |
+|---|---|---|
+| Executive Dashboard figures | yes | only with the *Dashboard* menu |
+| Daily KPI sheets and summaries | everyone's | their own, unless given the *KPI* menu (then the whole team's) |
+| Lost-sale analytics, editing or reopening a lost sale | all | their own only |
+| Customer ID numbering, branding, backup | yes | only with the *Settings* menu |
+| Referrer rates, approving and paying commission | yes | no |
+
+- The **last active owner** can never be deleted, switched off or made a normal staff member, and nobody can delete the account they are signed in with.
+- The CRM refuses wrong input with a plain message instead of failing: negative or text amounts, impossible dates (31 February), amounts above 10,000,000,000, spaces in a login, and ID-numbering settings that would repeat IDs (such as a step of 0).
+- The **name, mobile number and status** fields of the lead form cannot be removed, renamed or hidden in the Form Builder, because the app and reports depend on them.
+- Each confirmed order remembers the **day it was confirmed**, so the Daily KPI sheet counts it on that day and editing an old order later never turns it into a new sale.
 
 ---
 
@@ -534,7 +571,12 @@ Open `http://<PC-IP>:5000/api/health`. If you see `{"status":"online", … "dbCo
 |---|---|---|---|
 | `GET` | `/api/health` | Service health & database connectivity status | Public |
 | `POST` | `/api/auth/login` | Staff & Owner authentication, returns JWT | Public |
-| `GET` | `/api/customer-form` | Retrieves published dynamic customer form schema | Authenticated |
+| `GET` | `/api/customer-form` | Retrieves published dynamic customer form schema (with the **Referred By** list) | Authenticated |
+| `GET` | `/api/referrers/options` | Referrers a lead can be linked to (names only) | Authenticated |
+| `POST` | `/api/referrers` | Add a referrer (staff-added ones wait for the owner) | Authenticated |
+| `GET` | `/api/referrers`, `/summary`, `/commissions`, `/:code` | Referrer list, totals, commission and one referrer's leads, commission and payments | Owner, admin, or staff with the Referrers menu |
+| `PUT` | `/api/referrers/:code`, `/settings`, `/commissions/:id/amount` | Rates, confirmation and special amounts | Owner / admin |
+| `POST` | `/api/referrers/commissions/approve`, `/:code/payouts`, `/payouts/:id/void` | Approve commission, record and cancel payments | Owner / admin |
 | `POST` | `/api/customer-form/publish` | Publishes new schema version to desktop & mobile | Owner Only |
 | `GET` | `/api/customers` | Paginated customer list with search & filter | Authenticated |
 | `POST` | `/api/customers` | Creates new customer record with dynamic validation | Authenticated |

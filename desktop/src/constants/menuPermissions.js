@@ -5,6 +5,7 @@ export const ALL_DESKTOP_MENUS = [
   { id: 'kpi', label: 'Daily Showroom KPI', group: 'Core Workspace' },
   { id: 'followups', label: 'Follow-up Sheet', group: 'Core Workspace' },
   { id: 'lost', label: 'Lost Sales Intel', group: 'Core Workspace' },
+  { id: 'referrers', label: 'Referrers & Commission', group: 'Core Workspace' },
   { id: 'employees', label: 'Showroom Staff', group: 'Management' },
   { id: 'mobile-pairing', label: 'Mobile App Scanner', group: 'Management' },
   { id: 'settings', label: 'Settings & Config', group: 'Management' },

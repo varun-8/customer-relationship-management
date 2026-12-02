@@ -27,6 +27,7 @@ const ExecutiveDashboardView = lazy(() => import('./components/dashboard/Executi
 const FollowupSheetView = lazy(() => import('./components/followups/FollowupSheetView').then((m) => ({ default: m.FollowupSheetView })));
 const EmployeeManagementView = lazy(() => import('./components/employees/EmployeeManagementView').then((m) => ({ default: m.EmployeeManagementView })));
 const MobilePairingView = lazy(() => import('./components/mobile-pairing/MobilePairingView').then((m) => ({ default: m.MobilePairingView })));
+const ReferrersView = lazy(() => import('./components/referrers/ReferrersView').then((m) => ({ default: m.ReferrersView })));
 const ReportsView = lazy(() => import('./components/reports/ReportsView').then((m) => ({ default: m.ReportsView })));
 const AiReportPromptModal = lazy(() => import('./components/reports/AiReportPromptModal').then((m) => ({ default: m.AiReportPromptModal })));
 const AiLostSalesReportModal = lazy(() => import('./components/lost-sales/AiLostSalesReportModal').then((m) => ({ default: m.AiLostSalesReportModal })));
@@ -266,6 +267,8 @@ const MainAppContent = () => {
         return { title: 'Follow-up Sheet', subtitle: 'Track pending customer follow-ups and schedule call logs' };
       case 'lost':
         return { title: 'Lost Sales Intel', subtitle: 'Analyze reasons for dropped quotations and competitor insights' };
+      case 'referrers':
+        return { title: 'Referrers & Commission', subtitle: 'Architects, engineers and masons who send customers: their leads, orders and the commission you owe' };
       case 'employees':
         return { title: 'Showroom Staff Management', subtitle: 'Manage sales executive profiles and showroom team' };
       case 'mobile-pairing':
@@ -382,6 +385,8 @@ const MainAppContent = () => {
                         // 'overdue' -> follow-up sheet; 'wins' -> customers filtered to confirmed orders; 'deals' -> all customers
                         if (kind === 'overdue') {
                           if (canAccess('followups')) setActiveTab('followups');
+                        } else if (kind === 'referrers') {
+                          if (canAccess('referrers')) setActiveTab('referrers');
                         } else if (canAccess('customers')) {
                           setStatus(kind === 'wins' ? 'Order Confirmed' : 'all');
                           setActiveTab('customers');
@@ -406,6 +411,7 @@ const MainAppContent = () => {
                   {activeTab === 'lost' && canAccess('lost') && (
                     <LostSalesView onNavigateTab={(tab) => canAccess(tab) && setActiveTab(tab)} />
                   )}
+                  {activeTab === 'referrers' && canAccess('referrers') && <ReferrersView />}
                   {activeTab === 'employees' && canAccess('employees') && <EmployeeManagementView />}
                   {activeTab === 'mobile-pairing' && canAccess('mobile-pairing') && <MobilePairingView />}
                   {activeTab === 'builder' && canAccess('builder') && (

@@ -14,6 +14,7 @@ import {
   Shield,
   QrCode,
   FileText,
+  Handshake,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useBranding } from '../../context/BrandingContext';
@@ -88,6 +89,12 @@ export const Sidebar = ({
           label: 'Lost Sales Intel',
           shortLabel: 'Lost Sales',
           icon: FileX,
+        },
+        {
+          id: 'referrers',
+          label: 'Referrers & Commission',
+          shortLabel: 'Referrers',
+          icon: Handshake,
         },
       ],
     },

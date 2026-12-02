@@ -3,6 +3,7 @@ const DailyKPI = require('../models/DailyKPI');
 const LostSale = require('../models/LostSale');
 const SalesTarget = require('../models/SalesTarget');
 const User = require('../models/User');
+const { normalizeStaff } = require('../utils/staff');
 
 // Helper to format Date to 'YYYY-MM-DD' in the server's LOCAL timezone.
 // (toISOString() is UTC and returns "yesterday" for the first hours of an IST day.)
@@ -28,8 +29,10 @@ const daysInMonthOf = (m) => {
   return new Date(y, mo, 0).getDate();
 };
 
-const OPEN_STATUS = (st) => st !== 'Order Confirmed' && st !== 'Lost';
-const IS_QUOTE = (c) => c.status === 'Quotation' || c.status === 'Negotiation' || c.quotationValue > 0;
+// older records may say "Lost Sale" or "Sale Lost": all of them are lost
+const OPEN_STATUS = (st) => st !== 'Order Confirmed' && !/lost/i.test(String(st || ''));
+// a tile budget is not a quotation: only a quoted stage or a quoted value counts
+const IS_QUOTE = (c) => c.status === 'Quotation' || c.status === 'Negotiation' || c.quotedValue > 0;
 
 /**
  * Helper: Extract Customer fields safely whether Map or Object
@@ -48,6 +51,7 @@ const extractCustomerData = (customerDoc) => {
     salesperson: d.salesperson || (c.createdBy?.name || 'Showroom Staff'),
     entryDate: d.entryDate || (c.createdAt ? toDateString(c.createdAt) : toDateString(new Date())),
     quotationValue: Number(d.quotationValue) || Number(d.orderValue) || Number(d.tileBudget) || 0,
+    quotedValue: Number(d.quotationValue) || 0,
     orderValue: Number(d.orderValue) || (d.status === 'Order Confirmed' ? (Number(d.quotationValue) || Number(d.tileBudget) || 0) : 0),
     requirement: d.requirement || '',
     approxQuantity: d.approxQuantity || '',
@@ -98,7 +102,7 @@ exports.getDashboardMetrics = async (req, res) => {
     const [allCustomers, allKpis, allLostSales, prevKpis] = await Promise.all([
       Customer.find({ status: { $ne: 'archived' } }).lean(),
       DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).lean(),
-      LostSale.find({ dateString: { $regex: `^${targetMonth}` } }).lean(),
+      LostSale.find({ dateString: { $regex: `^${targetMonth}` }, status: { $ne: 'win_back' } }).lean(),
       DailyKPI.find({ dateString: { $regex: `^${prevMonth}` } }).lean(),
     ]);
 
@@ -133,15 +137,22 @@ exports.getDashboardMetrics = async (req, res) => {
       const isTargetDisabled = !enableStaffTargets || (savedTargetObj && savedTargetObj.disabled === true);
       const targetVal = isTargetDisabled ? 0 : (savedTargetObj?.target || 0);
 
+      // CRM figures and KPI-sheet figures are kept apart: a sale that is in both is one sale, so the larger counts
+      // (the same rule as the showroom totals below)
       staffMap[name] = {
         staff: name,
         target: targetVal,
         targetDisabled: isTargetDisabled,
-        sales: 0,
-        quotes: 0,
-        orders: 0,
+        crmSales: 0, crmQuotes: 0, crmOrders: 0,
+        kpiSales: 0, kpiQuotes: 0, kpiOrders: 0,
       };
     });
+    // find a person by their whole name, ignoring capitals, extra spaces and a "(role)" suffix
+    const staffKeyByName = {};
+    liveStaffNames.forEach((name) => {
+      staffKeyByName[normalizeStaff(name)] = name;
+    });
+    const staffFor = (name) => staffMap[staffKeyByName[normalizeStaff(name)]];
 
     // Merge saved KPI records if available
     allKpis.forEach((k) => {
@@ -150,10 +161,11 @@ exports.getDashboardMetrics = async (req, res) => {
       const v = Number(k.walkins?.visits) || 0;
       const q = Number(k.walkins?.quotes) || 0;
 
-      if (k.staffName && staffMap[k.staffName]) {
-        staffMap[k.staffName].sales += sVal;
-        staffMap[k.staffName].orders += oCount;
-        staffMap[k.staffName].quotes += q;
+      const person = k.staffName ? staffFor(k.staffName) : null;
+      if (person) {
+        person.kpiSales += sVal;
+        person.kpiOrders += oCount;
+        person.kpiQuotes += q;
       }
     });
 
@@ -181,7 +193,7 @@ exports.getDashboardMetrics = async (req, res) => {
           sourceMap[src].revenue += c.orderValue || c.quotationValue || 0;
         }
         monthWalkinsCount += 1;
-        if (c.status === 'Quotation' || c.status === 'Negotiation' || c.quotationValue > 0) {
+        if (IS_QUOTE(c)) {
           monthQuotesCount += 1;
         }
         if (c.status === 'Order Confirmed') {
@@ -200,14 +212,14 @@ exports.getDashboardMetrics = async (req, res) => {
         }
 
         // Staff attribution - attribute sales if salesperson matches an existing showroom staff user
-        const sName = c.salesperson;
-        if (sName && staffMap[sName]) {
+        const person = staffFor(c.salesperson);
+        if (person) {
           if (c.status === 'Order Confirmed') {
-            staffMap[sName].sales += (c.orderValue || c.quotationValue || 0);
-            staffMap[sName].orders += 1;
+            person.crmSales += (c.orderValue || c.quotationValue || 0);
+            person.crmOrders += 1;
           }
-          if (c.status === 'Quotation' || c.status === 'Negotiation' || c.quotationValue > 0) {
-            staffMap[sName].quotes += 1;
+          if (IS_QUOTE(c)) {
+            person.crmQuotes += 1;
           }
         }
       }
@@ -330,21 +342,24 @@ exports.getDashboardMetrics = async (req, res) => {
 
     // 4. Compile Salesperson Performance Matrix
     const salespersonPerformance = Object.values(staffMap).map((s) => {
+      const sales = Math.max(s.crmSales, s.kpiSales);
+      const quotes = Math.max(s.crmQuotes, s.kpiQuotes);
+      const orders = Math.max(s.crmOrders, s.kpiOrders);
       const isOff = s.targetDisabled || s.target <= 0;
       const staffTarget = isOff ? 0 : s.target;
-      const achieved = staffTarget > 0 ? Number(((s.sales / staffTarget) * 100).toFixed(1)) : 0;
-      const conversion = s.quotes > 0
-        ? Number(((s.orders / s.quotes) * 100).toFixed(1))
-        : (s.orders > 0 ? 100 : 0);
+      const achieved = staffTarget > 0 ? Number(((sales / staffTarget) * 100).toFixed(1)) : 0;
+      const conversion = quotes > 0
+        ? Number(((orders / quotes) * 100).toFixed(1))
+        : (orders > 0 ? 100 : 0);
 
       return {
         staff: s.staff,
         target: staffTarget,
         targetDisabled: isOff,
-        sales: s.sales,
+        sales,
         achieved,
-        quotes: s.quotes,
-        orders: s.orders,
+        quotes,
+        orders,
         conversion,
       };
     }).sort((a, b) => b.sales - a.sales);
@@ -443,10 +458,27 @@ exports.getDashboardMetrics = async (req, res) => {
 exports.updateSalesTargets = async (req, res) => {
   try {
     const { month, showroomTarget, enableStaffTargets = true, staffTargets = [] } = req.body;
-    const targetMonth = month || toDateString(new Date()).substring(0, 7);
+    const targetMonth = month === undefined || month === null || month === '' ? toDateString(new Date()).substring(0, 7) : month;
+    if (!require('../utils/input').isMonth(targetMonth)) {
+      return res.status(400).json({ success: false, message: 'Month must look like 2026-09' });
+    }
+    if (!Array.isArray(staffTargets)) {
+      return res.status(400).json({ success: false, message: 'Staff targets must be a list' });
+    }
+    const cleanTargets = [];
+    for (const st of staffTargets) {
+      if (!st || typeof st.staffName !== 'string' || !st.staffName.trim()) {
+        return res.status(400).json({ success: false, message: 'Every staff target needs a name' });
+      }
+      const amount = st.target === undefined || st.target === null || st.target === '' ? 0 : Number(st.target);
+      if (!Number.isFinite(amount) || amount < 0 || amount > 1e10) {
+        return res.status(400).json({ success: false, message: `The target for ${st.staffName.trim()} must be zero or more` });
+      }
+      cleanTargets.push({ staffName: st.staffName.trim(), target: amount, disabled: Boolean(st.disabled) });
+    }
 
     const numericTarget = Number(showroomTarget);
-    if (showroomTarget === undefined || showroomTarget === null || showroomTarget === '' || !Number.isFinite(numericTarget) || numericTarget < 0) {
+    if (showroomTarget === undefined || showroomTarget === null || showroomTarget === '' || !Number.isFinite(numericTarget) || numericTarget < 0 || numericTarget > 1e11) {
       return res.status(400).json({ success: false, message: 'Valid showroom target is required' });
     }
 
@@ -457,11 +489,7 @@ exports.updateSalesTargets = async (req, res) => {
           month: targetMonth,
           showroomTarget: Number(showroomTarget),
           enableStaffTargets: Boolean(enableStaffTargets),
-          staffTargets: staffTargets.map((st) => ({
-            staffName: st.staffName.trim(),
-            target: Number(st.target) || 0,
-            disabled: Boolean(st.disabled),
-          })),
+          staffTargets: cleanTargets,
           updatedBy: {
             userId: req.user?._id,
             name: req.user?.name || 'Admin',

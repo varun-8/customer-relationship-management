@@ -1,4 +1,6 @@
 const CustomerForm = require('../models/CustomerForm');
+const Referrer = require('../models/Referrer');
+const { cleanData } = require('../utils/input');
 const { toDateString } = require('../utils/date');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -58,6 +60,12 @@ const validateCustomerData = async (req, res, next) => {
         continue;
       }
 
+      // text, numbers, dates and choices arrive as plain values; only a "multiselect" is a list
+      if (value !== null && typeof value === 'object' && !(field.type === 'multiselect' && Array.isArray(value))) {
+        errors[fieldName] = `${label} has an invalid value`;
+        continue;
+      }
+
       // If value is not provided and not required, skip further checks
       if (isMissing) {
         sanitizedData[fieldName] = field.defaultValue !== undefined ? field.defaultValue : null;
@@ -92,8 +100,8 @@ const validateCustomerData = async (req, res, next) => {
         case 'number':
         case 'currency': {
           const numVal = Number(value);
-          if (isNaN(numVal)) {
-            errors[fieldName] = `${label} must be a valid number`;
+          if (!Number.isFinite(numVal) || Math.abs(numVal) > 1e10) {
+            errors[fieldName] = `${label} must be a valid number (up to 10,000,000,000)`;
           } else {
             if (valConfig.min !== undefined && valConfig.min !== null && numVal < valConfig.min) {
               errors[fieldName] = `${label} must be at least ${valConfig.min}`;
@@ -208,6 +216,18 @@ const validateCustomerData = async (req, res, next) => {
       }
     }
 
+    // "Referred By" holds a referrer code (it is not part of the stored form, so it is checked here)
+    if (data.referrer !== undefined && data.referrer !== null) {
+      const code = String(data.referrer).trim();
+      if (!code) {
+        sanitizedData.referrer = '';
+      } else if (await Referrer.exists({ code })) {
+        sanitizedData.referrer = code;
+      } else {
+        errors.referrer = 'The selected referrer was not found';
+      }
+    }
+
     if (Object.keys(errors).length > 0) {
       const errorSummary = Object.values(errors).join(', ');
       return res.status(400).json({
@@ -217,10 +237,11 @@ const validateCustomerData = async (req, res, next) => {
       });
     }
 
-    // Preserve any custom or non-form dynamic fields passed in data
-    for (const key of Object.keys(data)) {
-      if (!(key in sanitizedData) && data[key] !== undefined) {
-        sanitizedData[key] = data[key];
+    // Preserve any custom or non-form dynamic fields passed in data (plain values only, under ordinary names)
+    const extras = cleanData(data);
+    for (const key of Object.keys(extras)) {
+      if (!(key in sanitizedData)) {
+        sanitizedData[key] = extras[key];
       }
     }
 

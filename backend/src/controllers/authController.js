@@ -30,6 +30,9 @@ const loginUser = async (req, res) => {
     if (!identifier || !password || typeof password !== 'string') {
       return res.status(400).json({ success: false, message: 'Please provide username/email and password' });
     }
+    if (identifier.length > 100 || password.length > 200) {
+      return res.status(400).json({ success: false, message: 'That username or password is too long.' });
+    }
 
     const ip = req.socket?.remoteAddress || 'unknown';
     const wait = limiter.secondsLocked(ip, identifier);

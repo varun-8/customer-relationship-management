@@ -14,6 +14,11 @@ const Sequence = require('../models/Sequence');
 const Branding = require('../models/Branding');
 const User = require('../models/User');
 const SalesTarget = require('../models/SalesTarget');
+const Referrer = require('../models/Referrer');
+const Commission = require('../models/Commission');
+const Payout = require('../models/Payout');
+const SystemSetting = require('../models/SystemSetting');
+const { SETTINGS_KEY: COMMISSION_SETTINGS_KEY } = require('../utils/commission');
 
 // Default Backup Directory (Configurable by User)
 const DEFAULT_BACKUP_DIR = process.env.VASANTHAM_BACKUP_DIR || path.join(process.env.USERPROFILE || 'C:\\', 'Vasantham_CRM_Backups');
@@ -96,7 +101,7 @@ const enforceRetentionPolicy = (targetDir, maxRetained = MAX_BACKUPS_RETAINED) =
 
 /** Everything needed to rebuild the CRM. Passwords are deliberately left out of backup files. */
 const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())) => {
-  const [rawCustomers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, users, salesTargets] = await Promise.all([
+  const [rawCustomers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, users, salesTargets, referrers, commissions, payouts, commissionSetting] = await Promise.all([
     Customer.find({}).lean(),
     LostSale.find({}).lean(),
     DailyKPI.find({}).lean(),
@@ -105,6 +110,10 @@ const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())
     Branding.find({}).lean(),
     User.find({}, '-password -passwordVersion').lean(),
     SalesTarget.find({}).lean(),
+    Referrer.find({}).lean(),
+    Commission.find({}).lean(),
+    Payout.find({}).lean(),
+    SystemSetting.findOne({ key: COMMISSION_SETTINGS_KEY }).lean(),
   ]);
 
   const customers = rawCustomers.map((c) => ({ ...c, data: c.data instanceof Map ? Object.fromEntries(c.data) : c.data || {} }));
@@ -122,8 +131,11 @@ const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())
       customerForms: customerForms.length,
       salesTargets: salesTargets.length,
       users: users.length,
+      referrers: referrers.length,
+      commissions: commissions.length,
+      payouts: payouts.length,
     },
-    data: { customers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, salesTargets, users },
+    data: { customers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, salesTargets, users, referrers, commissions, payouts, commissionSettings: commissionSetting?.value || null },
   };
 };
 
@@ -496,6 +508,58 @@ exports.restoreBackup = async (req, res) => {
       restoredKpis = kpiOps.length;
     }
 
+    // 8b. Referrers, their commission and payments (commission is matched to customers by customer ID,
+    //     because customer records get new internal ids when restored into an empty database)
+    const restoredReferral = { referrers: 0, commissions: 0, payouts: 0 };
+    for (const r of Array.isArray(sourceData.referrers) ? sourceData.referrers : []) {
+      if (!r || !r.code || !r.phoneKey) continue;
+      const copy = { ...r };
+      delete copy._id;
+      delete copy.__v;
+      try {
+        await Referrer.findOneAndUpdate({ code: copy.code }, { $set: copy }, { upsert: true });
+        restoredReferral.referrers += 1;
+      } catch (e) {
+        console.warn('[Restore] Skipped referrer', copy.code, e.message);
+      }
+    }
+    if (restoredReferral.referrers > 0) {
+      const max = (await Referrer.find({}, 'code').lean()).reduce((m, r) => Math.max(m, parseInt((String(r.code).match(/\d+/) || ['0'])[0], 10)), 0);
+      await Sequence.updateOne({ key: 'referrer_id' }, { $max: { currentValue: max }, $setOnInsert: { prefix: 'REF-', padding: 4, startValue: 1, step: 1, description: 'Referrer code counter' } }, { upsert: true });
+    }
+    for (const c of Array.isArray(sourceData.commissions) ? sourceData.commissions : []) {
+      if (!c || !c.customerId || !c.referrerCode) continue;
+      // a deleted customer's cancelled commission keeps its original link, so its history is not lost
+      const customer = await Customer.findOne({ customerId: c.customerId }).select('_id').lean();
+      const ref = customer ? customer._id : c.customerRef;
+      if (!ref) continue;
+      const copy = { ...c, customerRef: ref };
+      delete copy._id;
+      delete copy.__v;
+      try {
+        await Commission.findOneAndUpdate({ customerRef: ref }, { $set: copy }, { upsert: true });
+        restoredReferral.commissions += 1;
+      } catch (e) {
+        console.warn('[Restore] Skipped commission', c.customerId, e.message);
+      }
+    }
+    for (const p of Array.isArray(sourceData.payouts) ? sourceData.payouts : []) {
+      if (!p || !p._id || !p.referrerCode) continue;
+      const copy = { ...p };
+      const id = copy._id;
+      delete copy._id;
+      delete copy.__v;
+      try {
+        await Payout.findOneAndUpdate({ _id: id }, { $set: copy }, { upsert: true });
+        restoredReferral.payouts += 1;
+      } catch (e) {
+        console.warn('[Restore] Skipped payout', id, e.message);
+      }
+    }
+    if (sourceData.commissionSettings && typeof sourceData.commissionSettings === 'object') {
+      await SystemSetting.findOneAndUpdate({ key: COMMISSION_SETTINGS_KEY }, { $set: { value: sourceData.commissionSettings } }, { upsert: true });
+    }
+
     // 9. Recreate staff accounts that are missing. Backups hold no passwords, so they come back switched off with a
     //    random password: the owner sets a new one and activates them. Existing accounts are never changed, and a
     //    backup file can never create an owner.
@@ -527,6 +591,7 @@ exports.restoreBackup = async (req, res) => {
         forms: restoredForms,
         salesTargets: restoredTargets,
         branding: restoredBranding,
+        ...restoredReferral,
       },
     });
   } catch (error) {

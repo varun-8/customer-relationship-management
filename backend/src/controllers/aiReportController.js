@@ -81,11 +81,11 @@ async function fetchPeriodDataset(reportType, period) {
   const [kpiRecords, lostSaleRecords, customerDocs, salesTargetDocs, prevKpiRecords, prevLostSaleRecords] =
     await Promise.all([
       DailyKPI.find({ dateString: { $regex: dateRegex } }).lean(),
-      LostSale.find({ dateString: { $regex: dateRegex } }).lean(),
+      LostSale.find({ dateString: { $regex: dateRegex }, status: { $ne: 'win_back' } }).lean(),
       Customer.find({}).select('customerId data status createdAt').lean(),
       SalesTarget.find({ month: reportType === 'monthly' ? period : { $regex: dateRegex } }).lean(),
       prevRegex ? DailyKPI.find({ dateString: { $regex: prevRegex } }).select('salesValue ordersCount walkins').lean() : Promise.resolve([]),
-      prevRegex ? LostSale.find({ dateString: { $regex: prevRegex } }).select('quoteValue').lean() : Promise.resolve([]),
+      prevRegex ? LostSale.find({ dateString: { $regex: prevRegex }, status: { $ne: 'win_back' } }).select('quoteValue').lean() : Promise.resolve([]),
     ]);
 
   // Filter customers strictly matching the selected period (by entryDate or createdAt)

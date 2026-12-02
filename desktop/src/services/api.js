@@ -295,6 +295,55 @@ export const api = {
   },
 
   // Lost Sales
+  // ---- Referrers & commission ----
+  async getReferrerOptions() {
+    return request('/referrers/options');
+  },
+  async getReferrers(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return request(`/referrers${query ? `?${query}` : ''}`);
+  },
+  async getReferrer(code) {
+    return request(`/referrers/${encodeURIComponent(code)}`);
+  },
+  async createReferrer(body) {
+    return request('/referrers', { method: 'POST', body: JSON.stringify(body) });
+  },
+  async updateReferrer(code, body) {
+    return request(`/referrers/${encodeURIComponent(code)}`, { method: 'PUT', body: JSON.stringify(body) });
+  },
+  async getReferrerSummary() {
+    return request('/referrers/summary');
+  },
+  async getUnassignedReferralLeads() {
+    return request('/referrers/unassigned-leads');
+  },
+  async getCommissions(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return request(`/referrers/commissions${query ? `?${query}` : ''}`);
+  },
+  async approveCommissions(body) {
+    return request('/referrers/commissions/approve', { method: 'POST', body: JSON.stringify(body) });
+  },
+  async unapproveCommission(id, note = '') {
+    return request(`/referrers/commissions/${id}/unapprove`, { method: 'POST', body: JSON.stringify({ note }) });
+  },
+  async setCommissionAmount(id, body) {
+    return request(`/referrers/commissions/${id}/amount`, { method: 'PUT', body: JSON.stringify(body) });
+  },
+  async createReferrerPayout(code, body) {
+    return request(`/referrers/${encodeURIComponent(code)}/payouts`, { method: 'POST', body: JSON.stringify(body) });
+  },
+  async voidReferrerPayout(id, reason) {
+    return request(`/referrers/payouts/${id}/void`, { method: 'POST', body: JSON.stringify({ reason }) });
+  },
+  async getCommissionSettings() {
+    return request('/referrers/settings');
+  },
+  async updateCommissionSettings(body) {
+    return request('/referrers/settings', { method: 'PUT', body: JSON.stringify(body) });
+  },
+
   async getLostSales(params = {}) {
     const query = new URLSearchParams(params).toString();
     return request(`/lost-sales${query ? `?${query}` : ''}`);
