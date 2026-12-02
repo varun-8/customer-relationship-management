@@ -22,6 +22,7 @@ import { ReferrerQuickAdd } from '../referrers/ReferrerQuickAdd';
 import { useCustomer } from '../../context/CustomerContext';
 import { api } from '../../services/api';
 import { LostSaleModal } from '../lost-sales/LostSaleModal';
+import './customerForm.css';
 
 const STANDARD_MOBILE_FIELDS = [
   // Section 1: Contact & Profile
@@ -464,463 +465,215 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
   const currentSectionIndex = activeSections.findIndex((s) => s.id === activeTab);
   const currentSection = activeSections[currentSectionIndex] || activeSections[0];
 
+  // How much of the mandatory part is done (shown on the left rail)
+  const requiredFields = activeFields.filter((f) => f.required && f.type !== 'auto_number');
+  const isFilled = (f) => {
+    const v = formData[f.name];
+    return !(v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0));
+  };
+  const requiredDone = requiredFields.filter(isFilled).length;
+  const goStep = (offset) => {
+    const next = activeSections[currentSectionIndex + offset];
+    if (next) setActiveTab(next.id);
+  };
+  const showAll = activeTab === 'all';
+  const isLastStep = showAll || currentSectionIndex >= activeSections.length - 1;
+  const recordId = isEdit ? customer.customerId : (sequenceConfig?.nextPreview || 'CUS-AUTO');
+
+  const renderFields = (names) => (
+    <div className="form-grid cf-grid">
+      {getFieldsForSection(names).map((field) => (
+        <FieldCell
+          key={field.id}
+          field={field}
+          value={formData[field.name]}
+          onChange={handleFieldChange}
+          error={errors[field.name]}
+        />
+      ))}
+    </div>
+  );
+
+  const remarksBox = (
+    <div className="form-group cf-remarks">
+      <label className="form-label">Internal Showroom Remarks & Special Delivery Notes</label>
+      <textarea
+        className="form-textarea"
+        placeholder="Add any internal showroom instructions, delivery terms, or quotation notes..."
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        rows={3}
+      />
+    </div>
+  );
+
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        backgroundColor: 'rgba(15, 23, 42, 0.75)',
-        backdropFilter: 'blur(6px)',
-        WebkitBackdropFilter: 'blur(6px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 99999,
-        padding: '20px',
-        margin: 0,
-      }}
-    >
-      <div
-        className="modal-card"
-        style={{
-          maxWidth: '1040px',
-          width: '92vw',
-          maxHeight: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRadius: '16px',
-          overflow: 'hidden',
-          boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.35)',
-          background: '#FFFFFF',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modern Header */}
-        <div
-          style={{
-            background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
-            padding: '20px 28px',
-            color: '#FFFFFF',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <div
-              style={{
-                width: '46px',
-                height: '46px',
-                borderRadius: '12px',
-                background: isEdit ? 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)' : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-                color: '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: isEdit ? '0 8px 16px rgba(37, 99, 235, 0.35)' : '0 8px 16px rgba(5, 150, 105, 0.35)',
-              }}
-            >
-              {isEdit ? <Edit3 size={22} /> : <UserPlus size={22} />}
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card cf-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        {/* ---------- left rail: who / where am I / how far along ---------- */}
+        <aside className="cf-rail">
+          <div className="cf-rail-head">
+            <div className={`cf-badge ${isEdit ? 'is-edit' : 'is-new'}`}>
+              {isEdit ? <Edit3 size={20} /> : <UserPlus size={20} />}
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <h2 style={{ fontSize: '18px', fontWeight: '800', margin: 0, letterSpacing: '-0.01em', color: '#FFFFFF' }}>
-                  {isEdit ? `Edit Customer Profile` : 'Register New Showroom Customer'}
-                </h2>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    background: 'rgba(255, 255, 255, 0.12)',
-                    padding: '2px 8px',
-                    borderRadius: '6px',
-                    fontFamily: 'monospace',
-                    fontSize: '12px',
-                    fontWeight: '700',
-                    color: '#93C5FD',
-                  }}
-                >
-                  <Hash size={11} />
-                  <span>{isEdit ? customer.customerId : (sequenceConfig?.nextPreview || 'CUS-AUTO')}</span>
-                </span>
-              </div>
-              <p style={{ fontSize: '12.5px', color: '#94A3B8', margin: '3px 0 0' }}>
-                {isEdit
-                  ? 'Update customer details, material specs, and quotation dynamically.'
-                  : 'Quickly record client requirements, tile budgets, and follow-up timeline.'}
-              </p>
+            <div className="cf-rail-title">{isEdit ? 'Edit customer' : 'New customer'}</div>
+            <div className="cf-rail-id">
+              <Hash size={12} />
+              <span>{recordId}</span>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              color: '#94A3B8',
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '6px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Section Step Chips & Progress Line */}
-        <div style={{ background: '#FFFFFF', borderBottom: '1px solid var(--border-default)' }}>
-          {/* Progress Line */}
-          <div style={{ height: '3px', background: '#F1F5F9', width: '100%' }}>
-            <div
-              style={{
-                height: '100%',
-                background: '#2563EB',
-                width: activeTab === 'all' ? '100%' : `${((currentSectionIndex + 1) / activeSections.length) * 100}%`,
-                transition: 'width 0.3s ease',
-              }}
-            />
-          </div>
-
-          {/* Tab Buttons */}
-          <div style={{ display: 'flex', gap: '8px', padding: '12px 28px', overflowX: 'auto' }}>
+          <nav className="cf-steps" aria-label="Form sections">
             {activeSections.map((sec, idx) => {
               const Icon = sec.icon;
               const isSelected = activeTab === sec.id;
-              const secFields = getFieldsForSection(sec.fieldNames);
-              const hasError = secFields.some((f) => errors[f.name]);
-              const isCompleted = idx < currentSectionIndex;
-
+              const hasError = getFieldsForSection(sec.fieldNames).some((f) => errors[f.name]);
+              const isDone = !showAll && idx < currentSectionIndex;
               return (
                 <button
                   key={sec.id}
                   type="button"
                   onClick={() => setActiveTab(sec.id)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '8px 16px',
-                    borderRadius: '8px',
-                    background: isSelected ? '#EFF6FF' : isCompleted ? '#F0FDF4' : '#F8FAFC',
-                    color: isSelected ? '#2563EB' : isCompleted ? '#15803D' : '#475569',
-                    border: `1.5px solid ${isSelected ? '#93C5FD' : isCompleted ? '#BBF7D0' : '#E2E8F0'}`,
-                    fontSize: '12.5px',
-                    fontWeight: isSelected ? '800' : '600',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                    whiteSpace: 'nowrap',
-                  }}
+                  className={`cf-step${isSelected ? ' is-active' : ''}${isDone ? ' is-done' : ''}${hasError ? ' has-error' : ''}`}
                 >
-                  <Icon size={14} color={isSelected ? '#2563EB' : isCompleted ? '#16A34A' : '#64748B'} />
-                  <span>{sec.shortTitle}</span>
-                  {hasError ? (
-                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#EF4444' }} />
-                  ) : isCompleted ? (
-                    <Check size={12} color="#16A34A" />
-                  ) : null}
+                  <span className="cf-step-dot">
+                    {hasError ? <AlertCircle size={15} /> : isDone ? <Check size={15} /> : <Icon size={15} />}
+                  </span>
+                  <span className="cf-step-text">
+                    <span className="cf-step-title">{sec.shortTitle}</span>
+                    <span className="cf-step-sub">{getFieldsForSection(sec.fieldNames).length} fields</span>
+                  </span>
                 </button>
               );
             })}
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '8px 16px',
-                borderRadius: '8px',
-                background: activeTab === 'all' ? '#EFF6FF' : '#F8FAFC',
-                color: activeTab === 'all' ? '#2563EB' : '#475569',
-                border: `1.5px solid ${activeTab === 'all' ? '#93C5FD' : '#E2E8F0'}`,
-                fontSize: '12.5px',
-                fontWeight: activeTab === 'all' ? '800' : '600',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <LayoutGrid size={14} />
-              <span>View All Fields</span>
+            <button type="button" onClick={() => setActiveTab('all')} className={`cf-step cf-step-all${showAll ? ' is-active' : ''}`}>
+              <span className="cf-step-dot"><LayoutGrid size={15} /></span>
+              <span className="cf-step-text">
+                <span className="cf-step-title">View all fields</span>
+                <span className="cf-step-sub">One long page</span>
+              </span>
             </button>
-          </div>
-        </div>
+          </nav>
 
-        {/* Modal Body */}
-        <div style={{ padding: '22px 28px', overflowY: 'auto', flex: 1, backgroundColor: '#F8FAFC' }}>
-          {generalError && (
-            <div
-              style={{
-                padding: '10px 14px',
-                borderRadius: '8px',
-                background: '#FFF1F2',
-                border: '1px solid #FECDD3',
-                color: '#E11D48',
-                fontSize: '13px',
-                fontWeight: '600',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                marginBottom: '16px',
-              }}
-            >
-              <AlertCircle size={16} />
-              <span>{generalError}</span>
+          <div className="cf-progress">
+            <div className="cf-progress-row">
+              <span>Required details</span>
+              <strong>{requiredDone} / {requiredFields.length}</strong>
             </div>
-          )}
+            <div className="cf-progress-bar">
+              <span style={{ width: `${requiredFields.length ? (requiredDone / requiredFields.length) * 100 : 100}%` }} />
+            </div>
+          </div>
+        </aside>
 
-          <form id="customer-form-modal" onSubmit={handleSubmit}>
-            {/* If Single Section Active: Render Section Card */}
-            {activeTab !== 'all' ? (
-              <div
-                style={{
-                  background: '#FFFFFF',
-                  borderRadius: '14px',
-                  border: '1px solid #E2E8F0',
-                  boxShadow: '0 1px 3px rgba(15, 23, 42, 0.03)',
-                  padding: '22px 24px',
-                }}
-              >
-                {/* Active Section Banner */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '14px', marginBottom: '18px', borderBottom: '1px solid #F1F5F9' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ width: '34px', height: '34px', borderRadius: '8px', background: '#EFF6FF', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <currentSection.icon size={17} />
-                    </div>
-                    <div>
-                      <h3 style={{ fontSize: '14.5px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
-                        {currentSection.title}
-                      </h3>
-                      <p style={{ fontSize: '12px', color: '#64748B', margin: '2px 0 0' }}>
-                        {currentSection.description}
-                      </p>
-                    </div>
-                  </div>
+        {/* ---------- main panel ---------- */}
+        <section className="cf-main">
+          <header className="cf-main-head">
+            <div className="cf-main-title">
+              <h2>{showAll ? 'All customer details' : currentSection.title.replace(/^\d+\.\s*/, '')}</h2>
+              <p>
+                {showAll
+                  ? 'Every section on one page.'
+                  : currentSection.description}
+              </p>
+            </div>
+            {!showAll && <span className="cf-step-count">Step {currentSectionIndex + 1} of {activeSections.length}</span>}
+            <button type="button" onClick={onClose} className="cf-close" aria-label="Close">
+              <X size={18} />
+            </button>
+          </header>
 
-                  <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#2563EB', background: '#EFF6FF', padding: '3px 9px', borderRadius: '6px' }}>
-                    Step {currentSectionIndex + 1} of {activeSections.length}
+          <div className="cf-body">
+            {generalError && (
+              <div className="cf-alert is-error" role="alert">
+                <AlertCircle size={16} />
+                <span>{generalError}</span>
+              </div>
+            )}
+
+            {existingCustomer && (
+              <div className="cf-alert is-warn">
+                <Sparkles size={16} />
+                <div className="cf-alert-text">
+                  <strong>
+                    Existing customer found: {existingCustomer.customerName} (#{existingCustomer.customerId})
+                  </strong>
+                  <span>
+                    {existingCustomer.customerType} · {existingCustomer.location || 'Showroom'} · {existingCustomer.pastOrdersCount} past orders
                   </span>
                 </div>
-
-                {/* Real-time Existing Customer Auto-Detection Banner */}
-                {existingCustomer && (
-                  <div
-                    style={{
-                      marginBottom: '16px',
-                      padding: '12px 14px',
-                      background: 'linear-gradient(135deg, #FFFBEB, #FEF3C7)',
-                      border: '1.5px solid #FDE68A',
-                      borderRadius: '10px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '12px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#F59E0B', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Sparkles size={16} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '13px', fontWeight: '800', color: '#92400E' }}>
-                          🔄 Existing Customer Found: <span style={{ textDecoration: 'underline' }}>{existingCustomer.customerName}</span> (#{existingCustomer.customerId})
-                        </div>
-                        <div style={{ fontSize: '11.5px', color: '#B45309', marginTop: '2px' }}>
-                          Type: {existingCustomer.customerType} • Location: {existingCustomer.location || 'Showroom'} • Past Orders: {existingCustomer.pastOrdersCount}
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFormData((prev) => ({
-                          ...prev,
-                          customerName: existingCustomer.customerName || prev.customerName,
-                          customerType: existingCustomer.customerType || prev.customerType,
-                          location: existingCustomer.location || prev.location,
-                          leadSource: 'Existing Customer',
-                          salesperson: existingCustomer.salesperson || prev.salesperson,
-                          isRepeatCustomer: true,
-                        }));
-                      }}
-                      style={{
-                        padding: '6px 14px',
-                        background: '#D97706',
-                        color: '#FFFFFF',
-                        fontWeight: '800',
-                        fontSize: '12px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                        boxShadow: '0 2px 4px rgba(217, 119, 6, 0.25)',
-                      }}
-                    >
-                      ⚡ Auto-fill Profile
-                    </button>
-                  </div>
-                )}
-
-                {/* Multi-Column Responsive Form Fields */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px 18px' }}>
-                  {getFieldsForSection(currentSection.fieldNames).map((field) => (
-                    <FieldCell
-                      key={field.id}
-                      field={field}
-                      value={formData[field.name]}
-                      onChange={handleFieldChange}
-                      error={errors[field.name]}
-                    />
-                  ))}
-                </div>
+                <button
+                  type="button"
+                  className="cf-alert-btn"
+                  onClick={() => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      customerName: existingCustomer.customerName || prev.customerName,
+                      customerType: existingCustomer.customerType || prev.customerType,
+                      location: existingCustomer.location || prev.location,
+                      leadSource: 'Existing Customer',
+                      salesperson: existingCustomer.salesperson || prev.salesperson,
+                      isRepeatCustomer: true,
+                    }));
+                  }}
+                >
+                  Auto-fill profile
+                </button>
               </div>
-            ) : (
-              /* If "All Fields" Active: Render Grouped Sections */
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                {activeSections.map((sec) => {
-                  const secFields = getFieldsForSection(sec.fieldNames);
-                  if (secFields.length === 0) return null;
+            )}
+
+            <form id="customer-form-modal" onSubmit={handleSubmit} noValidate>
+              {!showAll ? (
+                <>
+                  {renderFields(currentSection.fieldNames)}
+                  {activeTab === 'followup' && remarksBox}
+                </>
+              ) : (
+                activeSections.map((sec) => {
+                  if (getFieldsForSection(sec.fieldNames).length === 0) return null;
                   const Icon = sec.icon;
-
                   return (
-                    <div
-                      key={sec.id}
-                      style={{
-                        background: '#FFFFFF',
-                        borderRadius: '14px',
-                        border: '1px solid #E2E8F0',
-                        boxShadow: '0 1px 3px rgba(15, 23, 42, 0.03)',
-                        padding: '20px 22px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '10px', marginBottom: '16px', borderBottom: '1px solid #F1F5F9' }}>
-                        <Icon size={16} color="#2563EB" />
-                        <h3 style={{ fontSize: '14px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
-                          {sec.title}
-                        </h3>
+                    <div key={sec.id} className="cf-group">
+                      <div className="cf-group-head">
+                        <span className="cf-group-icon"><Icon size={15} /></span>
+                        <h3>{sec.title.replace(/^\d+\.\s*/, '')}</h3>
                       </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px 18px' }}>
-                        {secFields.map((field) => (
-                          <FieldCell
-                            key={field.id}
-                            field={field}
-                            value={formData[field.name]}
-                            onChange={handleFieldChange}
-                            error={errors[field.name]}
-                          />
-                        ))}
-                      </div>
+                      {renderFields(sec.fieldNames)}
                     </div>
                   );
-                })}
-              </div>
-            )}
-
-
-            {/* General Internal Remarks */}
-            {(activeTab === 'followup' || activeTab === 'all') && (
-              <div style={{ marginTop: '16px', background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '20px 22px' }}>
-                <label className="form-label" style={{ marginBottom: '6px' }}>
-                  Internal Showroom Remarks & Special Delivery Notes:
-                </label>
-                <textarea
-                  className="form-textarea"
-                  placeholder="Add any internal showroom instructions, delivery terms, or quotation notes..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={2}
-                />
-              </div>
-            )}
-          </form>
-        </div>
-
-        {/* Modal Footer with Step Navigation */}
-        <div
-          style={{
-            padding: '16px 28px',
-            borderTop: '1px solid var(--border-default)',
-            background: '#FFFFFF',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          {/* Step Back button */}
-          <div>
-            {activeTab !== 'contact' && activeTab !== 'all' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const idx = activeSections.findIndex((s) => s.id === activeTab);
-                  if (idx > 0) setActiveTab(activeSections[idx - 1].id);
-                }}
-                className="btn btn-secondary"
-                style={{ padding: '8px 16px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', borderRadius: '8px' }}
-              >
-                <ChevronLeft size={16} />
-                <span>Previous Section</span>
-              </button>
-            ) : null}
+                })
+              )}
+              {showAll && remarksBox}
+            </form>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn btn-secondary"
-              disabled={submitting}
-              style={{ padding: '8px 16px', fontSize: '13px', borderRadius: '8px' }}
-            >
-              Cancel
-            </button>
-
-            {/* Next Section or Final Submit */}
-            {currentSectionIndex < activeSections.length - 1 && activeTab !== 'all' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const idx = activeSections.findIndex((s) => s.id === activeTab);
-                  if (idx < activeSections.length - 1) setActiveTab(activeSections[idx + 1].id);
-                }}
-                className="btn btn-primary"
-                style={{ padding: '8px 18px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', borderRadius: '8px', fontWeight: '700' }}
-              >
-                <span>Next: {activeSections[currentSectionIndex + 1]?.shortTitle}</span>
-                <ChevronRight size={16} />
+          <footer className="cf-foot">
+            <div>
+              {!showAll && currentSectionIndex > 0 ? (
+                <button type="button" onClick={() => goStep(-1)} className="btn btn-secondary">
+                  <ChevronLeft size={16} />
+                  <span>Back</span>
+                </button>
+              ) : null}
+            </div>
+            <div className="cf-foot-actions">
+              <button type="button" onClick={onClose} className="btn btn-secondary" disabled={submitting}>
+                Cancel
               </button>
-            ) : (
-              <button
-                type="submit"
-                form="customer-form-modal"
-                className="btn btn-primary"
-                disabled={submitting}
-                style={{ padding: '8px 22px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '800', borderRadius: '8px' }}
-              >
-                <Check size={16} />
-                <span>
-                  {submitting
-                    ? 'Saving Profile...'
-                    : isEdit
-                    ? 'Save Customer Profile'
-                    : 'Register Customer Profile'}
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
+              {!isLastStep ? (
+                <button type="button" onClick={() => goStep(1)} className="btn btn-primary">
+                  <span>Next: {activeSections[currentSectionIndex + 1]?.shortTitle}</span>
+                  <ChevronRight size={16} />
+                </button>
+              ) : (
+                <button type="submit" form="customer-form-modal" className="btn btn-primary" disabled={submitting}>
+                  <Check size={16} />
+                  <span>{submitting ? 'Saving...' : isEdit ? 'Save customer' : 'Register customer'}</span>
+                </button>
+              )}
+            </div>
+          </footer>
+        </section>
       </div>
 
       {pendingLostCustomer && (
