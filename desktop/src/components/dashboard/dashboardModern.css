@@ -137,3 +137,71 @@
 /* Plain (tone-down) mode: flat and quiet */
 .is-tone-down .mx-card, .is-tone-down .mx-panel { box-shadow: none; border-radius: 10px; }
 .is-tone-down .mx-card-hero { background: #0F172A; }
+
+/* ==========================================================================
+   KPI cards v2: headline number only, adaptive to the width of the content area
+   ========================================================================== */
+.mx-kpis-wrap { container-type: inline-size; container-name: kpis; }
+.mx-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+
+.mx-card {
+  --mx-accent: #2563EB;
+  position: relative; overflow: hidden; gap: 0; padding: 20px 20px 18px; border-radius: 20px;
+  background: #FFFFFF; border: 1px solid #E6EBF2; color: #0F172A;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -18px rgba(15, 23, 42, 0.25);
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.mx-card::before {
+  content: ''; position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: linear-gradient(90deg, var(--mx-accent), color-mix(in srgb, var(--mx-accent) 35%, white));
+  opacity: 0.9;
+}
+.mx-card::after {
+  content: ''; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--mx-accent) 11%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.mx-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--mx-accent) 35%, #E6EBF2); box-shadow: 0 18px 36px -18px color-mix(in srgb, var(--mx-accent) 45%, transparent), 0 2px 6px rgba(15, 23, 42, 0.05); }
+.mx-card:active { transform: translateY(-1px) scale(0.99); transition-duration: 0.08s; }
+.mx-card .dd-open-hint { display: none; }
+
+.mx-go {
+  position: absolute; top: 16px; right: 16px; z-index: 1; width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: #94A3B8; background: #F1F5F9;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+.mx-card:hover .mx-go { background: var(--mx-accent); color: #FFFFFF; transform: translateX(2px); }
+
+.mx-card-head { gap: 10px; padding-right: 40px; margin-bottom: 18px; }
+.mx-chip { width: 34px; height: 34px; border-radius: 11px; }
+.mx-label { font-size: 12.5px; font-weight: 700; letter-spacing: 0.01em; text-transform: none; color: #475569; }
+
+.mx-value {
+  font-family: var(--font-heading); font-size: clamp(30px, 4.2cqi, 38px); font-weight: 800; letter-spacing: -0.035em; line-height: 1;
+  color: #0F172A; font-variant-numeric: tabular-nums;
+}
+.mx-unit { font-size: 0.42em; font-weight: 700; letter-spacing: 0; color: #64748B; margin-left: 2px; }
+.mx-sub { margin-top: 8px; min-height: 24px; gap: 8px; font-size: 13px; font-weight: 500; color: #64748B; }
+.mx-sub .dd-delta { font-size: 11.5px; }
+
+.mx-progress { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.mx-progress b { font-size: 13px; font-weight: 800; min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+.mx-meter { flex: 1; height: 8px; border-radius: 999px; background: #EEF2F7; }
+.mx-meter > i { background: #0F172A; opacity: 0.55; top: -3px; bottom: -3px; }
+.mx-meter-split { display: flex; overflow: hidden; }
+.mx-meter-split > div { height: 100%; transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.mx-foot { margin-top: 12px; padding-top: 12px; border-top: 1px solid #F1F5F9; font-size: 12.5px; color: #64748B; line-height: 1.4; }
+.mx-foot b { color: var(--mx-accent); font-weight: 800; }
+
+.mx-steps { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: #F8FAFC; border: 1px solid #EEF2F7; color: #CBD5E1; }
+.mx-steps div { display: grid; gap: 1px; text-align: center; min-width: 0; }
+.mx-steps b { font-size: 18px; font-weight: 800; color: #0F172A; font-variant-numeric: tabular-nums; }
+.mx-steps span { font-size: 11px; font-weight: 600; color: #64748B; }
+
+@container kpis (max-width: 1060px) { .mx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container kpis (max-width: 540px) { .mx-kpis { grid-template-columns: minmax(0, 1fr); gap: 12px; } .mx-card { padding: 18px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-card, .mx-go { transition: none; }
+  .mx-card:hover { transform: none; }
+}

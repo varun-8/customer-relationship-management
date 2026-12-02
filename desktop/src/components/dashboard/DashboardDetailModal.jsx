@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -555,7 +555,17 @@ const ACTIONS = {
   pipeline: { view: 'deals', label: 'View open deals' },
 };
 
-export const DashboardDetailModal = ({ kind, onKindChange, metrics, onClose, onViewAll }) => {
+export const DashboardDetailModal = ({ kind, onKindChange, metrics, onClose: onCloseNow, onViewAll }) => {
+  // Play the exit animation before the parent unmounts the dialog
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef(null);
+  const onClose = useCallback(() => {
+    if (closeTimer.current) return;
+    setClosing(true);
+    closeTimer.current = setTimeout(onCloseNow, 180);
+  }, [onCloseNow]);
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -582,7 +592,7 @@ export const DashboardDetailModal = ({ kind, onKindChange, metrics, onClose, onV
   }, [metrics, section.id]);
 
   return createPortal(
-    <div className="dd-backdrop" onClick={onClose} role="presentation">
+    <div className={`dd-backdrop${closing ? ' is-closing' : ''}`} onClick={onClose} role="presentation">
       <div className="dd-modal" role="dialog" aria-modal="true" aria-label={`${section.label} details`} onClick={(e) => e.stopPropagation()}>
         <header className="dd-head" style={{ '--dd-accent': section.accent }}>
           <div className="dd-head-main">
@@ -594,7 +604,7 @@ export const DashboardDetailModal = ({ kind, onKindChange, metrics, onClose, onV
           </div>
           <div className="dd-head-actions">
             {onViewAll && action ? (
-              <button type="button" className="dd-btn" onClick={() => { onClose(); onViewAll(action.view); }}>
+              <button type="button" className="dd-btn" onClick={() => { onCloseNow(); onViewAll(action.view); }}>
                 {action.label} <ArrowUpRight size={14} />
               </button>
             ) : null}

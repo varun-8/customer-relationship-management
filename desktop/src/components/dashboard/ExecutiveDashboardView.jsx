@@ -18,7 +18,6 @@ import {
   ChevronLeft,
   ChevronRight,
   WifiOff,
-  BarChart3,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { SalesTargetModal } from './SalesTargetModal';
@@ -28,7 +27,7 @@ import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import './dashboardResponsive.css';
 import './dashboardModern.css';
-import { Columns, Delta } from './dashCharts';
+import { Delta } from './dashCharts';
 import { ReferralDashboardCard } from '../referrers/ReferralDashboardCard';
 import { DashboardDetailModal } from './DashboardDetailModal';
 import { YearlyDashboardView, ViewModeToggle } from './YearlyDashboardView';
@@ -429,189 +428,113 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
             </div>
           )}
 
-          {/* KPI cards: each opens its detailed dashboard */}
-          {(() => {
-            const prevM = metrics?.previous || {};
-            const target = safeNum(kpi.salesTarget);
-            const actual = safeNum(kpi.actualSales);
-            const remaining = Math.max(target - actual, 0);
-            const w = safeNum(kpi.totalWalkins);
-            const q = safeNum(kpi.quotations);
-            const o = safeNum(kpi.orders);
-            const top = Math.max(1, w, q, o);
-            const pctOfB = (a, b) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
-            const hot = Math.min(safeNum(kpi.hotPipelineValue), pipelineValue);
-            const hotPct = pipelineValue > 0 ? Math.round((hot / pipelineValue) * 100) : 0;
-            const stages = (metrics?.insights?.pipeline?.byStage || []).slice(0, 4);
-            const overdue = safeNum(kpi.overdueFollowups);
-            const pending = safeNum(kpi.pendingFollowups);
-            const fuTotal = Math.max(1, overdue + pending);
-            return (
-              <div className="mx-kpis">
-                {/* Revenue goal */}
-                <div className="mx-card mx-card-hero" {...detailProps('revenue', 'Revenue goal')}>
-                  <OpenHint />
-                  <div className="mx-card-head">
-                    <span className="mx-chip" style={{ backgroundColor: 'rgba(96,165,250,0.18)', color: '#93C5FD' }}><IndianRupee size={16} /></span>
-                    <span className="mx-label">Revenue goal</span>
-                  </div>
-                  <div className="mx-value" title={`₹${actual.toLocaleString('en-IN')}`}>{inrCompact(actual)}<small> / {inrCompact(target)}</small></div>
-                  <div className="mx-sub">
-                    <span className="mx-badge" style={{ backgroundColor: `${achievementColor}2E`, color: achievementColor === '#64748B' ? '#CBD5E1' : achievementColor }}>
-                      <Zap size={12} /> {achievement}% achieved
-                    </span>
-                    {safeNum(prevM.actualSales) > 0 && <span className="mx-vs"><Delta now={actual} before={prevM.actualSales} /> vs last month</span>}
-                  </div>
-                  <div className="mx-meter">
-                    <div style={{ width: `${Math.min(achievement, 100)}%`, backgroundColor: achievementColor === '#64748B' ? '#94A3B8' : achievementColor }} />
-                    {forecast?.isCurrentMonth && elapsedPct !== null && <i title={`Expected by today: ${Math.round(elapsedPct)}%`} style={{ left: `${Math.min(elapsedPct, 100)}%` }} />}
-                  </div>
-                  <dl className="mx-mini">
-                    <div><dt>Remaining</dt><dd>{inrCompact(remaining)}</dd></div>
-                    {forecast?.isCurrentMonth ? (
-                      <>
-                        <div><dt>Projected</dt><dd>{forecast.daysElapsed >= 3 && actual > 0 ? inrCompact(forecast.projectedSales) : '—'}</dd></div>
-                        <div><dt>Need / day</dt><dd>{remaining > 0 && forecast.daysLeft > 0 ? inrCompact(forecast.requiredDailyRate) : '—'}</dd></div>
-                      </>
-                    ) : (
-                      <>
-                        <div><dt>Orders</dt><dd>{o}</dd></div>
-                        <div><dt>Avg bill</dt><dd>{safeNum(kpi.averageBillValue) > 0 ? inrCompact(kpi.averageBillValue) : '—'}</dd></div>
-                      </>
-                    )}
-                  </dl>
-                </div>
-
-                {/* Funnel */}
-                <div className="mx-card" {...detailProps('funnel', 'Conversion funnel')}>
-                  <OpenHint />
-                  <div className="mx-card-head">
-                    <span className="mx-chip" style={{ backgroundColor: '#EFF6FF', color: '#2563EB' }}><Users size={16} /></span>
-                    <span className="mx-label">Conversion funnel</span>
-                  </div>
-                  <div className="mx-value">{kpi.conversionRate || 0}%<small> walk-in to order</small></div>
-                  <div className="mx-sub">
-                    {safeNum(prevM.conversionRate) > 0 || safeNum(kpi.conversionRate) > 0 ? <span className="mx-vs"><Delta now={kpi.conversionRate} before={prevM.conversionRate} /> vs last month</span> : <span className="mx-vs">No data yet</span>}
-                  </div>
-                  <div className="mx-funnel">
-                    {[
-                      { label: 'Walk-ins', v: w, c: '#2563EB', note: '' },
-                      { label: 'Quotations', v: q, c: '#7C3AED', note: w > 0 ? `${pctOfB(q, w)}%` : '' },
-                      { label: 'Orders won', v: o, c: '#059669', note: q > 0 ? `${pctOfB(o, q)}%` : '' },
-                    ].map((st) => (
-                      <div key={st.label}>
-                        <div className="mx-fr-top"><span>{st.label}</span><b>{st.v}{st.note ? <em>{st.note}</em> : null}</b></div>
-                        <div className="mx-track"><div style={{ width: `${st.v > 0 ? Math.max(4, (st.v / top) * 100) : 0}%`, backgroundColor: st.c }} /></div>
+          {/* KPI cards: the headline number only; click for the detailed dashboard */}
+          <div className="mx-kpis-wrap">
+            {(() => {
+              const prevM = metrics?.previous || {};
+              const target = safeNum(kpi.salesTarget);
+              const actual = safeNum(kpi.actualSales);
+              const remaining = Math.max(target - actual, 0);
+              const w = safeNum(kpi.totalWalkins);
+              const q = safeNum(kpi.quotations);
+              const o = safeNum(kpi.orders);
+              const hot = Math.min(safeNum(kpi.hotPipelineValue), pipelineValue);
+              const hotPct = pipelineValue > 0 ? Math.round((hot / pipelineValue) * 100) : 0;
+              const overdue = safeNum(kpi.overdueFollowups);
+              const pending = safeNum(kpi.pendingFollowups);
+              const fuTotal = Math.max(1, overdue + pending);
+              const Go = () => <span className="mx-go" aria-hidden="true"><ChevronRight size={16} /></span>;
+              const needLine = forecast?.isCurrentMonth && remaining > 0 && forecast.daysLeft > 0
+                ? `Need ${inrCompact(forecast.requiredDailyRate)} a day to hit target`
+                : remaining > 0 ? `${inrCompact(remaining)} to go` : 'Target achieved';
+              return (
+                <div className="mx-kpis">
+                  {/* Revenue goal */}
+                  <div className="mx-card" style={{ '--mx-accent': '#2563EB' }} {...detailProps('revenue', 'Revenue goal')}>
+                    <Go />
+                    <div className="mx-card-head">
+                      <span className="mx-chip" style={{ backgroundColor: '#EFF6FF', color: '#2563EB' }}><IndianRupee size={17} /></span>
+                      <span className="mx-label">Revenue goal</span>
+                    </div>
+                    <div className="mx-value" title={`₹${actual.toLocaleString('en-IN')}`}>{inrCompact(actual)}</div>
+                    <div className="mx-sub">
+                      of {inrCompact(target)} target
+                      {safeNum(prevM.actualSales) > 0 && <Delta now={actual} before={prevM.actualSales} />}
+                    </div>
+                    <div className="mx-progress">
+                      <div className="mx-meter">
+                        <div style={{ width: `${Math.min(achievement, 100)}%`, backgroundColor: achievementColor }} />
+                        {forecast?.isCurrentMonth && elapsedPct !== null && <i title={`Expected by today: ${Math.round(elapsedPct)}%`} style={{ left: `${Math.min(elapsedPct, 100)}%` }} />}
                       </div>
-                    ))}
+                      <b style={{ color: achievementColor }}>{achievement}%</b>
+                    </div>
+                    <div className="mx-foot">{needLine}</div>
                   </div>
-                </div>
 
-                {/* Follow-ups */}
-                <div className="mx-card" {...detailProps('followups', 'Follow-up velocity')}>
-                  <OpenHint />
-                  <div className="mx-card-head">
-                    <span className="mx-chip" style={{ backgroundColor: '#FAF5FF', color: '#7C3AED' }}><PhoneCall size={16} /></span>
-                    <span className="mx-label">Follow-up velocity</span>
+                  {/* Funnel */}
+                  <div className="mx-card" style={{ '--mx-accent': '#7C3AED' }} {...detailProps('funnel', 'Conversion funnel')}>
+                    <Go />
+                    <div className="mx-card-head">
+                      <span className="mx-chip" style={{ backgroundColor: '#F5F3FF', color: '#7C3AED' }}><Users size={17} /></span>
+                      <span className="mx-label">Conversion</span>
+                    </div>
+                    <div className="mx-value">{kpi.conversionRate || 0}<span className="mx-unit">%</span></div>
+                    <div className="mx-sub">
+                      walk-in to order
+                      {(safeNum(prevM.conversionRate) > 0 || safeNum(kpi.conversionRate) > 0) && <Delta now={kpi.conversionRate} before={prevM.conversionRate} />}
+                    </div>
+                    <div className="mx-steps">
+                      <div><b>{w}</b><span>Walk-ins</span></div>
+                      <ChevronRight size={14} />
+                      <div><b>{q}</b><span>Quotes</span></div>
+                      <ChevronRight size={14} />
+                      <div><b>{o}</b><span>Orders</span></div>
+                    </div>
                   </div>
-                  <div className="mx-value" style={{ color: overdue > 0 ? '#DC2626' : '#059669' }}>
-                    {overdue}<small> overdue</small>
-                  </div>
-                  <div className="mx-sub">
-                    <span className="mx-vs">
+
+                  {/* Follow-ups */}
+                  <div className="mx-card" style={{ '--mx-accent': overdue > 0 ? '#DC2626' : '#059669' }} {...detailProps('followups', 'Follow-up velocity')}>
+                    <Go />
+                    <div className="mx-card-head">
+                      <span className="mx-chip" style={{ backgroundColor: overdue > 0 ? '#FEF2F2' : '#ECFDF5', color: overdue > 0 ? '#DC2626' : '#059669' }}><PhoneCall size={17} /></span>
+                      <span className="mx-label">Follow-ups</span>
+                    </div>
+                    <div className="mx-value" style={{ color: overdue > 0 ? '#DC2626' : '#059669' }}>{overdue}<span className="mx-unit"> overdue</span></div>
+                    <div className="mx-sub">{pending} more pending</div>
+                    <div className="mx-progress">
+                      <div className="mx-meter mx-meter-split" aria-hidden="true">
+                        <div style={{ width: `${(overdue / fuTotal) * 100}%`, backgroundColor: '#EF4444' }} />
+                        <div style={{ width: `${(pending / fuTotal) * 100}%`, backgroundColor: '#C4B5FD' }} />
+                      </div>
+                    </div>
+                    <div className="mx-foot">
                       {overdue > 0
-                        ? `${overdue} lead${overdue === 1 ? '' : 's'} need a call now${overdueFollowups.length > 0 && safeNum(overdueFollowups[0].daysOverdue) > 0 ? ` · oldest ${overdueFollowups[0].daysOverdue}d late` : ''}`
-                        : '✓ Every follow-up is on schedule'}
-                    </span>
+                        ? `Oldest is ${safeNum(overdueFollowups[0]?.daysOverdue)} day${safeNum(overdueFollowups[0]?.daysOverdue) === 1 ? '' : 's'} late`
+                        : 'Everything is on schedule'}
+                    </div>
                   </div>
-                  <div className="mx-split" aria-hidden="true">
-                    <div style={{ width: `${(overdue / fuTotal) * 100}%`, backgroundColor: '#EF4444' }} />
-                    <div style={{ width: `${(pending / fuTotal) * 100}%`, backgroundColor: '#A78BFA' }} />
+
+                  {/* Pipeline */}
+                  <div className="mx-card" style={{ '--mx-accent': '#EA580C' }} {...detailProps('pipeline', 'Open pipeline')}>
+                    <Go />
+                    <div className="mx-card-head">
+                      <span className="mx-chip" style={{ backgroundColor: '#FFF7ED', color: '#EA580C' }}><Flame size={17} /></span>
+                      <span className="mx-label">Open pipeline</span>
+                    </div>
+                    <div className="mx-value" title={`₹${pipelineValue.toLocaleString('en-IN')}`}>{inrCompact(pipelineValue)}</div>
+                    <div className="mx-sub">quoted and still open</div>
+                    <div className="mx-progress">
+                      <div className="mx-meter mx-meter-split" aria-hidden="true">
+                        <div style={{ width: `${hotPct}%`, backgroundColor: '#EA580C' }} />
+                        <div style={{ width: `${100 - hotPct}%`, backgroundColor: '#FED7AA' }} />
+                      </div>
+                    </div>
+                    <div className="mx-foot"><b>{inrCompact(hot)}</b> hot · {safeNum(metrics?.insights?.pipeline?.openDeals)} open deals</div>
                   </div>
-                  <dl className="mx-mini mx-mini-2">
-                    <div><dt><i style={{ backgroundColor: '#EF4444' }} />Overdue</dt><dd>{overdue}</dd></div>
-                    <div><dt><i style={{ backgroundColor: '#A78BFA' }} />Pending</dt><dd>{pending}</dd></div>
-                  </dl>
                 </div>
-
-                {/* Pipeline */}
-                <div className="mx-card" {...detailProps('pipeline', 'Open pipeline')}>
-                  <OpenHint />
-                  <div className="mx-card-head">
-                    <span className="mx-chip" style={{ backgroundColor: '#FFF7ED', color: '#EA580C' }}><Flame size={16} /></span>
-                    <span className="mx-label">Open pipeline</span>
-                  </div>
-                  <div className="mx-value" title={`₹${pipelineValue.toLocaleString('en-IN')}`}>{inrCompact(pipelineValue)}<small> quoted, still open</small></div>
-                  <div className="mx-sub"><span className="mx-vs"><b style={{ color: '#EA580C' }}>{inrCompact(hot)}</b> hot ({hotPct}%){safeNum(kpi.averageBillValue) > 0 ? ` · avg bill ${inrCompact(kpi.averageBillValue)}` : ''}</span></div>
-                  <div className="mx-split" aria-hidden="true">
-                    <div style={{ width: `${hotPct}%`, backgroundColor: '#EA580C' }} />
-                    <div style={{ width: `${100 - hotPct}%`, backgroundColor: '#FED7AA' }} />
-                  </div>
-                  {stages.length > 0 ? (
-                    <ul className="mx-stages">
-                      {stages.map((s) => (
-                        <li key={s.status}><span>{s.status}</span><b>{s.count}</b><em>{inrCompact(s.value)}</em></li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mx-empty-line">No open deals right now.</p>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Daily revenue + team leaderboard */}
-          {(() => {
-            const trend = metrics?.dailyTrend || [];
-            const nowD = new Date();
-            const todayKey = `${nowD.getFullYear()}-${pad2(nowD.getMonth() + 1)}-${pad2(nowD.getDate())}`;
-            const hasSales = trend.some((d) => safeNum(d.sales) > 0);
-            const ranked = [...salespersonPerformance].filter((s) => safeNum(s.sales) > 0).sort((a, b) => b.sales - a.sales).slice(0, 5);
-            const maxSales = Math.max(1, ...ranked.map((s) => safeNum(s.sales)));
-            return (
-              <div className="mx-row2">
-                <section className="mx-panel">
-                  <header className="mx-panel-head">
-                    <div><h4><BarChart3 size={16} /> Daily revenue</h4><p>Sales billed each day of {selectedMonth}</p></div>
-                    {metrics?.insights?.revenue?.bestDay && (
-                      <span className="mx-tag mx-tag-green">Best day {shortDate(metrics.insights.revenue.bestDay.date)} · {inrCompact(metrics.insights.revenue.bestDay.sales)}</span>
-                    )}
-                  </header>
-                  {hasSales ? (
-                    <Columns
-                      data={trend.map((d) => ({ label: String(Number(d.date.slice(8, 10))), value: safeNum(d.sales), color: d.date === todayKey ? '#F59E0B' : '#2563EB' }))}
-                      height={190}
-                      labelEvery={Math.ceil(trend.length / 12)}
-                    />
-                  ) : (
-                    <p className="mx-empty">No sales billed yet this month. Daily bars appear as orders are recorded.</p>
-                  )}
-                </section>
-
-                <section className="mx-panel">
-                  <header className="mx-panel-head">
-                    <div><h4><Award size={16} /> Top performers</h4><p>Revenue billed this month</p></div>
-                  </header>
-                  {ranked.length > 0 ? (
-                    <ol className="mx-board">
-                      {ranked.map((s, i) => (
-                        <li key={s.staff}>
-                          <span className={`mx-rank mx-rank-${i + 1}`}>{i + 1}</span>
-                          <div>
-                            <div className="mx-board-top"><strong>{s.staff}</strong><b>{inrCompact(s.sales)}</b></div>
-                            <div className="mx-track"><div style={{ width: `${(safeNum(s.sales) / maxSales) * 100}%`, backgroundColor: i === 0 ? '#059669' : '#93C5FD' }} /></div>
-                          </div>
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="mx-empty">No sales recorded against staff yet.</p>
-                  )}
-                </section>
-              </div>
-            );
-          })()}
+              );
+            })()}
+          </div>
 
           {/* Referrers: what is waiting for approval and what is owed (hidden when not used or not allowed) */}
           <ReferralDashboardCard onOpen={onViewAll ? () => onViewAll('referrers') : undefined} />

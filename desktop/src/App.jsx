@@ -29,6 +29,9 @@ const EmployeeManagementView = lazy(() => import('./components/employees/Employe
 const MobilePairingView = lazy(() => import('./components/mobile-pairing/MobilePairingView').then((m) => ({ default: m.MobilePairingView })));
 const ReferrersView = lazy(() => import('./components/referrers/ReferrersView').then((m) => ({ default: m.ReferrersView })));
 const ReportsView = lazy(() => import('./components/reports/ReportsView').then((m) => ({ default: m.ReportsView })));
+// The "change your password" banner is switched off; set to true to show it again.
+const SHOW_DEFAULT_PASSWORD_WARNING = false;
+
 const AiReportPromptModal = lazy(() => import('./components/reports/AiReportPromptModal').then((m) => ({ default: m.AiReportPromptModal })));
 const AiLostSalesReportModal = lazy(() => import('./components/lost-sales/AiLostSalesReportModal').then((m) => ({ default: m.AiLostSalesReportModal })));
 const CustomerFormModal = lazy(() => import('./components/customer-crm/CustomerFormModal').then((m) => ({ default: m.CustomerFormModal })));
@@ -337,7 +340,7 @@ const MainAppContent = () => {
           onOpenDashboard={() => setActiveTab('dashboard')}
         />
 
-        {user.usesDefaultPassword && !passwordWarningDismissed && (
+        {SHOW_DEFAULT_PASSWORD_WARNING && user.usesDefaultPassword && !passwordWarningDismissed && (
           <div className="password-warning" role="alert">
             <span>
               <strong>Change your password.</strong> This account uses a password that is built into the app, so others may know it.

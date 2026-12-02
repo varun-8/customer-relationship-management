@@ -374,3 +374,74 @@
 .dash-kpi-hero .dd-open-hint { color: #93C5FD; }
 [data-detail]:hover .dd-open-hint,
 [data-detail]:focus-visible .dd-open-hint { opacity: 1; transform: none; }
+
+/* ==========================================================================
+   Detail dialog v2: light theme, smooth open / close / section switch
+   ========================================================================== */
+.dd-backdrop { background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(8px); animation: ddFade 0.22s ease-out both; }
+.dd-backdrop.is-closing { animation: ddFadeOut 0.18s ease-in both; }
+.dd-backdrop.is-closing .dd-modal { animation: ddSink 0.18s ease-in both; }
+@keyframes ddFadeOut { to { opacity: 0; } }
+@keyframes ddRise2 { from { opacity: 0; transform: translateY(22px) scale(0.975); } to { opacity: 1; transform: none; } }
+@keyframes ddSink { to { opacity: 0; transform: translateY(12px) scale(0.985); } }
+@keyframes ddSlideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.dd-modal {
+  background: #F6F8FC; border-radius: 24px; border: 1px solid #E6EBF2;
+  box-shadow: 0 40px 90px -30px rgba(15, 23, 42, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+  animation: ddRise2 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.dd-head { background: #FFFFFF; padding: 18px 28px; }
+.dd-head-main h3 { font-family: var(--font-heading); font-size: 20px; }
+.dd-tabs { padding: 10px 28px; gap: 6px; }
+.dd-tab { transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+.dd-body { padding: 24px 28px 32px; animation: ddSlideIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.dd-body > * { animation: ddSlideIn 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.dd-body > *:nth-child(2) { animation-delay: 0.04s; }
+.dd-body > *:nth-child(3) { animation-delay: 0.08s; }
+.dd-body > *:nth-child(4) { animation-delay: 0.12s; }
+.dd-body > *:nth-child(n+5) { animation-delay: 0.16s; }
+
+/* Hero: light card with an accent strip instead of a dark gradient */
+.dd-hero, .dd-hero-funnel, .dd-hero-follow, .dd-hero-pipeline {
+  --hero: #2563EB;
+  position: relative; overflow: hidden; background: #FFFFFF; color: #0F172A; border: 1px solid #E6EBF2;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 32px -22px rgba(15, 23, 42, 0.3);
+}
+.dd-hero-funnel { --hero: #7C3AED; }
+.dd-hero-follow { --hero: #DB2777; }
+.dd-hero-pipeline { --hero: #EA580C; }
+.dd-hero::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, var(--hero), color-mix(in srgb, var(--hero) 30%, white)); }
+.dd-hero::after { content: ''; position: absolute; right: -60px; top: -60px; width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--hero) 10%, transparent), transparent 70%); pointer-events: none; }
+.dd-hero > * { position: relative; z-index: 1; }
+.dd-hero .dd-ring svg circle:first-child { stroke: #E8EDF4; }
+.dd-hero .dd-ring-center span { color: #64748B; }
+.dd-hero .dd-ring-center strong { color: var(--hero) !important; }
+.dd-eyebrow { color: var(--hero); }
+.dd-hero-value { font-family: var(--font-heading); color: #0F172A; }
+.dd-hero-value small { color: #64748B; }
+.dd-hero-sub { color: #475569; }
+.dd-hero-note { color: #94A3B8; }
+.dd-hero .dd-delta { background: #F1F5F9; }
+.dd-hero .dd-delta-up { color: #047857; background: #ECFDF5; }
+.dd-hero .dd-delta-down { color: #B91C1C; background: #FEF2F2; }
+.dd-hero .dd-delta-flat { color: #475569; }
+.dd-takeaways { background: #F8FAFC; border: 1px solid #EEF2F7; }
+.dd-takeaways-title { color: var(--hero); }
+.dd-takeaways li { color: #334155; }
+.dd-takeaways li::before { background: var(--hero); }
+
+.dd-panel { border-radius: 18px; border-color: #E6EBF2; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); transition: box-shadow 0.2s ease; }
+.dd-panel:hover { box-shadow: 0 10px 26px -18px rgba(15, 23, 42, 0.3); }
+
+@media (max-width: 760px) {
+  .dd-backdrop { padding: 0; align-items: flex-end; }
+  .dd-modal { width: 100%; height: 94vh; border-radius: 22px 22px 0 0; }
+  .dd-head, .dd-tabs, .dd-body { padding-left: 16px; padding-right: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dd-backdrop, .dd-modal, .dd-body, .dd-body > * { animation-duration: 0.01ms !important; animation-delay: 0s !important; }
+}
+
+.dd-body > * { flex-shrink: 0; }
+.dd-takeaways { text-align: left; }
