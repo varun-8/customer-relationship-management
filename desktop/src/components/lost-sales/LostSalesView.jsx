@@ -48,6 +48,7 @@ const formatDateLabel = (dateStr) => {
   return dateStr;
 };
 
+import './lostSales.css';
 export const LostSalesView = ({ onNavigateTab }) => {
   const toast = useToast();
   const { fetchCustomers } = useCustomer();
@@ -758,20 +759,20 @@ export const LostSalesView = ({ onNavigateTab }) => {
             </button>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+          <div className="ls-table-wrap">
+            <table className="ls-table">
               <thead>
-                <tr style={{ background: '#F8FAFC', borderBottom: '1.5px solid #E2E8F0', color: '#475569' }}>
-                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Date</th>
-                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Customer</th>
-                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Lost To & Reason</th>
-                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Quote Value</th>
-                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</th>
-                  <th style={{ padding: '11px 16px', fontSize: '11px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right' }}>Actions</th>
+                <tr>
+                  <th>Date</th>
+                  <th>Customer</th>
+                  <th>Lost to &amp; reason</th>
+                  <th className="ls-num">Quote value</th>
+                  <th>Status</th>
+                  <th className="ls-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {lostSales.map((s, idx) => {
+                {lostSales.map((s) => {
                   const isWinBack = s.status === 'win_back';
                   const initial = (s.customerName || 'C').charAt(0).toUpperCase();
                   const custType = s.customerType || s.customerRef?.customerType || 'Direct Client';
@@ -784,214 +785,54 @@ export const LostSalesView = ({ onNavigateTab }) => {
                     .join(' · ');
 
                   return (
-                    <tr
-                      key={s._id}
-                      onClick={() => setDetailRecord(s)}
-                      title="Click to view full deal details"
-                      style={{
-                        borderBottom: idx < lostSales.length - 1 ? '1px solid #F1F5F9' : 'none',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {/* Date */}
-                      <td style={{ padding: '12px 16px', color: '#64748B', fontSize: '12.5px', whiteSpace: 'nowrap' }}>
-                        <span style={{ fontWeight: '600' }}>{formatDateLabel(s.dateString)}</span>
-                      </td>
+                    <tr key={s._id} onClick={() => setDetailRecord(s)} title="Click to view full deal details">
+                      <td className="ls-date">{formatDateLabel(s.dateString)}</td>
 
-                      {/* Customer */}
-                      <td style={{ padding: '12px 16px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <div
-                            style={{
-                              width: '30px',
-                              height: '30px',
-                              borderRadius: '8px',
-                              background: '#F1F5F9',
-                              color: '#334155',
-                              border: '1px solid #E2E8F0',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '12px',
-                              fontWeight: '800',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {initial}
-                          </div>
-                          <div>
-                            <div style={{ fontWeight: '700', color: '#0F172A', fontSize: '13.5px' }}>
-                              {s.customerName}
-                            </div>
-                            <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '1px' }}>
-                              {subMeta}
-                            </div>
+                      <td>
+                        <div className="ls-cust">
+                          <span className="ls-avatar">{initial}</span>
+                          <div className="ls-cust-text">
+                            <b>{s.customerName}</b>
+                            <span>{subMeta}</span>
                           </div>
                         </div>
                       </td>
 
-                      {/* Lost To & Reason */}
-                      <td style={{ padding: '12px 16px' }}>
-                        <div style={{ fontWeight: '700', color: '#0F172A', fontSize: '13px' }}>
-                          {s.competitor || 'Local Dealer'}
-                        </div>
-                        <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '1px' }}>
-                          {s.lostReason || 'Pricing'}
+                      <td>
+                        <div className="ls-rival">
+                          <b>{s.competitor || 'Local Dealer'}</b>
+                          <span className="ls-reason">{s.lostReason || 'Pricing'}</span>
                         </div>
                       </td>
 
-                      {/* Quote Value */}
-                      <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
-                        <div style={{ fontWeight: '800', color: '#0F172A', fontSize: '13.5px', fontVariantNumeric: 'tabular-nums' }}>
-                          ₹{(s.quoteValue || 0).toLocaleString('en-IN')}
-                        </div>
-                      </td>
-
-                      {/* Status */}
-                      <td style={{ padding: '12px 16px', whiteSpace: 'nowrap' }}>
-                        {isWinBack ? (
-                          <span
-                            style={{
-                              fontSize: '11px',
-                              fontWeight: '700',
-                              color: '#047857',
-                              background: '#ECFDF5',
-                              border: '1px solid #A7F3D0',
-                              padding: '2px 8px',
-                              borderRadius: '10px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                            }}
-                          >
-                            Win-Back
-                          </span>
-                        ) : (
-                          <span
-                            style={{
-                              fontSize: '11px',
-                              fontWeight: '700',
-                              color: '#475569',
-                              background: '#F8FAFC',
-                              border: '1px solid #E2E8F0',
-                              padding: '2px 8px',
-                              borderRadius: '10px',
-                            }}
-                          >
-                            Lost
-                          </span>
+                      <td className="ls-num">
+                        <b className="ls-money">₹{(s.quoteValue || 0).toLocaleString('en-IN')}</b>
+                        {s.priceDifference > 0 && (
+                          <span className="ls-gap">−₹{Number(s.priceDifference).toLocaleString('en-IN')} undercut</span>
                         )}
                       </td>
 
-                      {/* Actions */}
-                      <td style={{ padding: '12px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDetailRecord(s);
-                            }}
-                            title="View Details"
-                            style={{
-                              width: '28px',
-                              height: '28px',
-                              borderRadius: '6px',
-                              border: '1px solid #E2E8F0',
-                              background: '#FFFFFF',
-                              color: '#0F172A',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <Eye size={13} />
+                      <td>
+                        <span className={`ls-pill ${isWinBack ? 'ls-pill-win' : 'ls-pill-lost'}`}>
+                          <i />{isWinBack ? 'Win-Back' : 'Lost'}
+                        </span>
+                      </td>
+
+                      <td className="ls-right">
+                        <div className="ls-actions">
+                          <button type="button" className="ls-act" title="View Details" onClick={(e) => { e.stopPropagation(); setDetailRecord(s); }}>
+                            <Eye size={14} />
                           </button>
                           {!isWinBack && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setReopeningRecord(s);
-                              }}
-                              title="Reopen as Win-Back opportunity"
-                              style={{
-                                padding: '4px 9px',
-                                borderRadius: '6px',
-                                border: '1px solid #A7F3D0',
-                                background: '#ECFDF5',
-                                color: '#047857',
-                                fontSize: '11px',
-                                fontWeight: '700',
-                                cursor: 'pointer',
-                              }}
-                            >
+                            <button type="button" className="ls-act ls-act-win" title="Reopen as Win-Back opportunity" onClick={(e) => { e.stopPropagation(); setReopeningRecord(s); }}>
                               Win-Back
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingRecord(s);
-                              setShowModal(true);
-                            }}
-                            title="Edit Record"
-                            style={{
-                              width: '28px',
-                              height: '28px',
-                              borderRadius: '6px',
-                              border: '1px solid #E2E8F0',
-                              background: '#FFFFFF',
-                              color: '#64748B',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              transition: 'all 0.15s ease',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = '#F1F5F9';
-                              e.currentTarget.style.color = '#0F172A';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = '#FFFFFF';
-                              e.currentTarget.style.color = '#64748B';
-                            }}
-                          >
-                            <Edit2 size={13} />
+                          <button type="button" className="ls-act" title="Edit Record" onClick={(e) => { e.stopPropagation(); setEditingRecord(s); setShowModal(true); }}>
+                            <Edit2 size={14} />
                           </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDelete(s._id, s.customerName);
-                            }}
-                            title="Delete Record"
-                            style={{
-                              width: '28px',
-                              height: '28px',
-                              borderRadius: '6px',
-                              border: '1px solid #FEE2E2',
-                              background: '#FFFFFF',
-                              color: '#DC2626',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              transition: 'all 0.15s ease',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = '#FEF2F2';
-                              e.currentTarget.style.borderColor = '#FCA5A5';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = '#FFFFFF';
-                              e.currentTarget.style.borderColor = '#FEE2E2';
-                            }}
-                          >
-                            <Trash2 size={13} />
+                          <button type="button" className="ls-act ls-act-del" title="Delete Record" onClick={(e) => { e.stopPropagation(); handleDelete(s._id, s.customerName); }}>
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>
@@ -1001,34 +842,15 @@ export const LostSalesView = ({ onNavigateTab }) => {
               </tbody>
             </table>
 
-            {/* Table Summary Footer Bar */}
-            <div
-              style={{
-                padding: '12px 20px',
-                background: '#F8FAFC',
-                borderTop: '1.5px solid #E2E8F0',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '12px',
-                fontSize: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', color: '#64748B' }}>
-                <span>
-                  Showing <strong style={{ color: '#0F172A' }}>{lostSales.length}</strong> quotations
-                </span>
-                <span>•</span>
-                <span>
-                  Win-Backs: <strong style={{ color: '#047857' }}>{winBackCount}</strong>
-                </span>
+            <div className="ls-foot">
+              <div className="ls-foot-left">
+                <span>Showing <b>{lostSales.length}</b> quotations</span>
+                <i />
+                <span>Win-Backs <b className="ls-green">{winBackCount}</b></span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#64748B', fontWeight: '600' }}>Total Lost Pipeline:</span>
-                <span style={{ fontSize: '13px', fontWeight: '800', color: '#0F172A', fontVariantNumeric: 'tabular-nums' }}>
-                  ₹{totalLostValue.toLocaleString('en-IN')}
-                </span>
+              <div className="ls-foot-right">
+                <span>Total lost pipeline</span>
+                <b>₹{totalLostValue.toLocaleString('en-IN')}</b>
               </div>
             </div>
           </div>
