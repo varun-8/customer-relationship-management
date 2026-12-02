@@ -27,6 +27,7 @@ import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import './dashboardResponsive.css';
 import { ReferralDashboardCard } from '../referrers/ReferralDashboardCard';
+import { DashboardDetailModal } from './DashboardDetailModal';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -127,6 +128,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
   const [, setTick] = useState(0);
 
   const [showTargetModal, setShowTargetModal] = useState(false);
+  const [detailKind, setDetailKind] = useState(null); // 'revenue' | 'funnel' | 'followups' | 'pipeline'
 
   const reqId = useRef(0);
   const mounted = useRef(true);
@@ -215,6 +217,26 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
   const sameTarget = staffRows.length > 0 && staffRows.every((s) => !s.targetDisabled && s.target === staffRows[0].target) ? staffRows[0].target : null;
   const pipelineValue = safeNum(kpi.totalPipelineValue);
   const noRevenueYet = safeNum(kpi.actualSales) === 0 && safeNum(kpi.orders) === 0;
+
+  const detailProps = (kind, label) => ({
+    'data-detail': kind,
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': `${label} — open detailed dashboard`,
+    onClick: () => setDetailKind(kind),
+    onKeyDown: (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setDetailKind(kind);
+      }
+    },
+  });
+
+  const OpenHint = () => (
+    <span className="dd-open-hint kp-hide-sm">
+      View details <ChevronRight size={13} />
+    </span>
+  );
 
   const handleExportSummaryCSV = () => {
     if (!metrics) return;
@@ -400,7 +422,8 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
           {/* 2. Four KPI cards — always ONE horizontal row; density adapts to the available width (see dashboardResponsive.css) */}
           <div className="dash-kpi-grid">
             {/* HERO CARD: Monthly Revenue Goal */}
-            <div className="dash-kpi-hero" style={{ backgroundColor: '#0F172A', color: '#FFFFFF', boxShadow: '0 4px 15px rgba(0, 0, 0, 0.05)' }}>
+            <div className="dash-kpi-hero" {...detailProps('revenue', 'Revenue goal')} style={{ backgroundColor: '#0F172A', color: '#FFFFFF', boxShadow: '0 4px 15px rgba(0, 0, 0, 0.05)' }}>
+              <OpenHint />
               <div>
                 <div className="kp-head" style={{ flexWrap: 'wrap' }}>
                   <span className="kp-label" style={{ color: '#94A3B8', letterSpacing: '0.05em' }} title={`Showroom revenue goal (${selectedMonth})`}>
@@ -460,7 +483,8 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
             </div>
 
             {/* CARD 2: Conversion Funnel — one labelled row per stage; each bar is sized against the biggest stage */}
-            <div className="dash-kpi-card" style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+            <div className="dash-kpi-card" {...detailProps('funnel', 'Conversion funnel')} style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+              <OpenHint />
               <div className="kp-head">
                 <span className="kp-label" style={{ color: '#64748B' }} title="Conversion funnel">
                   <span className="kp-long">CONVERSION FUNNEL</span>
@@ -518,7 +542,8 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
             </div>
 
             {/* CARD 3: Follow-up Velocity */}
-            <div className="dash-kpi-card" style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+            <div className="dash-kpi-card" {...detailProps('followups', 'Follow-up velocity')} style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+              <OpenHint />
               <div className="kp-head">
                 <span className="kp-label" style={{ color: '#64748B' }} title="Follow-up velocity">
                   <span className="kp-long">FOLLOW-UP VELOCITY</span>
@@ -556,7 +581,8 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
             </div>
 
             {/* CARD 4: Open Pipeline (value still to be won) */}
-            <div className="dash-kpi-card" style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+            <div className="dash-kpi-card" {...detailProps('pipeline', 'Open pipeline')} style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+              <OpenHint />
               <div className="kp-head">
                 <span className="kp-label" style={{ color: '#64748B' }} title="Open pipeline">OPEN PIPELINE</span>
                 <div className="kp-icon" style={{ backgroundColor: '#FFF7ED', color: '#EA580C' }}>
@@ -878,6 +904,16 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
           </div>
 
         </>
+      )}
+
+      {detailKind && metrics && (
+        <DashboardDetailModal
+          kind={detailKind}
+          onKindChange={setDetailKind}
+          metrics={metrics}
+          onClose={() => setDetailKind(null)}
+          onViewAll={onViewAll}
+        />
       )}
 
       {/* Target Config Modal */}
