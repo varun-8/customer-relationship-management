@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useContentWidthRef } from './hooks/useContentWidthClasses';
-import { Plus } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -41,6 +41,13 @@ const MainAppContent = () => {
   const [loadTakingLong, setLoadTakingLong] = useState(false);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [passwordWarningDismissed, setPasswordWarningDismissed] = useState(() => {
+    try { return sessionStorage.getItem('passwordWarningDismissed') === '1'; } catch { return false; }
+  });
+  const dismissPasswordWarning = () => {
+    setPasswordWarningDismissed(true);
+    try { sessionStorage.setItem('passwordWarningDismissed', '1'); } catch { /* ignore */ }
+  };
   const [showMobileSimulator, setShowMobileSimulator] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [viewingCustomer, setViewingCustomer] = useState(null);
@@ -330,7 +337,7 @@ const MainAppContent = () => {
           onOpenDashboard={() => setActiveTab('dashboard')}
         />
 
-        {user.usesDefaultPassword && (
+        {user.usesDefaultPassword && !passwordWarningDismissed && (
           <div className="password-warning" role="alert">
             <span>
               <strong>Change your password.</strong> This account uses a password that is built into the app, so others may know it.
@@ -343,6 +350,9 @@ const MainAppContent = () => {
             ) : (
               <span>Ask the owner to change it.</span>
             )}
+            <button type="button" className="password-warning-close" onClick={dismissPasswordWarning} aria-label="Dismiss password warning" title="Dismiss">
+              <X size={16} />
+            </button>
           </div>
         )}
 

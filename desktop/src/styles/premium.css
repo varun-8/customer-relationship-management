@@ -286,3 +286,17 @@ button:disabled { cursor: not-allowed; }
   cursor: pointer;
 }
 .password-warning button:hover { background: #fef3c7; }
+.password-warning > span:first-child { flex: 1 1 320px; }
+.password-warning .password-warning-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b45309;
+  border-radius: 8px;
+}
+.password-warning .password-warning-close:hover { background: #fef3c7; }
