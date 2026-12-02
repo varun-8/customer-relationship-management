@@ -995,7 +995,7 @@ export const AiLostSalesReportModal = ({ onClose, initialReportType, initialMont
 
           {/* TAB 2: ACTIVE REPORT VIEWER */}
           {activeTab === 'viewer' && currentReport && (
-            <AiReportViewer report={currentReport} onPrint={handlePrint} />
+            <AiReportViewer report={currentReport} />
           )}
 
           {/* TAB 3: SAVED REPORTS ARCHIVE */}

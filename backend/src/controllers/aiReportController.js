@@ -3,6 +3,7 @@ const LostSale = require('../models/LostSale');
 const DailyKPI = require('../models/DailyKPI');
 const Customer = require('../models/Customer');
 const SalesTarget = require('../models/SalesTarget');
+const YearlyTarget = require('../models/YearlyTarget');
 const aiService = require('../services/aiService');
 
 /**
@@ -111,6 +112,14 @@ async function fetchPeriodDataset(reportType, period) {
       showroomTarget: totalShowroomTarget,
       staffTargets: Object.entries(staffMap).map(([staffName, target]) => ({ staffName, target })),
     };
+  }
+
+  // A yearly report measures against the annual target when one has been set on the dashboard
+  if (reportType === 'yearly') {
+    const yearly = await YearlyTarget.findOne({ year: period }).lean();
+    if (yearly && Number(yearly.target) > 0) {
+      aggregatedTarget = { ...(aggregatedTarget || { staffTargets: [] }), showroomTarget: Number(yearly.target) };
+    }
   }
 
   return {

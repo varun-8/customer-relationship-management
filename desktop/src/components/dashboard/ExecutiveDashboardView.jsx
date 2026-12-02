@@ -28,6 +28,7 @@ import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import './dashboardResponsive.css';
 import { ReferralDashboardCard } from '../referrers/ReferralDashboardCard';
 import { DashboardDetailModal } from './DashboardDetailModal';
+import { YearlyDashboardView, ViewModeToggle } from './YearlyDashboardView';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -128,6 +129,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
   const [, setTick] = useState(0);
 
   const [showTargetModal, setShowTargetModal] = useState(false);
+  const [viewMode, setViewMode] = useState('month'); // 'month' | 'year'
   const [detailKind, setDetailKind] = useState(null); // 'revenue' | 'funnel' | 'followups' | 'pipeline'
 
   const reqId = useRef(0);
@@ -273,6 +275,10 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  if (viewMode === 'year') {
+    return <YearlyDashboardView mode={viewMode} onModeChange={setViewMode} />;
+  }
+
   return (
     <div className="executive-dashboard-root" style={{ display: 'flex', flexDirection: 'column', gap: isToneDown ? '12px' : '20px' }}>
       {/* 1. Toolbar (page title lives in the app header above, so it is not repeated here) */}
@@ -292,6 +298,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <ViewModeToggle mode={viewMode} onChange={setViewMode} />
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             <button
               type="button"

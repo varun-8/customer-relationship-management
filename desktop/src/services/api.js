@@ -397,6 +397,18 @@ export const api = {
     return request(`/dashboard/metrics${query ? `?${query}` : ''}`);
   },
 
+  async getYearlyDashboard(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return request(`/dashboard/yearly${query ? `?${query}` : ''}`);
+  },
+
+  async updateYearlyTarget(payload) {
+    return request('/dashboard/yearly-target', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
   async updateSalesTargets(targetData) {
     return request('/dashboard/targets', {
       method: 'PUT',

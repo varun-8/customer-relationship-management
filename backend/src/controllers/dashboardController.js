@@ -2,6 +2,7 @@ const Customer = require('../models/Customer');
 const DailyKPI = require('../models/DailyKPI');
 const LostSale = require('../models/LostSale');
 const SalesTarget = require('../models/SalesTarget');
+const YearlyTarget = require('../models/YearlyTarget');
 const User = require('../models/User');
 const { normalizeStaff } = require('../utils/staff');
 
@@ -653,5 +654,279 @@ exports.updateSalesTargets = async (req, res) => {
   } catch (error) {
     console.error('Error in updateSalesTargets:', error);
     res.status(500).json({ success: false, message: error.message || 'Failed to update sales targets' });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Yearly dashboard
+// ---------------------------------------------------------------------------
+const isValidYear = (y) => typeof y === 'string' && /^\d{4}$/.test(y) && Number(y) >= 2000 && Number(y) <= 2100;
+const DEFAULT_MONTHLY_TARGET = 2500000;
+const cleanStaffName = (n) => String(n || '').replace(/\s*\(.*?\)\s*/g, ' ').trim() || 'Unassigned';
+
+/**
+ * Month-by-month totals for one year. Same rule as the monthly dashboard: for each month the
+ * larger of the CRM-derived figure and the staff-entered daily KPI figure is used.
+ */
+const buildYearMonths = (year, customers, kpis, lostSales) => {
+  const months = Array.from({ length: 12 }, (_, i) => ({
+    month: `${year}-${pad2(i + 1)}`,
+    crm: { sales: 0, orders: 0, walkins: 0, quotes: 0 },
+    kpi: { sales: 0, orders: 0, walkins: 0, quotes: 0 },
+    lostValue: 0,
+    lostDeals: 0,
+  }));
+  const slot = (str) => {
+    const idx = Number(String(str || '').substring(5, 7)) - 1;
+    return idx >= 0 && idx < 12 ? months[idx] : null;
+  };
+
+  customers.forEach((c) => {
+    if (!String(c.entryDate || '').startsWith(`${year}-`)) return;
+    const m = slot(c.entryDate);
+    if (!m) return;
+    m.crm.walkins += 1;
+    if (IS_QUOTE(c)) m.crm.quotes += 1;
+    if (c.status === 'Order Confirmed') {
+      m.crm.orders += 1;
+      m.crm.sales += c.orderValue || c.quotationValue || 0;
+    }
+  });
+  kpis.forEach((k) => {
+    if (!String(k.dateString || '').startsWith(`${year}-`)) return;
+    const m = slot(k.dateString);
+    if (!m) return;
+    m.kpi.sales += Number(k.salesValue) || 0;
+    m.kpi.orders += Number(k.ordersCount) || 0;
+    m.kpi.walkins += Number(k.walkins?.visits) || 0;
+    m.kpi.quotes += Number(k.walkins?.quotes) || 0;
+  });
+  lostSales.forEach((l) => {
+    if (!String(l.dateString || '').startsWith(`${year}-`)) return;
+    const m = slot(l.dateString);
+    if (!m) return;
+    m.lostDeals += 1;
+    m.lostValue += Number(l.quoteValue) || 0;
+  });
+
+  return months.map((m) => ({
+    month: m.month,
+    sales: Math.max(m.crm.sales, m.kpi.sales),
+    orders: Math.max(m.crm.orders, m.kpi.orders),
+    walkins: Math.max(m.crm.walkins, m.kpi.walkins),
+    quotes: Math.max(m.crm.quotes, m.kpi.quotes),
+    lostValue: m.lostValue,
+    lostDeals: m.lostDeals,
+  }));
+};
+
+const sumField = (arr, f) => arr.reduce((a, x) => a + (Number(x[f]) || 0), 0);
+
+/**
+ * GET /api/dashboard/yearly?year=YYYY
+ */
+exports.getYearlyDashboard = async (req, res) => {
+  try {
+    const todayStr = toDateString(new Date());
+    const currentYear = todayStr.substring(0, 4);
+    const year = req.query.year || currentYear;
+    if (!isValidYear(year)) {
+      return res.status(400).json({ success: false, message: 'Invalid year. Use YYYY (for example 2026).' });
+    }
+    const prevYear = String(Number(year) - 1);
+    const yearRegex = `^(${year}|${prevYear})-`;
+
+    const [customerDocs, kpis, lostSales, monthTargetDocs, yearlyDoc] = await Promise.all([
+      Customer.find({ status: { $ne: 'archived' } }).lean(),
+      DailyKPI.find({ dateString: { $regex: yearRegex } }).lean(),
+      LostSale.find({ dateString: { $regex: yearRegex }, status: { $ne: 'win_back' } }).lean(),
+      SalesTarget.find({ month: { $regex: `^${year}-` } }).select('month showroomTarget').lean(),
+      YearlyTarget.findOne({ year }).lean(),
+    ]);
+    const customers = customerDocs.map(extractCustomerData);
+
+    const months = buildYearMonths(year, customers, kpis, lostSales);
+    const prevMonths = buildYearMonths(prevYear, customers, kpis, lostSales);
+
+    // Targets: each month falls back to the default, exactly like the monthly dashboard does
+    const targetByMonth = {};
+    monthTargetDocs.forEach((d) => { targetByMonth[d.month] = Number(d.showroomTarget) || 0; });
+    months.forEach((m) => {
+      m.target = targetByMonth[m.month] !== undefined ? targetByMonth[m.month] : DEFAULT_MONTHLY_TARGET;
+      m.targetIsDefault = targetByMonth[m.month] === undefined;
+    });
+    const monthlyTargetSum = sumField(months, 'target');
+    const hasCustomTarget = Boolean(yearlyDoc);
+    const target = hasCustomTarget ? Number(yearlyDoc.target) || 0 : monthlyTargetSum;
+
+    const sales = sumField(months, 'sales');
+    const orders = sumField(months, 'orders');
+    const walkins = sumField(months, 'walkins');
+    const quotes = sumField(months, 'quotes');
+    const lostValue = sumField(months, 'lostValue');
+    const lostDeals = sumField(months, 'lostDeals');
+    const rate = (a, b) => (b > 0 ? Number(((a / b) * 100).toFixed(1)) : 0);
+
+    const prevSales = sumField(prevMonths, 'sales');
+    const prevOrders = sumField(prevMonths, 'orders');
+    const prevWalkins = sumField(prevMonths, 'walkins');
+
+    // Pace & projection
+    const isCurrentYear = year === currentYear;
+    const isPastYear = year < currentYear;
+    const monthNow = Number(todayStr.substring(5, 7));
+    const remaining = Math.max(0, target - sales);
+    let projected = null;
+    let requiredPerMonth = 0;
+    let monthsLeft = 0;
+    if (isCurrentYear) {
+      const start = new Date(Number(year), 0, 1);
+      const dayOfYear = Math.floor((new Date(`${todayStr}T00:00:00`) - start) / 86400000) + 1;
+      const daysInYear = Math.round((new Date(Number(year) + 1, 0, 1) - start) / 86400000);
+      projected = dayOfYear >= 15 ? Math.round((sales / dayOfYear) * daysInYear) : null;
+      monthsLeft = 12 - (monthNow - 1);
+      requiredPerMonth = monthsLeft > 0 ? Math.round(remaining / monthsLeft) : 0;
+    }
+    const bestMonth = months.reduce((b, m) => (m.sales > (b ? b.sales : 0) ? m : b), null);
+
+    // Breakdowns from this year's leads
+    const yearLeads = customers.filter((c) => String(c.entryDate || '').startsWith(`${year}-`));
+    const group = (rows, keyFn, init, add) => {
+      const map = {};
+      rows.forEach((r) => {
+        const k = keyFn(r);
+        if (!map[k]) map[k] = init(k);
+        add(map[k], r);
+      });
+      return Object.values(map);
+    };
+    const won = (c) => c.status === 'Order Confirmed';
+    const byType = group(
+      yearLeads,
+      (c) => c.customerType || 'Other',
+      (k) => ({ type: k, leads: 0, orders: 0, revenue: 0 }),
+      (row, c) => { row.leads += 1; if (won(c)) { row.orders += 1; row.revenue += c.orderValue || c.quotationValue || 0; } }
+    ).sort((a, b) => b.revenue - a.revenue || b.leads - a.leads);
+    const bySource = group(
+      yearLeads,
+      (c) => c.leadSource || 'Unknown',
+      (k) => ({ source: k, leads: 0, orders: 0, revenue: 0 }),
+      (row, c) => { row.leads += 1; if (won(c)) { row.orders += 1; row.revenue += c.orderValue || c.quotationValue || 0; } }
+    ).sort((a, b) => b.revenue - a.revenue || b.leads - a.leads);
+
+    // Staff: CRM-attributed sales vs staff-entered KPI sales, whichever is higher
+    const staffMap = {};
+    const staffRow = (name) => {
+      if (!staffMap[name]) staffMap[name] = { staff: name, crmSales: 0, crmOrders: 0, kpiSales: 0, kpiOrders: 0 };
+      return staffMap[name];
+    };
+    yearLeads.filter(won).forEach((c) => {
+      const r = staffRow(cleanStaffName(c.salesperson));
+      r.crmSales += c.orderValue || c.quotationValue || 0;
+      r.crmOrders += 1;
+    });
+    kpis.forEach((k) => {
+      if (!String(k.dateString || '').startsWith(`${year}-`) || !k.staffName) return;
+      const r = staffRow(cleanStaffName(k.staffName));
+      r.kpiSales += Number(k.salesValue) || 0;
+      r.kpiOrders += Number(k.ordersCount) || 0;
+    });
+    const staff = Object.values(staffMap)
+      .map((r) => ({ staff: r.staff, sales: Math.max(r.crmSales, r.kpiSales), orders: Math.max(r.crmOrders, r.kpiOrders) }))
+      .filter((r) => r.sales > 0 || r.orders > 0)
+      .sort((a, b) => b.sales - a.sales);
+
+    const yearLost = lostSales.filter((l) => String(l.dateString || '').startsWith(`${year}-`));
+    const lostReasons = group(
+      yearLost,
+      (l) => l.lostReason || 'Unspecified',
+      (k) => ({ reason: k, count: 0, value: 0 }),
+      (row, l) => { row.count += 1; row.value += Number(l.quoteValue) || 0; }
+    ).sort((a, b) => b.value - a.value).slice(0, 6);
+    const competitors = group(
+      yearLost.filter((l) => l.competitor),
+      (l) => String(l.competitor).trim(),
+      (k) => ({ competitor: k, count: 0, value: 0 }),
+      (row, l) => { row.count += 1; row.value += Number(l.quoteValue) || 0; }
+    ).sort((a, b) => b.value - a.value).slice(0, 6);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        year,
+        prevYear,
+        isCurrentYear,
+        isPastYear,
+        isFutureYear: year > currentYear,
+        monthNow: isCurrentYear ? monthNow : null,
+        kpi: {
+          sales,
+          orders,
+          walkins,
+          quotes,
+          conversionRate: rate(orders, walkins),
+          avgOrderValue: orders > 0 ? Math.round(sales / orders) : 0,
+          lostValue,
+          lostDeals,
+          target,
+          targetSource: hasCustomTarget ? 'custom' : 'monthly-sum',
+          monthlyTargetSum,
+          achievementPercent: target > 0 ? Number(((sales / target) * 100).toFixed(1)) : 0,
+          remaining,
+          projected,
+          requiredPerMonth,
+          monthsLeft,
+          bestMonth: bestMonth && bestMonth.sales > 0 ? { month: bestMonth.month, sales: bestMonth.sales } : null,
+        },
+        previous: {
+          year: prevYear,
+          sales: prevSales,
+          orders: prevOrders,
+          walkins: prevWalkins,
+          conversionRate: rate(prevOrders, prevWalkins),
+          lostValue: sumField(prevMonths, 'lostValue'),
+        },
+        months,
+        previousMonths: prevMonths.map((m) => ({ month: m.month, sales: m.sales })),
+        byType,
+        bySource,
+        staff,
+        lostReasons,
+        competitors,
+      },
+    });
+  } catch (error) {
+    console.error('Error in getYearlyDashboard:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to load yearly dashboard' });
+  }
+};
+
+/**
+ * PUT /api/dashboard/yearly-target   { year, target }  or  { year, reset: true }
+ * Sets the annual showroom revenue target. "reset" removes it so the sum of the monthly targets applies again.
+ */
+exports.updateYearlyTarget = async (req, res) => {
+  try {
+    const { year, target, reset } = req.body || {};
+    if (!isValidYear(String(year || ''))) {
+      return res.status(400).json({ success: false, message: 'Year must look like 2026' });
+    }
+    if (reset === true) {
+      await YearlyTarget.deleteOne({ year: String(year) });
+      return res.status(200).json({ success: true, message: `Annual target for ${year} reset to the sum of monthly targets` });
+    }
+    const amount = Number(target);
+    if (target === undefined || target === null || target === '' || !Number.isFinite(amount) || amount <= 0 || amount > 1e12) {
+      return res.status(400).json({ success: false, message: 'Enter an annual target greater than zero' });
+    }
+    const saved = await YearlyTarget.findOneAndUpdate(
+      { year: String(year) },
+      { $set: { year: String(year), target: amount, updatedBy: { userId: req.user?._id, name: req.user?.name || 'Admin' } } },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+    res.status(200).json({ success: true, message: `Annual target for ${year} saved`, data: saved });
+  } catch (error) {
+    console.error('Error in updateYearlyTarget:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to save annual target' });
   }
 };

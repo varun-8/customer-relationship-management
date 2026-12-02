@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Sparkles,
-  Printer,
   Target,
   IndianRupee,
   Users,
@@ -43,7 +42,7 @@ const pctNum = (v) => safeNum(String(v ?? '').replace('%', ''));
 
 const ACCENTS = ['#2563EB', '#059669', '#D97706', '#DC2626', '#7C3AED'];
 
-export const AiReportViewer = ({ report, onPrint }) => {
+export const AiReportViewer = ({ report }) => {
   const m = report.metrics || {};
   const snap = report.snapshot || null;
   const c = report.content || {};
@@ -79,9 +78,6 @@ export const AiReportViewer = ({ report, onPrint }) => {
           <h1>{report.title || 'Showroom Business Report'}</h1>
           {report.summary && <p className="ar-summary">{report.summary}</p>}
         </div>
-        <button type="button" className="ar-print" onClick={onPrint}>
-          <Printer size={14} /> Print / PDF
-        </button>
       </header>
 
       {/* KPI tiles */}
