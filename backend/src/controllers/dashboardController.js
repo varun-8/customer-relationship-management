@@ -29,6 +29,14 @@ const daysInMonthOf = (m) => {
   return new Date(y, mo, 0).getDate();
 };
 
+const dayDiff = (a, b) => Math.round((new Date(`${a}T00:00:00`) - new Date(`${b}T00:00:00`)) / 86400000);
+const addDays = (str, n) => {
+  const d = new Date(`${str}T00:00:00`);
+  d.setDate(d.getDate() + n);
+  return localDateString(d);
+};
+const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
 // older records may say "Lost Sale" or "Sale Lost": all of them are lost
 const OPEN_STATUS = (st) => st !== 'Order Confirmed' && !/lost/i.test(String(st || ''));
 // a tile budget is not a quotation: only a quoted stage or a quoted value counts
@@ -116,6 +124,9 @@ exports.getDashboardMetrics = async (req, res) => {
     const sourceMap = {}; // lead source performance for target month
     const openDeals = [];
     const prev = { sales: 0, orders: 0, walkins: 0, quotes: 0 };
+    const typeMap = {}; // this month's leads by customer type
+    const cohortStatus = {}; // this month's leads by current stage
+    const prevDaySales = {}; // DD -> sales in the previous month
 
     // 3. Process Customer records for the target month
     let monthActualSales = 0;
@@ -192,6 +203,15 @@ exports.getDashboardMetrics = async (req, res) => {
           sourceMap[src].orders += 1;
           sourceMap[src].revenue += c.orderValue || c.quotationValue || 0;
         }
+        const typ = c.customerType || 'Other';
+        if (!typeMap[typ]) typeMap[typ] = { type: typ, leads: 0, quotes: 0, orders: 0, revenue: 0 };
+        typeMap[typ].leads += 1;
+        if (IS_QUOTE(c)) typeMap[typ].quotes += 1;
+        if (c.status === 'Order Confirmed') {
+          typeMap[typ].orders += 1;
+          typeMap[typ].revenue += c.orderValue || c.quotationValue || 0;
+        }
+        cohortStatus[c.status] = (cohortStatus[c.status] || 0) + 1;
         monthWalkinsCount += 1;
         if (IS_QUOTE(c)) {
           monthQuotesCount += 1;
@@ -207,6 +227,8 @@ exports.getDashboardMetrics = async (req, res) => {
             phone: c.phone,
             orderValue: val,
             salesperson: c.salesperson,
+            customerType: c.customerType,
+            leadSource: c.leadSource,
             date: c.entryDate,
           });
         }
@@ -231,6 +253,10 @@ exports.getDashboardMetrics = async (req, res) => {
         if (c.status === 'Order Confirmed') {
           prev.orders += 1;
           prev.sales += c.orderValue || c.quotationValue || 0;
+          if (isDay(c.entryDate)) {
+            const dd = c.entryDate.substring(8, 10);
+            prevDaySales[dd] = (prevDaySales[dd] || 0) + (c.orderValue || c.quotationValue || 0);
+          }
         }
       }
 
@@ -252,6 +278,8 @@ exports.getDashboardMetrics = async (req, res) => {
           quotationValue: dealVal,
           nextFollowUp: c.nextFollowUp,
           requirement: c.requirement,
+          customerType: c.customerType,
+          entryDate: c.entryDate,
         });
 
         // Hot Pipeline: Deals in Negotiation stage or budget >= 1 Lakh
@@ -402,6 +430,123 @@ exports.getDashboardMetrics = async (req, res) => {
     // Sort recent deal wins (newest first)
     recentDealWins.sort((a, b) => (b.date > a.date ? 1 : -1));
 
+    // ---- Deep-dive data for the dashboard detail views ----
+    const repName = (n) => {
+      const person = staffFor(n);
+      if (person) return person.staff;
+      return String(n || '').replace(/\s*\(.*?\)\s*/g, ' ').trim() || 'Unassigned';
+    };
+    const sumBy = (arr, f) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
+    const groupBy = (arr, keyFn, init, add) => {
+      const m = {};
+      arr.forEach((x) => {
+        const k = keyFn(x);
+        if (!m[k]) m[k] = init(k);
+        add(m[k], x);
+      });
+      return Object.values(m);
+    };
+
+    const overdueBuckets = [
+      { label: '1-3 days', min: 1, max: 3, count: 0, value: 0 },
+      { label: '4-7 days', min: 4, max: 7, count: 0, value: 0 },
+      { label: '8-14 days', min: 8, max: 14, count: 0, value: 0 },
+      { label: '15+ days', min: 15, max: Infinity, count: 0, value: 0 },
+    ];
+    overdueFollowupList.forEach((o) => {
+      const b = overdueBuckets.find((x) => o.daysOverdue >= x.min && o.daysOverdue <= x.max);
+      if (b) { b.count += 1; b.value += o.quotationValue || 0; }
+    });
+    const upcoming = [];
+    for (let i = 0; i < 7; i += 1) {
+      const date = addDays(todayStr, i);
+      const rows = openDeals.filter((d) => d.nextFollowUp === date);
+      upcoming.push({ date, count: rows.length, value: sumBy(rows, (r) => r.quotationValue) });
+    }
+    const followupByStaff = groupBy(
+      openDeals,
+      (d) => repName(d.salesperson),
+      (k) => ({ staff: k, overdue: 0, upcoming: 0, unscheduled: 0, overdueValue: 0 }),
+      (row, d) => {
+        if (!d.nextFollowUp) row.unscheduled += 1;
+        else if (d.nextFollowUp < todayStr) { row.overdue += 1; row.overdueValue += d.quotationValue || 0; }
+        else row.upcoming += 1;
+      }
+    ).sort((a, b) => b.overdue - a.overdue || b.upcoming - a.upcoming);
+
+    const stageOrder = ['New Lead', 'Newly Contacted', 'Follow-up', 'Quotation', 'Negotiation', 'Future Requirement'];
+    const pipelineByStage = Object.values(statusMap).sort((a, b) => {
+      const ia = stageOrder.indexOf(a.status);
+      const ib = stageOrder.indexOf(b.status);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    const agingBuckets = [
+      { label: '0-7 days', min: 0, max: 7, count: 0, value: 0 },
+      { label: '8-30 days', min: 8, max: 30, count: 0, value: 0 },
+      { label: '31-60 days', min: 31, max: 60, count: 0, value: 0 },
+      { label: '60+ days', min: 61, max: Infinity, count: 0, value: 0 },
+    ];
+    openDeals.forEach((d) => {
+      if (!isDay(d.entryDate)) return;
+      const age = Math.max(0, dayDiff(todayStr, d.entryDate));
+      const b = agingBuckets.find((x) => age >= x.min && age <= x.max);
+      if (b) { b.count += 1; b.value += d.quotationValue || 0; }
+    });
+    const isHot = (d) => d.status === 'Negotiation' || (d.quotationValue || 0) >= 100000;
+    const sortedDeals = [...openDeals].sort((a, b) => b.quotationValue - a.quotationValue);
+    const top5Value = sumBy(sortedDeals.slice(0, 5), (d) => d.quotationValue);
+
+    const winsSorted = [...recentDealWins].sort((a, b) => b.orderValue - a.orderValue);
+    const bestDay = dailyTrend.reduce((best, d) => (d.sales > (best ? best.sales : 0) ? d : best), null);
+    const previousDaily = Array.from({ length: daysInMonthOf(prevMonth) }, (_, i) => {
+      const dd = pad2(i + 1);
+      const kpiDay = prevKpis.filter((k) => k.dateString === `${prevMonth}-${dd}`).reduce((a, k) => a + (Number(k.salesValue) || 0), 0);
+      return { day: i + 1, sales: Math.max(prevDaySales[dd] || 0, kpiDay) };
+    });
+
+    const insights = {
+      revenue: {
+        byType: Object.values(typeMap).filter((t) => t.revenue > 0).sort((a, b) => b.revenue - a.revenue),
+        topWins: winsSorted.slice(0, 8),
+        bestDay: bestDay && bestDay.sales > 0 ? { date: bestDay.date, sales: bestDay.sales } : null,
+        activeDays: dailyTrend.filter((d) => d.sales > 0).length,
+        previousDaily,
+      },
+      funnel: {
+        byType: Object.values(typeMap).sort((a, b) => b.leads - a.leads),
+        cohortStatus: Object.entries(cohortStatus).map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count),
+      },
+      followups: {
+        dueToday: openDeals.filter((d) => d.nextFollowUp === todayStr).length,
+        unscheduled: openDeals.filter((d) => !d.nextFollowUp).length,
+        overdueValue: sumBy(overdueFollowupList, (o) => o.quotationValue),
+        overdueBuckets: overdueBuckets.map(({ label, count, value }) => ({ label, count, value })),
+        upcoming,
+        byStaff: followupByStaff,
+        overdueList: overdueFollowupList.slice(0, 12),
+      },
+      pipeline: {
+        openDeals: openDeals.length,
+        byStage: pipelineByStage,
+        byStaff: groupBy(
+          openDeals,
+          (d) => repName(d.salesperson),
+          (k) => ({ staff: k, count: 0, value: 0, hot: 0 }),
+          (row, d) => { row.count += 1; row.value += d.quotationValue || 0; if (isHot(d)) row.hot += d.quotationValue || 0; }
+        ).sort((a, b) => b.value - a.value),
+        byType: groupBy(
+          openDeals,
+          (d) => d.customerType || 'Other',
+          (k) => ({ type: k, count: 0, value: 0 }),
+          (row, d) => { row.count += 1; row.value += d.quotationValue || 0; }
+        ).sort((a, b) => b.value - a.value),
+        aging: agingBuckets.map(({ label, count, value }) => ({ label, count, value })),
+        topDeals: sortedDeals.slice(0, 10).map((d) => ({ ...d, hot: isHot(d) })),
+        top5Share: totalPipelineValue > 0 ? Number(((top5Value / totalPipelineValue) * 100).toFixed(1)) : 0,
+        unquoted: openDeals.filter((d) => !d.quotationValue).length,
+      },
+    };
+
     res.status(200).json({
       success: true,
       data: {
@@ -426,6 +571,7 @@ exports.getDashboardMetrics = async (req, res) => {
         previous,
         forecast,
         dailyTrend,
+        insights,
         statusBreakdown,
         leadSources,
         topOpportunities,
