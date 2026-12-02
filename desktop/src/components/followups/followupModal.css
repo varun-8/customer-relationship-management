@@ -1,0 +1,73 @@
+/* Follow-up dialog: timeline + customer specs panes */
+.fu-pane { display: flex; flex-direction: column; gap: 16px; animation: fuIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes fuIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.fu-summary, .fu-card {
+  background: #FFFFFF; border: 1px solid #E6EBF2; border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 26px -22px rgba(15, 23, 42, 0.3);
+}
+.fu-summary { padding: 18px; position: relative; overflow: hidden; }
+.fu-summary::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #0F766E, #5EEAD4); }
+.fu-summary-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid #F1F5F9; }
+.fu-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.fu-avatar { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #0F766E; background: linear-gradient(135deg, #ECFDF5, #CCFBF1); border: 1px solid #99F6E4; }
+.fu-person-name { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; color: #0F172A; }
+.fu-person-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 3px; font-size: 12.5px; color: #64748B; }
+.fu-meta-item { display: inline-flex; align-items: center; gap: 5px; }
+.fu-dotted::before { content: ''; width: 3px; height: 3px; border-radius: 50%; background: #CBD5E1; margin-right: 6px; }
+.fu-wa { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #ECFDF5; color: #15803D; font-weight: 700; font-size: 11.5px; text-decoration: none; }
+.fu-meta-item + .fu-wa { margin-left: 0; }
+.fu-wa:hover { background: #D1FAE5; }
+.fu-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px; background: #F0FDFA; border: 1px solid #99F6E4; color: #0F766E; font-size: 12px; font-weight: 800; }
+.fu-status i { width: 7px; height: 7px; border-radius: 50%; background: #14B8A6; box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.2); }
+
+.fu-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fu-fact { display: flex; flex-direction: column; gap: 6px; padding: 11px 14px; border-radius: 12px; background: #F8FAFC; border: 1px solid #EEF2F7; min-width: 0; }
+.fu-fact-label { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #94A3B8; }
+.fu-fact b { font-size: 14.5px; font-weight: 800; color: #0F172A; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fu-blue { color: #2563EB !important; }
+.fu-green { color: #047857 !important; }
+.fu-temp-hot { color: #DC2626 !important; }
+.fu-temp-warm { color: #D97706 !important; }
+.fu-temp-future { color: #0F766E !important; }
+
+.fu-card { padding: 18px 20px 20px; }
+.fu-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid #F1F5F9; }
+.fu-card-title { display: flex; align-items: center; gap: 10px; }
+.fu-card-title h4 { margin: 0; font-size: 14.5px; font-weight: 800; color: #0F172A; letter-spacing: -0.005em; }
+.fu-card-icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: #0F766E; background: #F0FDFA; }
+.fu-card-icon-green { color: #047857; background: #ECFDF5; }
+.fu-count { padding: 3px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; font-size: 11.5px; font-weight: 700; }
+
+.fu-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px; border-radius: 14px; border: 1px dashed #CBD5E1; background: #F8FAFC; text-align: center; color: #94A3B8; }
+.fu-empty b { color: #334155; font-size: 13.5px; }
+.fu-empty span { font-size: 12.5px; color: #64748B; max-width: 420px; }
+
+/* Vertical timeline */
+.fu-timeline { list-style: none; margin: 0; padding: 0 0 0 4px; position: relative; display: flex; flex-direction: column; gap: 14px; }
+.fu-timeline::before { content: ''; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 2px; background: linear-gradient(#99F6E4, #E2E8F0); border-radius: 2px; }
+.fu-entry { position: relative; padding-left: 28px; }
+.fu-node { position: absolute; left: 0; top: 14px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid #14B8A6; box-shadow: 0 0 0 4px #fff; }
+.fu-entry:first-child .fu-node { background: #14B8A6; }
+.fu-entry-card { padding: 12px 16px; border-radius: 14px; background: #F8FAFC; border: 1px solid #EEF2F7; transition: border-color 0.2s ease, background 0.2s ease; }
+.fu-entry-card:hover { background: #fff; border-color: #CCFBF1; }
+.fu-entry-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 7px; }
+.fu-date { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: #0F766E; font-variant-numeric: tabular-nums; }
+.fu-outcome { padding: 2px 9px; border-radius: 999px; background: #E2E8F0; color: #334155; font-size: 11px; font-weight: 700; }
+.fu-note { margin: 0; font-size: 13.5px; line-height: 1.6; color: #1E293B; white-space: pre-wrap; word-break: break-word; }
+
+/* Detail grid */
+.fu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.fu-grid > div { padding: 12px 14px; border-radius: 12px; background: #F8FAFC; border: 1px solid #EEF2F7; min-width: 0; }
+.fu-grid dt { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #94A3B8; margin-bottom: 5px; }
+.fu-grid dd { margin: 0; font-size: 14px; font-weight: 700; color: #0F172A; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; word-break: break-word; }
+.fu-mono { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.fu-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.fu-chip-amber { background: #FEF3C7; color: #B45309; }
+.fu-chip-blue { background: #EFF6FF; color: #1D4ED8; }
+
+@media (max-width: 720px) {
+  .fu-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fu-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .fu-pane { animation: none; } }

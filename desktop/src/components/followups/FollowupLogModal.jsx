@@ -30,6 +30,7 @@ import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
+import './followupModal.css';
 
 const OUTCOMES = [
   'Spoke with Customer / Positive Interest',
@@ -620,118 +621,88 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
 
             {/* TAB 1: READ-ONLY ACTIVITY & DISCUSSION TIMELINE (Default on click) */}
             {activeSection === 'timeline' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {/* Non-Editable Quick Info Summary Banner */}
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '16px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px', borderBottom: '1px solid #F1F5F9', paddingBottom: '10px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#F0FDFA', color: '#0F766E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '800' }}>
-                        {customerName.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A' }}>{customerName}</div>
-                        <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span>📞 {phone || 'No phone'}</span>
+              <div className="fu-pane">
+                <section className="fu-summary">
+                  <div className="fu-summary-top">
+                    <div className="fu-person">
+                      <div className="fu-avatar">{customerName.charAt(0).toUpperCase()}</div>
+                      <div className="fu-person-text">
+                        <div className="fu-person-name">{customerName}</div>
+                        <div className="fu-person-meta">
+                          <span className="fu-meta-item"><Phone size={12} /> {phone || 'No phone'}</span>
                           {phone && (
                             <a
+                              className="fu-wa"
                               href={getWhatsAppUrl(phone, selectedFollowUp)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              style={{ color: '#15803D', fontWeight: '800', textDecoration: 'none' }}
                             >
-                              💬 WhatsApp
+                              <MessageSquare size={12} /> WhatsApp
                             </a>
                           )}
-                          <span>• {customerType}</span>
+                          {customerType && <span className="fu-meta-item fu-dotted">{customerType}</span>}
                         </div>
                       </div>
                     </div>
-
-                    <span
-                      style={{
-                        padding: '6px 14px',
-                        borderRadius: '20px',
-                        backgroundColor: '#F0FDFA',
-                        color: '#0F766E',
-                        border: '1px solid #99F6E4',
-                        fontSize: '12px',
-                        fontWeight: '800',
-                      }}
-                    >
-                      Status: {pipelineStatus}
+                    <span className="fu-status">
+                      <i /> {pipelineStatus}
                     </span>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', fontSize: '12.5px' }}>
-                    <div style={{ backgroundColor: '#F8FAFC', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>STAGE</span>
-                      <span style={{ fontWeight: '800', color: '#0F172A' }}>{houseStage}</span>
+                  <div className="fu-facts">
+                    <div className="fu-fact">
+                      <span className="fu-fact-label"><Layers size={12} /> Stage</span>
+                      <b>{houseStage}</b>
                     </div>
-                    <div style={{ backgroundColor: '#F8FAFC', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>PRIORITY</span>
-                      <span style={{ fontWeight: '800', color: leadTemperature === 'Hot' ? '#DC2626' : '#D97706' }}>🔥 {leadTemperature}</span>
+                    <div className="fu-fact">
+                      <span className="fu-fact-label"><Flame size={12} /> Priority</span>
+                      <b className={`fu-temp fu-temp-${String(leadTemperature || '').toLowerCase()}`}>{leadTemperature}</b>
                     </div>
-                    <div style={{ backgroundColor: '#F8FAFC', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>NEXT REMINDER</span>
-                      <span style={{ fontWeight: '800', color: '#2563EB' }}>📅 {nextFollowUp || 'Not Set'}</span>
+                    <div className="fu-fact">
+                      <span className="fu-fact-label"><Calendar size={12} /> Next reminder</span>
+                      <b className="fu-blue">{nextFollowUp || 'Not set'}</b>
                     </div>
-                    <div style={{ backgroundColor: '#F8FAFC', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: '700', textTransform: 'uppercase', display: 'block' }}>QUOTATION</span>
-                      <span style={{ fontWeight: '800', color: '#059669' }}>₹{quotationValue ? Number(quotationValue).toLocaleString('en-IN') : '0'}</span>
+                    <div className="fu-fact">
+                      <span className="fu-fact-label"><DollarSign size={12} /> Quotation</span>
+                      <b className="fu-green">₹{quotationValue ? Number(quotationValue).toLocaleString('en-IN') : '0'}</b>
                     </div>
                   </div>
-                </div>
+                </section>
 
-                {/* Read-Only Timeline Card */}
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', borderBottom: '1px solid #F1F5F9', paddingBottom: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <History size={18} color="#0F766E" />
-                      <h4 style={{ margin: 0, fontSize: '14px', fontWeight: '800', color: '#0F172A' }}>
-                        Activity & Conversation Timeline
-                      </h4>
+                <section className="fu-card">
+                  <header className="fu-card-head">
+                    <div className="fu-card-title">
+                      <span className="fu-card-icon"><History size={16} /></span>
+                      <h4>Activity &amp; Conversation Timeline</h4>
                     </div>
-                    <span style={{ fontSize: '11px', fontWeight: '800', backgroundColor: '#F0FDFA', color: '#0F766E', border: '1px solid #99F6E4', padding: '3px 9px', borderRadius: '6px' }}>
-                      {notesHistory.length} {notesHistory.length === 1 ? 'Timeline Log' : 'Timeline Logs'}
+                    <span className="fu-count">
+                      {notesHistory.length} {notesHistory.length === 1 ? 'entry' : 'entries'}
                     </span>
-                  </div>
+                  </header>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {notesHistory.length === 0 ? (
-                      <div style={{ padding: '24px 16px', textAlign: 'center', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px dashed #CBD5E1', color: '#64748B', fontSize: '13px' }}>
-                        💬 No previous follow-up activity logged yet for {customerName}. Click "Log Activity & Update" above to record the first log.
-                      </div>
-                    ) : (
-                      notesHistory.map((note) => (
-                        <div
-                          key={note.id}
-                          style={{
-                            backgroundColor: '#FFFFFF',
-                            border: '1px solid #E2E8F0',
-                            borderLeft: '4px solid #0F766E',
-                            borderRadius: '10px',
-                            padding: '12px 16px',
-                            boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' }}>
-                            <span style={{ fontSize: '11px', fontWeight: '800', color: '#0F766E', backgroundColor: '#F0FDFA', border: '1px solid #CCFBF1', padding: '2px 8px', borderRadius: '5px', fontFamily: 'monospace' }}>
-                              📅 {note.date || 'Log Entry'}
-                            </span>
-                            {note.outcome && (
-                              <span style={{ fontSize: '11px', fontWeight: '700', color: '#1E293B', backgroundColor: '#F1F5F9', padding: '2px 8px', borderRadius: '5px' }}>
-                                {note.outcome}
-                              </span>
-                            )}
+                  {notesHistory.length === 0 ? (
+                    <div className="fu-empty">
+                      <MessageSquare size={22} />
+                      <b>No activity logged yet</b>
+                      <span>Use “Log Activity &amp; Update Follow-up” to record the first call with {customerName}.</span>
+                    </div>
+                  ) : (
+                    <ol className="fu-timeline">
+                      {notesHistory.map((note) => (
+                        <li key={note.id} className="fu-entry">
+                          <span className="fu-node" />
+                          <div className="fu-entry-card">
+                            <div className="fu-entry-head">
+                              <span className="fu-date"><Calendar size={12} /> {note.date || 'Log entry'}</span>
+                              {note.outcome && <span className="fu-outcome">{note.outcome}</span>}
+                            </div>
+                            <p className="fu-note">{note.text}</p>
                           </div>
-                          <div style={{ fontSize: '13px', color: '#1E293B', lineHeight: '1.5', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontWeight: '500' }}>
-                            {note.text}
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
               </div>
             )}
 
@@ -1196,80 +1167,48 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
 
             {/* TAB 3: CUSTOMER SPECIFICATIONS & CONTACT VIEW */}
             {activeSection === 'info' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '20px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <User size={16} color="#2563EB" />
-                    <span>1. Customer & Contact Details</span>
-                  </div>
+              <div className="fu-pane">
+                <section className="fu-card">
+                  <header className="fu-card-head">
+                    <div className="fu-card-title">
+                      <span className="fu-card-icon"><User size={16} /></span>
+                      <h4>Customer &amp; Contact Details</h4>
+                    </div>
+                  </header>
+                  <dl className="fu-grid">
+                    <div><dt>Customer ID</dt><dd className="fu-mono fu-blue">#{customerId}</dd></div>
+                    <div><dt>Client name</dt><dd>{customerName}</dd></div>
+                    <div>
+                      <dt>Mobile phone</dt>
+                      <dd className="fu-mono">
+                        {phone || '—'}
+                        {phone && (
+                          <a className="fu-wa" href={getWhatsAppUrl(phone, selectedFollowUp)} target="_blank" rel="noopener noreferrer">
+                            <MessageSquare size={12} /> WhatsApp
+                          </a>
+                        )}
+                      </dd>
+                    </div>
+                    <div><dt>Site location</dt><dd>{location || '—'}</dd></div>
+                    <div><dt>Customer type</dt><dd><span className="fu-chip fu-chip-amber">{customerType}</span></dd></div>
+                    <div><dt>Salesperson</dt><dd className="fu-blue">{salesperson}</dd></div>
+                  </dl>
+                </section>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '13px' }}>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Customer ID:</span>{' '}
-                      <strong style={{ color: '#2563EB', fontFamily: 'monospace' }}>#{customerId}</strong>
+                <section className="fu-card">
+                  <header className="fu-card-head">
+                    <div className="fu-card-title">
+                      <span className="fu-card-icon fu-card-icon-green"><Layers size={16} /></span>
+                      <h4>Construction &amp; Material Specifications</h4>
                     </div>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Client Name:</span>{' '}
-                      <strong style={{ color: '#0F172A' }}>{customerName}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Mobile Phone:</span>{' '}
-                      <strong style={{ color: '#0F172A', fontFamily: 'monospace' }}>{phone || '—'}</strong>
-                      {phone && (
-                        <a
-                          href={getWhatsAppUrl(phone, selectedFollowUp)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ marginLeft: '8px', fontSize: '11px', color: '#15803D', fontWeight: '800', textDecoration: 'none' }}
-                        >
-                          💬 WhatsApp
-                        </a>
-                      )}
-                    </div>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Site Location:</span>{' '}
-                      <strong style={{ color: '#0F172A' }}>{location || '—'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Customer Type:</span>{' '}
-                      <span style={{ backgroundColor: '#FEF3C7', color: '#B45309', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: '800' }}>
-                        {customerType}
-                      </span>
-                    </div>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Salesperson:</span>{' '}
-                      <strong style={{ color: '#2563EB' }}>{salesperson}</strong>
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '20px' }}>
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Layers size={16} color="#059669" />
-                    <span>2. Construction & Material Specifications</span>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '13px' }}>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Stage:</span>{' '}
-                      <span style={{ backgroundColor: '#EFF6FF', color: '#1D4ED8', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: '800' }}>
-                        {houseStage}
-                      </span>
-                    </div>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Requirements:</span>{' '}
-                      <strong style={{ color: '#0F172A' }}>{requirements.join(', ') || 'Tiles'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Approx Coverage:</span>{' '}
-                      <strong style={{ color: '#0F172A' }}>{approxQuantity ? `${approxQuantity} sq.ft` : '—'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#64748B', fontWeight: '600' }}>Tile Budget:</span>{' '}
-                      <strong style={{ color: '#0F172A' }}>{tileBudget ? `₹${Number(tileBudget).toLocaleString('en-IN')}` : '—'}</strong>
-                    </div>
-                  </div>
-                </div>
+                  </header>
+                  <dl className="fu-grid">
+                    <div><dt>Stage</dt><dd><span className="fu-chip fu-chip-blue">{houseStage}</span></dd></div>
+                    <div><dt>Requirements</dt><dd>{requirements.join(', ') || 'Tiles'}</dd></div>
+                    <div><dt>Approx coverage</dt><dd>{approxQuantity ? `${approxQuantity} sq.ft` : '—'}</dd></div>
+                    <div><dt>Tile budget</dt><dd>{tileBudget ? `₹${Number(tileBudget).toLocaleString('en-IN')}` : '—'}</dd></div>
+                  </dl>
+                </section>
               </div>
             )}
           </div>
