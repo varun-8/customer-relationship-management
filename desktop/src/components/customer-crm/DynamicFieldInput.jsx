@@ -14,6 +14,7 @@ import {
   Layers,
   ChevronDown,
   Lock,
+  AlertCircle,
 } from 'lucide-react';
 
 export const DynamicFieldInput = ({ field, value, onChange, error }) => {
@@ -46,15 +47,18 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
       return (
         <div
           style={{
-            padding: '9px 13px',
+            boxSizing: 'border-box',
+            minHeight: '44px',
+            padding: '0 14px',
             background: '#F8FAFC',
             border: '1.5px solid #E2E8F0',
-            borderRadius: '8px',
+            borderRadius: '10px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '8px',
             color: '#1E293B',
-            fontSize: '13px',
+            fontSize: '13.5px',
             fontWeight: '600',
           }}
         >
@@ -121,7 +125,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
             <span
               style={{
                 position: 'absolute',
-                left: '12px',
+                left: '14px',
                 color: '#B45309',
                 fontWeight: '800',
                 fontSize: '14px',
@@ -133,7 +137,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
             <input
               type="number"
               className="form-input"
-              style={{ paddingLeft: '32px', fontWeight: '700', color: '#0F172A' }}
+              style={{ paddingLeft: '34px', fontWeight: '700', color: '#0F172A' }}
               placeholder={placeholder || '50000'}
               value={value ?? ''}
               onChange={(e) => handleChange(e.target.value === '' ? '' : Number(e.target.value))}
@@ -148,7 +152,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
               size={14}
               style={{
                 position: 'absolute',
-                left: '12px',
+                left: '14px',
                 color: '#64748B',
                 pointerEvents: 'none',
               }}
@@ -156,7 +160,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
             <input
               type="tel"
               className="form-input"
-              style={{ paddingLeft: '34px', fontFamily: 'monospace', fontWeight: '600' }}
+              style={{ paddingLeft: '38px', fontWeight: '600', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.02em' }}
               placeholder={placeholder || '9876543210'}
               value={value ?? ''}
               onChange={(e) => handleChange(e.target.value)}
@@ -171,7 +175,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
               size={14}
               style={{
                 position: 'absolute',
-                left: '12px',
+                left: '14px',
                 color: '#64748B',
                 pointerEvents: 'none',
               }}
@@ -179,7 +183,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
             <input
               type="email"
               className="form-input"
-              style={{ paddingLeft: '34px' }}
+              style={{ paddingLeft: '38px' }}
               placeholder={placeholder || 'customer@example.com'}
               value={value ?? ''}
               onChange={(e) => handleChange(e.target.value)}
@@ -194,7 +198,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
               size={14}
               style={{
                 position: 'absolute',
-                left: '12px',
+                left: '14px',
                 color: '#64748B',
                 pointerEvents: 'none',
               }}
@@ -202,7 +206,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
             <input
               type="url"
               className="form-input"
-              style={{ paddingLeft: '34px' }}
+              style={{ paddingLeft: '38px' }}
               placeholder={placeholder || 'https://example.com'}
               value={value ?? ''}
               onChange={(e) => handleChange(e.target.value)}
@@ -247,10 +251,12 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
               display: 'flex',
               alignItems: 'center',
               gap: '10px',
-              padding: '10px 14px',
-              background: Boolean(value) ? '#EFF6FF' : '#F8FAFC',
-              border: `1.5px solid ${Boolean(value) ? '#93C5FD' : '#E2E8F0'}`,
-              borderRadius: '8px',
+              boxSizing: 'border-box',
+              minHeight: '44px',
+              padding: '0 14px',
+              background: Boolean(value) ? '#EFF6FF' : '#FFFFFF',
+              border: `1.5px solid ${Boolean(value) ? '#93C5FD' : '#CBD5E1'}`,
+              borderRadius: '10px',
               cursor: 'pointer',
               userSelect: 'none',
               transition: 'all 0.15s ease',
@@ -293,7 +299,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
         }
 
         return (
-          <div style={{ display: 'flex', gap: '8px', padding: '2px 0' }}>
+          <div style={{ display: 'flex', gap: '8px' }}>
             {options.map((opt, idx) => {
               const isChecked = value === opt.value;
               const isYes = String(opt.label).toLowerCase() === 'yes';
@@ -312,10 +318,11 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
                     cursor: 'pointer',
                     fontSize: '13px',
                     color: isChecked ? (isYes ? '#047857' : isNo ? '#B91C1C' : '#1D4ED8') : '#475569',
-                    background: isChecked ? (isYes ? '#ECFDF5' : isNo ? '#FEF2F2' : '#EFF6FF') : '#F8FAFC',
-                    border: `1.5px solid ${isChecked ? (isYes ? '#10B981' : isNo ? '#EF4444' : '#3B82F6') : '#E2E8F0'}`,
-                    padding: '8px 14px',
-                    borderRadius: '8px',
+                    background: isChecked ? (isYes ? '#ECFDF5' : isNo ? '#FEF2F2' : '#EFF6FF') : '#FFFFFF',
+                    border: `1.5px solid ${isChecked ? (isYes ? '#10B981' : isNo ? '#EF4444' : '#3B82F6') : '#CBD5E1'}`,
+                    minHeight: '44px',
+                    padding: '0 14px',
+                    borderRadius: '10px',
                     fontWeight: isChecked ? '700' : '600',
                     transition: 'all 0.15s ease',
                   }}
@@ -369,7 +376,7 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
         };
 
         return (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {options.map((opt, idx) => {
               const isSelected = selectedArr.includes(opt.value);
               return (
@@ -381,12 +388,13 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
-                    padding: '6px 12px',
-                    borderRadius: '20px',
+                    minHeight: '34px',
+                    padding: '0 14px',
+                    borderRadius: '999px',
                     background: isSelected ? '#2563EB' : '#FFFFFF',
-                    border: isSelected ? '1.5px solid #1D4ED8' : '1px solid #E2E8F0',
+                    border: isSelected ? '1.5px solid #2563EB' : '1.5px solid #CBD5E1',
                     color: isSelected ? '#FFFFFF' : '#334155',
-                    fontSize: '12px',
+                    fontSize: '12.5px',
                     fontWeight: isSelected ? '700' : '500',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
@@ -405,20 +413,24 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
         return (
           <div
             style={{
-              padding: '9px 13px',
+              boxSizing: 'border-box',
+              minHeight: '44px',
+              padding: '0 14px',
               background: '#F8FAFC',
               border: '1.5px dashed #CBD5E1',
-              borderRadius: '8px',
+              borderRadius: '10px',
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
               color: '#64748B',
               fontSize: '13px',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
             }}
           >
-            <Hash size={15} color="#2563EB" />
-            <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#1E40AF' }}>
-              {value || '(Auto-assigned by atomic sequence)'}
+            <Hash size={15} color="#2563EB" style={{ flexShrink: 0 }} />
+            <span style={{ fontWeight: value ? '700' : '500', color: value ? '#1E40AF' : '#64748B', fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {value || 'Assigned automatically when saved'}
             </span>
           </div>
         );
@@ -435,28 +447,22 @@ export const DynamicFieldInput = ({ field, value, onChange, error }) => {
     }
   };
 
+  const spansRow = type === 'textarea' || type === 'multiselect' || field.fullWidth || name === 'remarks' || name === 'specialDeliveryNotes';
+
   return (
-    <div
-      className="form-group"
-      style={{
-        marginBottom: '16px',
-        gridColumn: (type === 'textarea' || field.fullWidth || name === 'remarks' || name === 'specialDeliveryNotes') ? '1 / -1' : undefined,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-        <label className="form-label" style={{ margin: 0, fontSize: '11.5px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-          <span>{label}</span>
-          {required && <span style={{ color: '#E11D48', fontWeight: '900', marginLeft: '4px' }}>*</span>}
-        </label>
-        {required && (
-          <span style={{ fontSize: '10px', fontWeight: '700', color: '#94A3B8' }}>
-            REQUIRED
-          </span>
-        )}
-      </div>
+    <div className={`form-group${error ? ' has-error' : ''}`} style={{ gridColumn: spansRow ? '1 / -1' : undefined }}>
+      <label className="form-label">
+        <span>{label}</span>
+        {required && <span className="fm-req" aria-hidden="true">*</span>}
+      </label>
       {renderInput()}
-      {description && <span className="form-help" style={{ fontSize: '11.5px', color: '#64748B', marginTop: '4px', display: 'block' }}>{description}</span>}
-      {error && <span className="form-error" style={{ fontSize: '12px', color: '#E11D48', fontWeight: '700', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>⚠️ {error}</span>}
+      {description && <span className="form-help">{description}</span>}
+      {error && (
+        <span className="form-error" role="alert">
+          <AlertCircle size={14} />
+          <span>{error}</span>
+        </span>
+      )}
     </div>
   );
 };

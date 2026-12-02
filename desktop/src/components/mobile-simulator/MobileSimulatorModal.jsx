@@ -506,7 +506,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
                         {/* Editable Pipeline Status Dropdown */}
                         <div style={{ marginBottom: '10px' }}>
                           <label style={{ fontSize: '11px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '4px' }}>
-                            EDIT PIPELINE STATUS <span style={{ color: '#E11D48' }}>*</span>
+                            Edit Pipeline Status <span style={{ color: '#E11D48' }}>*</span>
                           </label>
                           <select
                             value={mobileLogStatus}
@@ -525,7 +525,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
                         {/* Activity Type Dropdown */}
                         <div style={{ marginBottom: '10px' }}>
                           <label style={{ fontSize: '11px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '4px' }}>
-                            ACTIVITY TYPE <span style={{ color: '#E11D48' }}>*</span>
+                            Activity Type <span style={{ color: '#E11D48' }}>*</span>
                           </label>
                           <select
                             value={mobileLogType}
@@ -543,7 +543,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
                         {/* Next Follow-Up Date */}
                         <div style={{ marginBottom: '10px' }}>
                           <label style={{ fontSize: '11px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '4px' }}>
-                            NEXT FOLLOW-UP DATE
+                            Next Follow-Up Date
                           </label>
                           <input
                             type="date"
@@ -556,7 +556,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
                         {/* Activity Remarks */}
                         <div style={{ marginBottom: '12px' }}>
                           <label style={{ fontSize: '11px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '4px' }}>
-                            REMARKS / NOTES
+                            Remarks / Notes
                           </label>
                           <input
                             type="text"

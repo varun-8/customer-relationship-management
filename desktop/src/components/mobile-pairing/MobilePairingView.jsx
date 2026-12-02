@@ -331,8 +331,8 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
 
               {/* Single Copyable Endpoint Input */}
               <div style={{ marginBottom: '14px' }}>
-                <label style={{ fontSize: '11px', fontWeight: '800', color: '#475569', display: 'block', marginBottom: '6px', letterSpacing: '0.03em' }}>
-                  SERVER API ENDPOINT
+                <label className="form-label">
+                  Server API Endpoint
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <input
@@ -388,7 +388,7 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
               >
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
                   <div style={{ minWidth: 0 }}>
-                    <label style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '4px' }}>
+                    <label className="form-label">
                       PC WI-FI IP
                     </label>
                     <select
@@ -417,8 +417,8 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
                   </div>
 
                   <div style={{ minWidth: 0 }}>
-                    <label style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748B', display: 'block', marginBottom: '4px' }}>
-                      PORT
+                    <label className="form-label">
+                      Port
                     </label>
                     <input
                       type="number"

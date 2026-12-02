@@ -272,7 +272,7 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             {/* Staff Full Name */}
             <div>
-              <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>
+              <label className="form-label">
                 <span>Staff Full Name</span> <span style={{ color: '#EF4444' }}>*</span>
               </label>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -303,7 +303,7 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
 
             {/* Login Email */}
             <div>
-              <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>
+              <label className="form-label">
                 <span>Login Email / Identifier</span> <span style={{ color: '#EF4444' }}>*</span>
               </label>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -335,7 +335,7 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
             {/* Mobile Password & Random Generator */}
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', margin: 0 }}>
+                <label className="form-label">
                   <span>{isEdit ? 'Update Password (Optional)' : 'Password'}</span> {!isEdit && <span style={{ color: '#EF4444' }}>*</span>}
                 </label>
                 <button
@@ -404,7 +404,7 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
             {/* Contact Phone & Account Status Row */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
               <div>
-                <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>
+                <label className="form-label">
                   <span>Contact Phone</span>
                 </label>
                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -430,7 +430,7 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
               </div>
 
               <div>
-                <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>
+                <label className="form-label">
                   <span>Mobile Account Status</span>
                 </label>
                 <button
@@ -461,7 +461,7 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
 
             {/* Access Role Selector Cards */}
             <div>
-              <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#475569', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+              <label className="form-label">
                 <span>Showroom Access Role</span>
               </label>
 

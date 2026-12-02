@@ -205,7 +205,7 @@ export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) =>
             {/* Total Showroom Target */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <label className="form-label">
                   Total Showroom Monthly Target (₹) *
                 </label>
                 {enableStaffTargets && (
@@ -270,8 +270,8 @@ export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) =>
             {enableStaffTargets && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    INDIVIDUAL SALESPERSON ALLOCATIONS
+                  <label className="form-label">
+                    Individual Salesperson Allocations
                   </label>
                   <span style={{ fontSize: '11.5px', fontWeight: '800', color: isBalanced ? '#059669' : '#D97706' }}>
                     Allocated: ₹{totalAllocated.toLocaleString('en-IN')} / ₹{showroomNum.toLocaleString('en-IN')}

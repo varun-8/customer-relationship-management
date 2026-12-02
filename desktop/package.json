@@ -1,7 +1,7 @@
 {
   "name": "vasantham-crm-desktop",
   "private": true,
-  "version": "1.0.18",
+  "version": "1.0.19",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -9,6 +9,7 @@
     "dev:browser": "concurrently -k -n \"BACKEND,DESKTOP\" -c \"bgBlue.bold,bgMagenta.bold\" \"npm --prefix ../backend run dev\" \"vite\"",
     "dev:frontend": "vite",
     "dev:backend": "npm --prefix ../backend run dev",
+    "predev:electron": "vite build",
     "dev:electron": "electron .",
     "build": "vite build",
     "build:exe": "node ../scripts/version.js sync && node ../scripts/setup-bundled-mongodb.js && node ../scripts/stage-backend.js && vite build && electron-builder --win",

@@ -759,7 +759,7 @@ export const FormBuilderView = () => {
               </p>
 
               <div style={{ marginBottom: '16px' }}>
-                <label style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'block', marginBottom: '6px' }}>
+                <label className="form-label">
                   Changelog / Version Notes
                 </label>
                 <input

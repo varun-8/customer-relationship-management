@@ -168,7 +168,7 @@ export const FieldConfigModal = ({ field, onClose }) => {
 
         {/* Body */}
         <div className="modal-body">
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+          <div className="form-grid-2">
             {/* Display Label */}
             <div className="form-group">
               <label className="form-label">
@@ -200,7 +200,7 @@ export const FieldConfigModal = ({ field, onClose }) => {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+          <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label">Placeholder Text</label>
               <input

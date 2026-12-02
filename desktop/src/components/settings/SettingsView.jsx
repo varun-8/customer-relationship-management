@@ -695,7 +695,7 @@ export const SettingsView = ({
           {/* Form Fields */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
             <div>
-              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+              <label className="form-label">
                 Showroom Brand Title *
               </label>
               <input
@@ -703,12 +703,12 @@ export const SettingsView = ({
                 value={appName}
                 onChange={(e) => setAppName(e.target.value)}
                 placeholder="e.g. Vasantham Tiles & Sanitary Wares"
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none' }}
+                className="form-input"
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+              <label className="form-label">
                 Short App Name (Navbar)
               </label>
               <input
@@ -716,12 +716,12 @@ export const SettingsView = ({
                 value={appShortName}
                 onChange={(e) => setAppShortName(e.target.value)}
                 placeholder="e.g. Vasantham CRM"
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none' }}
+                className="form-input"
               />
             </div>
 
             <div style={{ gridColumn: '1 / -1' }}>
-              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+              <label className="form-label">
                 Tagline / Subtitle
               </label>
               <input
@@ -729,13 +729,13 @@ export const SettingsView = ({
                 value={tagline}
                 onChange={(e) => setTagline(e.target.value)}
                 placeholder="e.g. Tiles, Sanitary Wares, CP Fittings & Adhesives"
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', outline: 'none' }}
+                className="form-input"
               />
             </div>
 
             {/* Logo Image Upload */}
             <div style={{ gridColumn: '1 / -1', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0', padding: '14px' }}>
-              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '8px' }}>
+              <label className="form-label">
                 Showroom Logo
               </label>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -842,38 +842,38 @@ export const SettingsView = ({
           {/* Business Info Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
             <div>
-              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+              <label className="form-label">
                 Store Phone / Helpline
               </label>
               <input
                 type="text"
                 value={storePhone}
                 onChange={(e) => setStorePhone(e.target.value)}
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A' }}
+                className="form-input"
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+              <label className="form-label">
                 Store GSTIN Number
               </label>
               <input
                 type="text"
                 value={gstin}
                 onChange={(e) => setGstin(e.target.value)}
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', fontFamily: 'monospace' }}
+                className="form-input" style={{ fontFamily: 'monospace' }}
               />
             </div>
 
             <div style={{ gridColumn: '1 / -1' }}>
-              <label style={{ fontSize: '11.5px', fontWeight: '700', color: '#475569', display: 'block', marginBottom: '5px' }}>
+              <label className="form-label">
                 Showroom Address
               </label>
               <input
                 type="text"
                 value={storeAddress}
                 onChange={(e) => setStoreAddress(e.target.value)}
-                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A' }}
+                className="form-input"
               />
             </div>
           </div>
@@ -946,7 +946,7 @@ export const SettingsView = ({
               rows={6}
               value={waTemplates[activeWaStatusKey] || ''}
               onChange={(e) => setWaTemplates({ ...waTemplates, [activeWaStatusKey]: e.target.value })}
-              style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '12.5px', color: '#0F172A', fontFamily: 'monospace', backgroundColor: '#FFFFFF' }}
+              className="form-textarea" style={{ fontFamily: 'monospace' }}
             />
 
             {/* Live Rendered Message Preview Box */}
@@ -1373,7 +1373,7 @@ export const SettingsView = ({
             {activeAiTab === 'openai' && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginTop: '4px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                  <label className="form-label">
                     OpenAI API Key (ChatGPT)
                   </label>
                   <div style={{ position: 'relative' }}>
@@ -1421,7 +1421,7 @@ export const SettingsView = ({
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                  <label className="form-label">
                     OpenAI Model
                   </label>
                   <select
@@ -1458,7 +1458,7 @@ export const SettingsView = ({
 
                   {isOpenAiCustomModel && (
                     <div style={{ marginTop: '8px' }}>
-                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      <label className="form-label">
                         Custom OpenAI Model Identifier:
                       </label>
                       <input
@@ -1495,7 +1495,7 @@ export const SettingsView = ({
             {activeAiTab === 'gemini' && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginTop: '4px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                  <label className="form-label">
                     Gemini API Key
                   </label>
                   <div style={{ position: 'relative' }}>
@@ -1543,7 +1543,7 @@ export const SettingsView = ({
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                  <label className="form-label">
                     Gemini Model
                   </label>
                   <select
@@ -1580,7 +1580,7 @@ export const SettingsView = ({
 
                   {isCustomModel && (
                     <div style={{ marginTop: '8px' }}>
-                      <label style={{ display: 'block', fontSize: '11.5px', fontWeight: '700', color: '#475569', marginBottom: '4px' }}>
+                      <label className="form-label">
                         Custom Model Identifier / String:
                       </label>
                       <input

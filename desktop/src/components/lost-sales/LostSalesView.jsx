@@ -1207,7 +1207,7 @@ export const LostSalesView = ({ onNavigateTab }) => {
 
               {/* Notes input */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '11px', fontWeight: '800', color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <label className="form-label">
                   Win-Back Strategy / Special Offer Remarks:
                 </label>
                 <textarea
