@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   WifiOff,
+  BarChart3,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { SalesTargetModal } from './SalesTargetModal';
@@ -26,6 +27,8 @@ import { useToneDown } from '../../context/ToneDownContext';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import './dashboardResponsive.css';
+import './dashboardModern.css';
+import { Columns, Delta } from './dashCharts';
 import { ReferralDashboardCard } from '../referrers/ReferralDashboardCard';
 import { DashboardDetailModal } from './DashboardDetailModal';
 import { YearlyDashboardView, ViewModeToggle } from './YearlyDashboardView';
@@ -280,7 +283,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
   }
 
   return (
-    <div className="executive-dashboard-root" style={{ display: 'flex', flexDirection: 'column', gap: isToneDown ? '12px' : '20px' }}>
+    <div className={`executive-dashboard-root${isToneDown ? ' is-tone-down' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: isToneDown ? '12px' : '20px' }}>
       {/* 1. Toolbar (page title lives in the app header above, so it is not repeated here) */}
       <div
         className="dash-toolbar-card"
@@ -426,489 +429,333 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
             </div>
           )}
 
-          {/* 2. Four KPI cards — always ONE horizontal row; density adapts to the available width (see dashboardResponsive.css) */}
-          <div className="dash-kpi-grid">
-            {/* HERO CARD: Monthly Revenue Goal */}
-            <div className="dash-kpi-hero" {...detailProps('revenue', 'Revenue goal')} style={{ backgroundColor: '#0F172A', color: '#FFFFFF', boxShadow: '0 4px 15px rgba(0, 0, 0, 0.05)' }}>
-              <OpenHint />
-              <div>
-                <div className="kp-head" style={{ flexWrap: 'wrap' }}>
-                  <span className="kp-label" style={{ color: '#94A3B8', letterSpacing: '0.05em' }} title={`Showroom revenue goal (${selectedMonth})`}>
-                    <span className="kp-long">SHOWROOM REVENUE GOAL ({selectedMonth})</span>
-                    <span className="kp-short">REVENUE GOAL</span>
-                  </span>
-                  <div className="kp-badge" style={{ backgroundColor: `${achievementColor}25`, color: achievementColor, border: `1px solid ${achievementColor}40` }}>
-                    <Zap />
-                    <span>
-                      {achievement}%<span className="kp-hide-sm"> Achieved</span>
-                    </span>
+          {/* KPI cards: each opens its detailed dashboard */}
+          {(() => {
+            const prevM = metrics?.previous || {};
+            const target = safeNum(kpi.salesTarget);
+            const actual = safeNum(kpi.actualSales);
+            const remaining = Math.max(target - actual, 0);
+            const w = safeNum(kpi.totalWalkins);
+            const q = safeNum(kpi.quotations);
+            const o = safeNum(kpi.orders);
+            const top = Math.max(1, w, q, o);
+            const pctOfB = (a, b) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
+            const hot = Math.min(safeNum(kpi.hotPipelineValue), pipelineValue);
+            const hotPct = pipelineValue > 0 ? Math.round((hot / pipelineValue) * 100) : 0;
+            const stages = (metrics?.insights?.pipeline?.byStage || []).slice(0, 4);
+            const overdue = safeNum(kpi.overdueFollowups);
+            const pending = safeNum(kpi.pendingFollowups);
+            const fuTotal = Math.max(1, overdue + pending);
+            return (
+              <div className="mx-kpis">
+                {/* Revenue goal */}
+                <div className="mx-card mx-card-hero" {...detailProps('revenue', 'Revenue goal')}>
+                  <OpenHint />
+                  <div className="mx-card-head">
+                    <span className="mx-chip" style={{ backgroundColor: 'rgba(96,165,250,0.18)', color: '#93C5FD' }}><IndianRupee size={16} /></span>
+                    <span className="mx-label">Revenue goal</span>
                   </div>
-                </div>
-
-                <div className="kp-hero-val" title={`₹${safeNum(kpi.actualSales).toLocaleString('en-IN')} of ₹${safeNum(kpi.salesTarget).toLocaleString('en-IN')}`}>
-                  <span className="kp-long">₹{safeNum(kpi.actualSales).toLocaleString('en-IN')}</span>
-                  <span className="kp-short">{inrCompact(kpi.actualSales)}</span>{' '}
-                  <span className="kp-hero-target">
-                    / <span className="kp-long">₹{safeNum(kpi.salesTarget).toLocaleString('en-IN')} target</span>
-                    <span className="kp-short">{inrCompact(kpi.salesTarget)}</span>
-                  </span>
-                </div>
-
-                {/* Progress Meter (visible track + marker for "where the month should be today") */}
-                <div style={{ position: 'relative', height: '8px', backgroundColor: 'rgba(255, 255, 255, 0.2)', borderRadius: '4px', marginTop: '10px', overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${Math.min(achievement, 100)}%`, backgroundColor: achievementColor === '#64748B' ? '#94A3B8' : achievementColor, borderRadius: '4px', transition: 'width 0.3s ease' }} />
-                  {forecast?.isCurrentMonth && elapsedPct !== null && (
-                    <div title={`Expected by today: ${Math.round(elapsedPct)}%`} style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.min(elapsedPct, 100)}%`, width: '2px', backgroundColor: '#FFFFFF', opacity: 0.85 }} />
-                  )}
-                </div>
-
-                {/* Pacing */}
-                {forecast?.isCurrentMonth && (
-                  <div className="kp-sub kp-hide-sm" style={{ marginTop: '8px', color: '#CBD5E1' }}>
-                    {safeNum(kpi.actualSales) >= safeNum(kpi.salesTarget) && safeNum(kpi.salesTarget) > 0 ? (
-                      <span style={{ color: '#4ADE80', fontWeight: '700' }}>✓ Target achieved</span>
+                  <div className="mx-value" title={`₹${actual.toLocaleString('en-IN')}`}>{inrCompact(actual)}<small> / {inrCompact(target)}</small></div>
+                  <div className="mx-sub">
+                    <span className="mx-badge" style={{ backgroundColor: `${achievementColor}2E`, color: achievementColor === '#64748B' ? '#CBD5E1' : achievementColor }}>
+                      <Zap size={12} /> {achievement}% achieved
+                    </span>
+                    {safeNum(prevM.actualSales) > 0 && <span className="mx-vs"><Delta now={actual} before={prevM.actualSales} /> vs last month</span>}
+                  </div>
+                  <div className="mx-meter">
+                    <div style={{ width: `${Math.min(achievement, 100)}%`, backgroundColor: achievementColor === '#64748B' ? '#94A3B8' : achievementColor }} />
+                    {forecast?.isCurrentMonth && elapsedPct !== null && <i title={`Expected by today: ${Math.round(elapsedPct)}%`} style={{ left: `${Math.min(elapsedPct, 100)}%` }} />}
+                  </div>
+                  <dl className="mx-mini">
+                    <div><dt>Remaining</dt><dd>{inrCompact(remaining)}</dd></div>
+                    {forecast?.isCurrentMonth ? (
+                      <>
+                        <div><dt>Projected</dt><dd>{forecast.daysElapsed >= 3 && actual > 0 ? inrCompact(forecast.projectedSales) : '—'}</dd></div>
+                        <div><dt>Need / day</dt><dd>{remaining > 0 && forecast.daysLeft > 0 ? inrCompact(forecast.requiredDailyRate) : '—'}</dd></div>
+                      </>
                     ) : (
                       <>
-                        {forecast.daysElapsed >= 3 && safeNum(kpi.actualSales) > 0 && (
-                          <span className="kp-hide-md">Projected <strong style={{ color: '#FFFFFF' }}>{inrCompact(forecast.projectedSales)}</strong> by month end · </span>
-                        )}
-                        {forecast.daysLeft > 0 ? (
-                          <span>need <strong style={{ color: '#FFFFFF' }}>{inrCompact(forecast.requiredDailyRate)}/day</strong><span className="kp-hide-md"> for {forecast.daysLeft} more day{forecast.daysLeft === 1 ? '' : 's'}</span></span>
-                        ) : (
-                          <span>last day of the month</span>
-                        )}
+                        <div><dt>Orders</dt><dd>{o}</dd></div>
+                        <div><dt>Avg bill</dt><dd>{safeNum(kpi.averageBillValue) > 0 ? inrCompact(kpi.averageBillValue) : '—'}</dd></div>
                       </>
                     )}
-                  </div>
-                )}
-              </div>
-
-              <div className="kp-sub kp-hide-md" style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginTop: '10px', color: '#CBD5E1' }}>
-                <span>Rem: <strong style={{ color: '#FFFFFF' }}>₹{Math.max(safeNum(kpi.salesTarget) - safeNum(kpi.actualSales), 0).toLocaleString('en-IN')}</strong></span>
-                <span>Orders: <strong style={{ color: '#4ADE80' }}>{kpi.orders || 0} closed</strong></span>
-              </div>
-            </div>
-
-            {/* CARD 2: Conversion Funnel — one labelled row per stage; each bar is sized against the biggest stage */}
-            <div className="dash-kpi-card" {...detailProps('funnel', 'Conversion funnel')} style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-              <OpenHint />
-              <div className="kp-head">
-                <span className="kp-label" style={{ color: '#64748B' }} title="Conversion funnel">
-                  <span className="kp-long">CONVERSION FUNNEL</span>
-                  <span className="kp-short">FUNNEL</span>
-                </span>
-                <div className="kp-icon" style={{ backgroundColor: '#EFF6FF', color: '#2563EB' }}>
-                  <Users />
+                  </dl>
                 </div>
-              </div>
 
-              {(() => {
-                const w = safeNum(kpi.totalWalkins);
-                const q = safeNum(kpi.quotations);
-                const o = safeNum(kpi.orders);
-                const top = Math.max(1, w, q, o);
-                const pct = (a, b) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
-                const stages = [
-                  { label: 'Walk-ins', v: w, c: '#2563EB', note: 'all leads this month' },
-                  { label: 'Quotations', v: q, c: '#7C3AED', note: w > 0 ? `${pct(q, w)}% of walk-ins` : '' },
-                  { label: 'Orders won', v: o, c: '#059669', note: q > 0 ? `${pct(o, q)}% of quotations` : '' },
-                ];
-                if (w + q + o === 0) {
-                  return (
-                    <div className="kp-funnel-empty">
-                      <span className="kp-funnel-empty-title">No funnel activity yet</span>
-                      <span className="kp-hide-sm">Walk-ins, quotations and orders appear here as they are recorded.</span>
-                    </div>
-                  );
-                }
-                return (
-                  <div className="kp-funnel">
-                    {stages.map((st) => (
-                      <div key={st.label} className="kp-fr">
-                        <div className="kp-fr-top">
-                          <span className="kp-fr-dot" style={{ backgroundColor: st.c }} />
-                          <span className="kp-fr-label">{st.label}</span>
-                          <span className="kp-fr-val">{st.v}</span>
-                        </div>
-                        <div className="kp-fr-track kp-hide-md" aria-hidden="true">
-                          <div className="kp-fr-fill" style={{ width: `${st.v > 0 ? Math.max(4, (st.v / top) * 100) : 0}%`, backgroundColor: st.c }} />
-                        </div>
-                        {st.note ? <div className="kp-fr-note kp-hide-md">{st.note}</div> : null}
+                {/* Funnel */}
+                <div className="mx-card" {...detailProps('funnel', 'Conversion funnel')}>
+                  <OpenHint />
+                  <div className="mx-card-head">
+                    <span className="mx-chip" style={{ backgroundColor: '#EFF6FF', color: '#2563EB' }}><Users size={16} /></span>
+                    <span className="mx-label">Conversion funnel</span>
+                  </div>
+                  <div className="mx-value">{kpi.conversionRate || 0}%<small> walk-in to order</small></div>
+                  <div className="mx-sub">
+                    {safeNum(prevM.conversionRate) > 0 || safeNum(kpi.conversionRate) > 0 ? <span className="mx-vs"><Delta now={kpi.conversionRate} before={prevM.conversionRate} /> vs last month</span> : <span className="mx-vs">No data yet</span>}
+                  </div>
+                  <div className="mx-funnel">
+                    {[
+                      { label: 'Walk-ins', v: w, c: '#2563EB', note: '' },
+                      { label: 'Quotations', v: q, c: '#7C3AED', note: w > 0 ? `${pctOfB(q, w)}%` : '' },
+                      { label: 'Orders won', v: o, c: '#059669', note: q > 0 ? `${pctOfB(o, q)}%` : '' },
+                    ].map((st) => (
+                      <div key={st.label}>
+                        <div className="mx-fr-top"><span>{st.label}</span><b>{st.v}{st.note ? <em>{st.note}</em> : null}</b></div>
+                        <div className="mx-track"><div style={{ width: `${st.v > 0 ? Math.max(4, (st.v / top) * 100) : 0}%`, backgroundColor: st.c }} /></div>
                       </div>
                     ))}
                   </div>
-                );
-              })()}
-
-              <div className="kp-foot">
-                <span className="kp-foot-label">Overall conversion</span>
-                <span className="kp-pill" style={safeNum(kpi.conversionRate) > 0 ? { backgroundColor: '#ECFDF5', color: '#047857' } : { backgroundColor: '#F1F5F9', color: '#475569' }}>
-                  {kpi.conversionRate || 0}%
-                </span>
-              </div>
-            </div>
-
-            {/* CARD 3: Follow-up Velocity */}
-            <div className="dash-kpi-card" {...detailProps('followups', 'Follow-up velocity')} style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-              <OpenHint />
-              <div className="kp-head">
-                <span className="kp-label" style={{ color: '#64748B' }} title="Follow-up velocity">
-                  <span className="kp-long">FOLLOW-UP VELOCITY</span>
-                  <span className="kp-short">FOLLOW-UPS</span>
-                </span>
-                <div className="kp-icon" style={{ backgroundColor: '#FAF5FF', color: '#7C3AED' }}>
-                  <PhoneCall />
                 </div>
-              </div>
 
-              <div className="kp-tiles">
-                <div className="kp-tile">
-                  <div className="kp-micro">PENDING</div>
-                  <div className="kp-num" style={{ color: '#0F172A' }}>{kpi.pendingFollowups || 0}</div>
-                </div>
-                <div className="kp-tile" style={safeNum(kpi.overdueFollowups) > 0 ? { backgroundColor: '#FEF2F2', borderColor: '#FECACA' } : { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }}>
-                  <div className="kp-micro" style={{ color: safeNum(kpi.overdueFollowups) > 0 ? '#DC2626' : '#059669', fontWeight: 800 }}>OVERDUE</div>
-                  <div className="kp-num" style={{ color: safeNum(kpi.overdueFollowups) > 0 ? '#DC2626' : '#059669' }}>{kpi.overdueFollowups || 0}</div>
-                </div>
-              </div>
-
-              <div className="kp-sub kp-push" style={{ color: kpi.overdueFollowups > 0 ? '#DC2626' : '#059669', fontWeight: '700' }}>
-                {kpi.overdueFollowups > 0 ? (
-                  <>
-                    <span className="kp-hide-md">• {kpi.overdueFollowups} leads need immediate follow-up</span>
-                    <span className="kp-short">• {kpi.overdueFollowups} need follow-up</span>
-                  </>
-                ) : (
-                  '✓ Up to date'
-                )}
-                {kpi.overdueFollowups > 0 && overdueFollowups.length > 0 && safeNum(overdueFollowups[0].daysOverdue) > 0 ? (
-                  <span className="kp-hide-sm" style={{ color: '#64748B', fontWeight: '600' }}> · oldest {overdueFollowups[0].daysOverdue}d late</span>
-                ) : null}
-              </div>
-            </div>
-
-            {/* CARD 4: Open Pipeline (value still to be won) */}
-            <div className="dash-kpi-card" {...detailProps('pipeline', 'Open pipeline')} style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
-              <OpenHint />
-              <div className="kp-head">
-                <span className="kp-label" style={{ color: '#64748B' }} title="Open pipeline">OPEN PIPELINE</span>
-                <div className="kp-icon" style={{ backgroundColor: '#FFF7ED', color: '#EA580C' }}>
-                  <Flame />
-                </div>
-              </div>
-
-              <div style={{ marginTop: '10px' }}>
-                <div className="kp-big" title={`₹${pipelineValue.toLocaleString('en-IN')}`}>
-                  {inrCompact(pipelineValue)}
-                </div>
-                <div className="kp-micro kp-hide-sm" style={{ marginTop: '2px' }}>QUOTED VALUE STILL OPEN</div>
-              </div>
-
-              {(() => {
-                const hot = Math.min(safeNum(kpi.hotPipelineValue), pipelineValue);
-                const hotPct = pipelineValue > 0 ? Math.round((hot / pipelineValue) * 100) : 0;
-                const other = Math.max(pipelineValue - hot, 0);
-                return (
-                  <div className="kp-push">
-                    <div className="kp-split kp-hide-md" aria-hidden="true">
-                      <div style={{ width: `${hotPct}%`, backgroundColor: '#EA580C' }} />
-                      <div style={{ width: `${100 - hotPct}%`, backgroundColor: '#FED7AA' }} />
-                    </div>
-                    <div className="kp-sub" style={{ color: '#64748B', marginTop: '6px', fontWeight: '600' }}>
-                      <i className="kp-dot" style={{ backgroundColor: '#EA580C' }} />
-                      <strong style={{ color: '#EA580C' }}>{inrCompact(hot)}</strong> hot
-                      {other > 0 ? (
-                        <span className="kp-hide-sm">
-                          {' '}· <i className="kp-dot" style={{ backgroundColor: '#FED7AA' }} />
-                          {inrCompact(other)} other
-                        </span>
-                      ) : (
-                        <span className="kp-hide-sm"> ({hotPct}% of pipeline)</span>
-                      )}
-                      <span className="kp-hide-md">{safeNum(kpi.averageBillValue) > 0 ? ` · avg bill ${inrCompact(kpi.averageBillValue)}` : ''}</span>
-                    </div>
+                {/* Follow-ups */}
+                <div className="mx-card" {...detailProps('followups', 'Follow-up velocity')}>
+                  <OpenHint />
+                  <div className="mx-card-head">
+                    <span className="mx-chip" style={{ backgroundColor: '#FAF5FF', color: '#7C3AED' }}><PhoneCall size={16} /></span>
+                    <span className="mx-label">Follow-up velocity</span>
                   </div>
-                );
-              })()}
-            </div>
-          </div>
+                  <div className="mx-value" style={{ color: overdue > 0 ? '#DC2626' : '#059669' }}>
+                    {overdue}<small> overdue</small>
+                  </div>
+                  <div className="mx-sub">
+                    <span className="mx-vs">
+                      {overdue > 0
+                        ? `${overdue} lead${overdue === 1 ? '' : 's'} need a call now${overdueFollowups.length > 0 && safeNum(overdueFollowups[0].daysOverdue) > 0 ? ` · oldest ${overdueFollowups[0].daysOverdue}d late` : ''}`
+                        : '✓ Every follow-up is on schedule'}
+                    </span>
+                  </div>
+                  <div className="mx-split" aria-hidden="true">
+                    <div style={{ width: `${(overdue / fuTotal) * 100}%`, backgroundColor: '#EF4444' }} />
+                    <div style={{ width: `${(pending / fuTotal) * 100}%`, backgroundColor: '#A78BFA' }} />
+                  </div>
+                  <dl className="mx-mini mx-mini-2">
+                    <div><dt><i style={{ backgroundColor: '#EF4444' }} />Overdue</dt><dd>{overdue}</dd></div>
+                    <div><dt><i style={{ backgroundColor: '#A78BFA' }} />Pending</dt><dd>{pending}</dd></div>
+                  </dl>
+                </div>
+
+                {/* Pipeline */}
+                <div className="mx-card" {...detailProps('pipeline', 'Open pipeline')}>
+                  <OpenHint />
+                  <div className="mx-card-head">
+                    <span className="mx-chip" style={{ backgroundColor: '#FFF7ED', color: '#EA580C' }}><Flame size={16} /></span>
+                    <span className="mx-label">Open pipeline</span>
+                  </div>
+                  <div className="mx-value" title={`₹${pipelineValue.toLocaleString('en-IN')}`}>{inrCompact(pipelineValue)}<small> quoted, still open</small></div>
+                  <div className="mx-sub"><span className="mx-vs"><b style={{ color: '#EA580C' }}>{inrCompact(hot)}</b> hot ({hotPct}%){safeNum(kpi.averageBillValue) > 0 ? ` · avg bill ${inrCompact(kpi.averageBillValue)}` : ''}</span></div>
+                  <div className="mx-split" aria-hidden="true">
+                    <div style={{ width: `${hotPct}%`, backgroundColor: '#EA580C' }} />
+                    <div style={{ width: `${100 - hotPct}%`, backgroundColor: '#FED7AA' }} />
+                  </div>
+                  {stages.length > 0 ? (
+                    <ul className="mx-stages">
+                      {stages.map((s) => (
+                        <li key={s.status}><span>{s.status}</span><b>{s.count}</b><em>{inrCompact(s.value)}</em></li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mx-empty-line">No open deals right now.</p>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Daily revenue + team leaderboard */}
+          {(() => {
+            const trend = metrics?.dailyTrend || [];
+            const nowD = new Date();
+            const todayKey = `${nowD.getFullYear()}-${pad2(nowD.getMonth() + 1)}-${pad2(nowD.getDate())}`;
+            const hasSales = trend.some((d) => safeNum(d.sales) > 0);
+            const ranked = [...salespersonPerformance].filter((s) => safeNum(s.sales) > 0).sort((a, b) => b.sales - a.sales).slice(0, 5);
+            const maxSales = Math.max(1, ...ranked.map((s) => safeNum(s.sales)));
+            return (
+              <div className="mx-row2">
+                <section className="mx-panel">
+                  <header className="mx-panel-head">
+                    <div><h4><BarChart3 size={16} /> Daily revenue</h4><p>Sales billed each day of {selectedMonth}</p></div>
+                    {metrics?.insights?.revenue?.bestDay && (
+                      <span className="mx-tag mx-tag-green">Best day {shortDate(metrics.insights.revenue.bestDay.date)} · {inrCompact(metrics.insights.revenue.bestDay.sales)}</span>
+                    )}
+                  </header>
+                  {hasSales ? (
+                    <Columns
+                      data={trend.map((d) => ({ label: String(Number(d.date.slice(8, 10))), value: safeNum(d.sales), color: d.date === todayKey ? '#F59E0B' : '#2563EB' }))}
+                      height={190}
+                      labelEvery={Math.ceil(trend.length / 12)}
+                    />
+                  ) : (
+                    <p className="mx-empty">No sales billed yet this month. Daily bars appear as orders are recorded.</p>
+                  )}
+                </section>
+
+                <section className="mx-panel">
+                  <header className="mx-panel-head">
+                    <div><h4><Award size={16} /> Top performers</h4><p>Revenue billed this month</p></div>
+                  </header>
+                  {ranked.length > 0 ? (
+                    <ol className="mx-board">
+                      {ranked.map((s, i) => (
+                        <li key={s.staff}>
+                          <span className={`mx-rank mx-rank-${i + 1}`}>{i + 1}</span>
+                          <div>
+                            <div className="mx-board-top"><strong>{s.staff}</strong><b>{inrCompact(s.sales)}</b></div>
+                            <div className="mx-track"><div style={{ width: `${(safeNum(s.sales) / maxSales) * 100}%`, backgroundColor: i === 0 ? '#059669' : '#93C5FD' }} /></div>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="mx-empty">No sales recorded against staff yet.</p>
+                  )}
+                </section>
+              </div>
+            );
+          })()}
 
           {/* Referrers: what is waiting for approval and what is owed (hidden when not used or not allowed) */}
           <ReferralDashboardCard onOpen={onViewAll ? () => onViewAll('referrers') : undefined} />
 
-          {/* 4. Actionable Side-by-Side Panels */}
-          <div className="dash-panels">
-            {/* Left: Urgent Overdue Follow-ups */}
-            <div className="dash-side-panel" style={{ backgroundColor: '#FFFFFF', borderRadius: isToneDown ? '8px' : '20px', border: '1px solid #CBD5E1', padding: isToneDown ? '12px 14px' : '20px', boxShadow: isToneDown ? 'none' : '0 2px 8px rgba(0,0,0,0.02)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: isToneDown ? '10px' : '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <AlertTriangle size={isToneDown ? 14 : 16} color={isToneDown ? '#0F172A' : '#DC2626'} />
-                  <span style={{ fontSize: isToneDown ? '13px' : '14px', fontWeight: '800', color: '#0F172A' }}>Urgent Overdue Follow-ups</span>
-                </div>
-                <span style={{ fontSize: '11px', color: isToneDown ? '#0F172A' : '#DC2626', fontWeight: '800', backgroundColor: isToneDown ? '#F1F5F9' : '#FEE2E2', border: isToneDown ? '1px solid #CBD5E1' : 'none', padding: '1px 6px', borderRadius: '4px' }}>
-                  {totals.overdue > PANEL_LIMIT ? `${PANEL_LIMIT} of ${totals.overdue}` : `${Math.min(overdueFollowups.length, PANEL_LIMIT)} urgent`}
-                </span>
-              </div>
-
+          {/* Action lists */}
+          <div className="mx-lists">
+            <section className="mx-panel">
+              <header className="mx-panel-head">
+                <div><h4 style={{ color: '#B91C1C' }}><AlertTriangle size={16} /> Overdue follow-ups</h4><p>Call these customers first</p></div>
+                <span className="mx-tag mx-tag-red">{totals.overdue > PANEL_LIMIT ? `${PANEL_LIMIT} of ${totals.overdue}` : `${Math.min(overdueFollowups.length, PANEL_LIMIT)} urgent`}</span>
+              </header>
               {overdueFollowups.length === 0 ? (
-                <div style={{ padding: '16px', textAlign: 'center', color: '#0F172A', fontSize: '12px', fontWeight: '600' }}>
-                  ✓ No overdue follow-ups! All active deals contacted on schedule.
-                </div>
+                <p className="mx-empty mx-empty-good">✓ No overdue follow-ups. Every active deal is on schedule.</p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <ul className="mx-items">
                   {overdueFollowups.slice(0, PANEL_LIMIT).map((lead) => {
                     const waUrl = getWhatsAppUrl(lead.phone, lead);
                     const name = String(lead.customerName || '').trim() || 'Unnamed customer';
-                    const rep = String(lead.salesperson || '').trim();
-                    const shortRep = rep.replace(/\s*\(.*?\)\s*/g, ' ').trim(); // "Karthik Raja (Showroom Executive)" -> "Karthik Raja"
+                    const rep = String(lead.salesperson || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
                     const value = safeNum(lead.quotationValue);
-                    const meta = [shortRep, lead.nextFollowUp ? `due ${shortDate(lead.nextFollowUp)}` : ''].filter(Boolean).join(' • ');
                     return (
-                      <div key={lead.customerId} className="dash-od-row">
-                        <span className="dash-avatar" style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }} aria-hidden="true">
-                          {name.charAt(0).toUpperCase()}
-                        </span>
-                        <div className="dash-od-body">
-                          <div className="dash-od-line">
-                            <span className="dash-od-name dash-ellipsis" title={name}>{name}</span>
-                            <span className="dash-od-value" title={value > 0 ? `₹${value.toLocaleString('en-IN')}` : 'No quotation value yet'}>
-                              {value > 0 ? inrCompact(value) : '—'}
-                            </span>
-                          </div>
-                          <div className="dash-od-line">
-                            <div className="dash-od-info">
-                              <span className="dash-od-late">{lead.daysOverdue}d overdue</span>
-                              <span className="dash-od-meta dash-ellipsis" title={[rep, lead.nextFollowUp ? `due ${shortDate(lead.nextFollowUp)}` : ''].filter(Boolean).join(' • ')}>
-                                {meta}
-                              </span>
-                            </div>
-                            {lead.phone && (
-                              <div className="dash-od-actions">
-                                <a href={`tel:${lead.phone}`} className="dash-od-btn dash-od-call" title={`Call ${lead.phone}`} aria-label={`Call ${name}`}>
-                                  <Phone size={13} />
-                                </a>
-                                <a href={waUrl} target="_blank" rel="noopener noreferrer" className="dash-od-btn dash-od-wa" title="WhatsApp Sales Outreach" aria-label={`WhatsApp ${name}`}>
-                                  <MessageSquare size={13} />
-                                </a>
-                              </div>
-                            )}
-                          </div>
+                      <li key={lead.customerId}>
+                        <span className="mx-avatar" style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}>{name.charAt(0).toUpperCase()}</span>
+                        <div className="mx-item-body">
+                          <div className="mx-item-top"><strong title={name}>{name}</strong><b>{value > 0 ? inrCompact(value) : '—'}</b></div>
+                          <div className="mx-item-meta"><span className="mx-late">{lead.daysOverdue}d overdue</span>{[rep, lead.nextFollowUp ? `due ${shortDate(lead.nextFollowUp)}` : ''].filter(Boolean).join(' · ')}</div>
                         </div>
-                      </div>
+                        {lead.phone && (
+                          <div className="mx-actions">
+                            <a href={`tel:${lead.phone}`} title={`Call ${lead.phone}`} aria-label={`Call ${name}`}><Phone size={14} /></a>
+                            <a href={waUrl} target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label={`WhatsApp ${name}`}><MessageSquare size={14} /></a>
+                          </div>
+                        )}
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               )}
               <ViewAll total={totals.overdue} shown={PANEL_LIMIT} label="overdue follow-ups" onClick={onViewAll ? () => onViewAll('overdue') : undefined} />
-            </div>
+            </section>
 
-            {/* Right: Recent Deal Wins */}
-            <div className="dash-side-panel" style={{ backgroundColor: '#FFFFFF', borderRadius: isToneDown ? '8px' : '20px', border: '1px solid #CBD5E1', padding: isToneDown ? '12px 14px' : '20px', boxShadow: isToneDown ? 'none' : '0 2px 8px rgba(0,0,0,0.02)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: isToneDown ? '10px' : '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <CheckCircle size={isToneDown ? 14 : 16} color={isToneDown ? '#0F172A' : '#059669'} />
-                  <span style={{ fontSize: isToneDown ? '13px' : '14px', fontWeight: '800', color: '#0F172A' }}>Recent Deal Wins</span>
-                </div>
-                <span style={{ fontSize: '11px', color: isToneDown ? '#0F172A' : '#059669', fontWeight: '800', backgroundColor: isToneDown ? '#F1F5F9' : '#DCFCE7', border: isToneDown ? '1px solid #CBD5E1' : 'none', padding: '1px 6px', borderRadius: '4px' }}>
-                  {totals.wins > PANEL_LIMIT ? `Latest ${PANEL_LIMIT} of ${totals.wins}` : 'Confirmed Orders'}
-                </span>
-              </div>
-
+            <section className="mx-panel">
+              <header className="mx-panel-head">
+                <div><h4 style={{ color: '#047857' }}><CheckCircle size={16} /> Recent deal wins</h4><p>Latest confirmed orders</p></div>
+                <span className="mx-tag mx-tag-green">{totals.wins > PANEL_LIMIT ? `Latest ${PANEL_LIMIT} of ${totals.wins}` : `${totals.wins} confirmed`}</span>
+              </header>
               {recentDeals.length === 0 ? (
-                <div style={{ padding: '16px', textAlign: 'center', color: '#64748B', fontSize: '12px' }}>
-                  No deals closed yet this month.
-                </div>
+                <p className="mx-empty">No deals closed yet this month.</p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <ul className="mx-items">
                   {recentDeals.slice(0, PANEL_LIMIT).map((deal) => (
-                    <div
-                      key={deal.customerId + deal.date}
-                      style={{
-                        backgroundColor: isToneDown ? '#FFFFFF' : '#F0FDF4',
-                        borderRadius: isToneDown ? '6px' : '12px',
-                        border: isToneDown ? '1px solid #E2E8F0' : '1px solid #DCFCE7',
-                        padding: isToneDown ? '8px 10px' : '10px 14px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                      }}
-                    >
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="dash-ellipsis" style={{ fontWeight: '800', color: '#0F172A', fontSize: '12px' }}>
-                          ✓ {deal.customerName}
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px' }}>
-                          Billed by {deal.salesperson} • {shortDate(deal.date)}
-                        </div>
+                    <li key={deal.customerId + deal.date}>
+                      <span className="mx-avatar" style={{ backgroundColor: '#DCFCE7', color: '#047857' }}><CheckCircle size={15} /></span>
+                      <div className="mx-item-body">
+                        <div className="mx-item-top"><strong title={deal.customerName}>{deal.customerName}</strong><b>₹{Number(deal.orderValue || 0).toLocaleString('en-IN')}</b></div>
+                        <div className="mx-item-meta">Billed by {String(deal.salesperson || '').replace(/\s*\(.*?\)\s*/g, ' ').trim()} · {shortDate(deal.date)}</div>
                       </div>
-                      <div style={{ fontWeight: '800', fontSize: isToneDown ? '12.5px' : '14px', color: '#0F172A' }}>
-                        ₹{Number(deal.orderValue || 0).toLocaleString('en-IN')}
-                      </div>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
               <ViewAll total={totals.wins} shown={PANEL_LIMIT} label="confirmed orders" onClick={onViewAll ? () => onViewAll('wins') : undefined} />
-            </div>
-            {/* Third: Biggest Open Deals */}
-            <div className="dash-side-panel" style={{ backgroundColor: '#FFFFFF', borderRadius: isToneDown ? '8px' : '20px', border: '1px solid #CBD5E1', padding: isToneDown ? '12px 14px' : '20px', boxShadow: isToneDown ? 'none' : '0 2px 8px rgba(0,0,0,0.02)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: isToneDown ? '10px' : '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Flame size={isToneDown ? 14 : 16} color={isToneDown ? '#0F172A' : '#EA580C'} />
-                  <span style={{ fontSize: isToneDown ? '13px' : '14px', fontWeight: '800', color: '#0F172A' }}>Biggest Open Deals</span>
-                </div>
-                <span style={{ fontSize: '11px', color: isToneDown ? '#0F172A' : '#EA580C', fontWeight: '800', backgroundColor: isToneDown ? '#F1F5F9' : '#FFEDD5', border: isToneDown ? '1px solid #CBD5E1' : 'none', padding: '1px 6px', borderRadius: '4px' }}>
-                  {totals.deals > PANEL_LIMIT ? `Top ${PANEL_LIMIT} of ${totals.deals}` : `Top ${Math.min(topOpportunities.length, PANEL_LIMIT)}`}
-                </span>
-              </div>
+            </section>
 
+            <section className="mx-panel">
+              <header className="mx-panel-head">
+                <div><h4 style={{ color: '#C2410C' }}><Flame size={16} /> Biggest open deals</h4><p>Highest quoted value still open</p></div>
+                <span className="mx-tag mx-tag-orange">{totals.deals > PANEL_LIMIT ? `Top ${PANEL_LIMIT} of ${totals.deals}` : `Top ${Math.min(topOpportunities.length, PANEL_LIMIT)}`}</span>
+              </header>
               {topOpportunities.length === 0 ? (
-                <div style={{ padding: '16px', textAlign: 'center', color: '#64748B', fontSize: '12px' }}>
-                  No open deals with a quotation value yet.
-                </div>
+                <p className="mx-empty">No open deals with a quotation value yet.</p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <ul className="mx-items">
                   {topOpportunities.slice(0, PANEL_LIMIT).map((deal, i) => (
-                    <div
-                      key={`${deal.customerId || deal.customerName}-${i}`}
-                      style={{ backgroundColor: isToneDown ? '#FFFFFF' : '#FFFAF5', borderRadius: isToneDown ? '6px' : '12px', border: isToneDown ? '1px solid #E2E8F0' : '1px solid #FED7AA', padding: isToneDown ? '8px 10px' : '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}
-                    >
-                      <span className="dash-avatar" style={{ backgroundColor: '#FFEDD5', color: '#C2410C' }} aria-hidden="true">{i + 1}</span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: '800', color: '#0F172A', fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{deal.customerName}</div>
-                        <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {deal.salesperson} • {deal.status}{deal.nextFollowUp ? ` • next ${shortDate(deal.nextFollowUp)}` : ''}
-                        </div>
+                    <li key={`${deal.customerId || deal.customerName}-${i}`}>
+                      <span className="mx-avatar" style={{ backgroundColor: '#FFEDD5', color: '#C2410C' }}>{i + 1}</span>
+                      <div className="mx-item-body">
+                        <div className="mx-item-top"><strong title={deal.customerName}>{deal.customerName}</strong><b>{inrCompact(deal.quotationValue)}</b></div>
+                        <div className="mx-item-meta">{String(deal.salesperson || '').replace(/\s*\(.*?\)\s*/g, ' ').trim()} · {deal.status}{deal.nextFollowUp ? ` · next ${shortDate(deal.nextFollowUp)}` : ''}</div>
                       </div>
-                      <div style={{ fontWeight: '800', fontSize: isToneDown ? '12.5px' : '14px', color: '#0F172A', whiteSpace: 'nowrap' }}>
-                        {inrCompact(deal.quotationValue)}
-                      </div>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
               <ViewAll total={totals.deals} shown={PANEL_LIMIT} label="open deals" onClick={onViewAll ? () => onViewAll('deals') : undefined} />
-            </div>
+            </section>
           </div>
 
-          {/* 3. Salesperson Performance Matrix */}
-          <div
-            className="dash-table-card"
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: isToneDown ? '8px' : '20px',
-              border: '1px solid #CBD5E1',
-              boxShadow: isToneDown ? 'none' : '0 4px 15px rgba(0, 0, 0, 0.03)',
-              overflow: 'hidden',
-            }}
-          >
-            <div style={{ padding: isToneDown ? '10px 14px' : '16px 20px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #CBD5E1', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Award size={isToneDown ? 15 : 18} color={isToneDown ? '#0F172A' : '#2563EB'} />
-                <span style={{ fontSize: isToneDown ? '13px' : '14px', fontWeight: '800', color: '#0F172A' }}>
-                  Sales Executive Performance Matrix ({selectedMonth})
-                </span>
-              </div>
-              {!isToneDown && (
-                <span style={{ fontSize: '12px', color: '#64748B' }}>
-                  Individual target achievement & conversion rates
-                </span>
-              )}
-            </div>
-
+          {/* Sales executive matrix */}
+          <section className="mx-panel mx-panel-flush">
+            <header className="mx-panel-head mx-panel-head-pad">
+              <div><h4><Users size={16} /> Sales executive performance</h4><p>Target achievement and conversion · {selectedMonth}</p></div>
+            </header>
             {allStaffIdle ? (
-              <div style={{ padding: isToneDown ? '14px' : '22px 20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
-                  No sales recorded yet this month.
-                  {sameTarget ? <span style={{ color: '#64748B', fontWeight: '600' }}> Each executive has a target of ₹{sameTarget.toLocaleString('en-IN')}.</span> : null}
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {staffRows.map((s) => (
-                    <span key={s.staff} style={{ fontSize: '12px', fontWeight: '700', color: '#334155', backgroundColor: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '999px', padding: '3px 10px' }}>
-                      {s.staff}
-                    </span>
-                  ))}
-                </div>
+              <div className="mx-idle">
+                <strong>No sales recorded yet this month.</strong>
+                {sameTarget ? <span> Each executive has a target of ₹{sameTarget.toLocaleString('en-IN')}.</span> : null}
+                <div className="mx-pills">{staffRows.map((s) => <span key={s.staff}>{s.staff}</span>)}</div>
               </div>
             ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#F1F5F9', borderBottom: '1px solid #CBD5E1' }}>
-                    <th style={{ padding: isToneDown ? '8px 12px' : '14px 18px', fontSize: '11px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Staff</th>
-                    <th style={{ padding: isToneDown ? '8px 12px' : '14px 18px', fontSize: '11px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em' }} className="dash-col-target">Target (₹)</th>
-                    <th style={{ padding: isToneDown ? '8px 12px' : '14px 18px', fontSize: '11px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Sales Billed</th>
-                    <th style={{ padding: isToneDown ? '8px 12px' : '14px 18px', fontSize: '11px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em' }} className="dash-col-ach">Achievement</th>
-                    <th style={{ padding: isToneDown ? '8px 12px' : '14px 18px', fontSize: '11px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em' }} className="dash-col-activity">Activity</th>
-                    <th style={{ padding: isToneDown ? '8px 12px' : '14px 18px', fontSize: '11px', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: 'right' }}>Conv. %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {salespersonPerformance.map((s, idx) => {
-                    const achieve = s.achieved || 0;
-                    const badgeColor = isToneDown ? '#0F172A' : paceColor(achieve);
-
-                    return (
-                      <tr key={s.staff} style={{ borderBottom: '1px solid #E2E8F0' }}>
-                        <td style={{ padding: isToneDown ? '8px 12px' : '14px 18px', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span style={{ fontSize: '11px', fontWeight: '800', backgroundColor: '#F1F5F9', color: safeNum(s.sales) > 0 ? '#0F172A' : '#94A3B8', padding: '1px 5px', borderRadius: '4px', border: '1px solid #CBD5E1', minWidth: '24px', textAlign: 'center' }}>
-                              {safeNum(s.sales) > 0 ? `#${idx + 1}` : '—'}
-                            </span>
-                            <span style={{ fontSize: '13px', fontWeight: '800', color: '#0F172A' }}>{s.staff}</span>
-                          </div>
-                        </td>
-
-                        <td className="dash-col-target" style={{ padding: isToneDown ? '8px 12px' : '14px 18px', verticalAlign: 'middle', fontSize: '12.5px', color: '#0F172A', fontWeight: '600' }}>
-                          {s.targetDisabled ? (
-                            <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>
-                              No Target
-                            </span>
-                          ) : (
-                            `₹${s.target.toLocaleString('en-IN')}`
-                          )}
-                        </td>
-
-                        <td style={{ padding: isToneDown ? '8px 12px' : '14px 18px', verticalAlign: 'middle', fontSize: '13px', fontWeight: '800', color: '#0F172A' }}>
-                          ₹{s.sales.toLocaleString('en-IN')}
-                        </td>
-
-                        <td className="dash-col-ach" style={{ padding: isToneDown ? '8px 12px' : '14px 18px', verticalAlign: 'middle', minWidth: isToneDown ? '120px' : '160px' }}>
-                          {s.targetDisabled ? (
-                            <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>
-                              —
-                            </span>
-                          ) : (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              {!isToneDown && (
-                                <div style={{ flex: 1, height: '6px', backgroundColor: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
-                                  <div style={{ height: '100%', width: `${Math.min(achieve, 100)}%`, backgroundColor: badgeColor, borderRadius: '3px' }} />
-                                </div>
-                              )}
-                              <span style={{ fontSize: '11px', fontWeight: '800', backgroundColor: isToneDown ? '#F1F5F9' : `${badgeColor}15`, color: isToneDown ? '#0F172A' : badgeColor, border: isToneDown ? '1px solid #CBD5E1' : `1px solid ${badgeColor}30`, padding: '1px 6px', borderRadius: '4px' }}>
-                                {achieve}%
-                              </span>
+              <div className="mx-table-wrap">
+                <table className="mx-table">
+                  <thead>
+                    <tr>
+                      <th>Executive</th>
+                      <th className="dash-col-target r">Target</th>
+                      <th className="r">Sales billed</th>
+                      <th className="dash-col-ach">Achievement</th>
+                      <th className="dash-col-activity">Activity</th>
+                      <th className="r">Conv.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {salespersonPerformance.map((s, idx) => {
+                      const achieve = s.achieved || 0;
+                      const badgeColor = isToneDown ? '#0F172A' : paceColor(achieve);
+                      return (
+                        <tr key={s.staff}>
+                          <td>
+                            <div className="mx-person">
+                              <span className="mx-avatar" style={{ backgroundColor: '#EEF2FF', color: '#4338CA' }}>{String(s.staff || '?').charAt(0).toUpperCase()}</span>
+                              <div><strong>{s.staff}</strong>{safeNum(s.sales) > 0 && <em>Rank #{idx + 1}</em>}</div>
                             </div>
-                          )}
-                        </td>
-
-                        <td className="dash-col-activity" style={{ padding: isToneDown ? '8px 12px' : '14px 18px', verticalAlign: 'middle', fontSize: '12px', color: '#0F172A', fontWeight: '600' }}>
-                          {s.quotes} Quotes • {s.orders} Orders
-                        </td>
-
-                        <td style={{ padding: isToneDown ? '8px 12px' : '14px 18px', verticalAlign: 'middle', textAlign: 'right' }}>
-                          <span style={{ fontSize: '11.5px', fontWeight: '800', backgroundColor: isToneDown ? '#F1F5F9' : '#EFF6FF', color: isToneDown ? '#0F172A' : '#2563EB', border: isToneDown ? '1px solid #CBD5E1' : '1px solid #BFDBFE', padding: '2px 6px', borderRadius: '6px' }}>
-                            {s.conversion}%
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          </td>
+                          <td className="dash-col-target r">{s.targetDisabled ? <span className="mx-muted">No target</span> : `₹${s.target.toLocaleString('en-IN')}`}</td>
+                          <td className="r"><strong>₹{s.sales.toLocaleString('en-IN')}</strong></td>
+                          <td className="dash-col-ach">
+                            {s.targetDisabled ? <span className="mx-muted">—</span> : (
+                              <div className="mx-ach">
+                                <div className="mx-track"><div style={{ width: `${Math.min(achieve, 100)}%`, backgroundColor: badgeColor }} /></div>
+                                <b style={{ color: badgeColor }}>{achieve}%</b>
+                              </div>
+                            )}
+                          </td>
+                          <td className="dash-col-activity"><span className="mx-muted">{s.quotes} quotes · {s.orders} orders</span></td>
+                          <td className="r"><span className="mx-tag mx-tag-blue">{s.conversion}%</span></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
-          </div>
+          </section>
 
         </>
       )}
