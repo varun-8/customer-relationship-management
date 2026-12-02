@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Modal,
   View,
@@ -8,7 +7,6 @@ import {
   Platform,
 } from 'react-native';
 import { Text } from '../../ui/Text';
-import { colors } from '../../theme/colors';
 
 export const PROFILES = [
   {

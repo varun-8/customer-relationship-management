@@ -1,18 +1,5 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import {
-  View,
-  TouchableOpacity,
-  FlatList,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-  RefreshControl,
-  Linking,
-  Platform,
-  Modal,
-  Animated,
-  Easing,
-} from 'react-native';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import { View, TouchableOpacity, FlatList, ScrollView, StyleSheet, ActivityIndicator, RefreshControl, Platform, Modal, Animated, Easing } from 'react-native';
 import { Text, TextInput } from '../../ui/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { callPhone } from '../../utils/contact';

@@ -1,14 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import {
-  Modal,
-  View,
-  TouchableOpacity,
-  StyleSheet,
-  Dimensions,
-  Animated,
-  Easing,
-  Platform,
-} from 'react-native';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { Modal, View, TouchableOpacity, StyleSheet, Dimensions, Animated, Easing } from 'react-native';
 import { Text } from '../../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { toLocalDateStr } from '../../utils/date';

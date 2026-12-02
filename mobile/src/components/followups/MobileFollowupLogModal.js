@@ -1,19 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  Modal,
-  View,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Alert,
-  Platform,
-  ActivityIndicator,
-  Animated,
-  Easing,
-  Linking,
-} from 'react-native';
+import { useState, useEffect, useRef } from 'react';
+import { Modal, View, TouchableOpacity, StyleSheet, ScrollView, Alert, Platform, Animated, Easing } from 'react-native';
 import { Text, TextInput } from '../../ui/Text';
-import { LinearGradient } from 'expo-linear-gradient';
 import { ContactButtons } from '../../ui/ContactButtons';
 import { openWhatsAppChat } from '../../utils/contact';
 import Ionicons from '@expo/vector-icons/Ionicons';

@@ -1,14 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Modal,
-  View,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Alert,
-  Platform,
-  ActivityIndicator,
-} from 'react-native';
+import { useState, useEffect } from 'react';
+import { Modal, View, TouchableOpacity, StyleSheet, ScrollView, Alert, Platform } from 'react-native';
 import { Text, TextInput } from '../../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { apiClient } from '../../api/client';

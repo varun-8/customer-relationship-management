@@ -1,22 +1,12 @@
 import React, { useState, useRef } from 'react';
-import {
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Image,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Keyboard,
-} from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView, Image, KeyboardAvoidingView, Platform, Keyboard } from 'react-native';
 import { Text, TextInput } from '../../ui/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '../../api/client';
-import { colors } from '../../theme/colors';
 import { Button } from '../../ui/Button';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ClearButton } from '../../ui/IconButton';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const APP_LOGO = require('../../../assets/logo.png');
 
@@ -99,6 +89,7 @@ function MobileLoginScreenComponent({
     .replace(/\/api.*$/, '');
 
   return (
+    <LinearGradient colors={['#F1F5F9', '#E6EDF7', '#EEF2F7']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -112,37 +103,6 @@ function MobileLoginScreenComponent({
           bounces={false}
           overScrollMode="never"
         >
-            {/* Top Paired Server Status Pill */}
-            <View style={styles.serverPill}>
-              <View style={styles.serverPillLeft}>
-                <View style={styles.statusLiveDot} />
-                <Text style={styles.serverHostValue} numberOfLines={1}>
-                  {cleanHostDisplay}
-                </Text>
-              </View>
-
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                {onOpenQrScanner && (
-                  <TouchableOpacity
-                    style={styles.rePairBtn}
-                    onPress={onOpenQrScanner}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Text style={styles.rePairBtnText}>Scan QR</Text>
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  style={styles.rePairBtn}
-                  onPress={onDisconnectServer}
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={styles.rePairBtnText}>Change</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
             {/* Minimalist Executive Login Card */}
             <View style={styles.cardContainer}>
               {/* Header Brand Section */}
@@ -152,9 +112,7 @@ function MobileLoginScreenComponent({
                 </View>
 
                 <Text style={styles.brandTitle}>Vasantham CRM</Text>
-                <Text style={styles.brandSubtitle}>
-                  Showroom Workspace • Sign in with your Desktop credentials
-                </Text>
+                <Text style={styles.brandSubtitle}>Enter your credentials to access the showroom workspace</Text>
               </View>
 
               {/* Error Notification Banner */}
@@ -169,7 +127,7 @@ function MobileLoginScreenComponent({
               <View style={styles.form}>
                 {/* Username or Email Input */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>USERNAME OR EMAIL</Text>
+                  <Text style={styles.inputLabel}>Username or email</Text>
                   <View
                     style={[
                       styles.inputFieldBox,
@@ -203,7 +161,7 @@ function MobileLoginScreenComponent({
 
                 {/* Password Input */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>PASSWORD</Text>
+                  <Text style={styles.inputLabel}>Password</Text>
                   <View
                     style={[
                       styles.inputFieldBox,
@@ -254,21 +212,30 @@ function MobileLoginScreenComponent({
                 />
               </View>
 
-              {/* Desktop Verification Note */}
-              <View style={styles.desktopNoticeCard}>
-                <Text style={styles.noticeDesc}>
-                  Employee accounts are managed in Desktop CRM under <Text style={{ fontWeight: '700', color: '#0F172A' }}>Employees</Text>. Both Sales Executives and Showroom Admins can log in using their credentials.
-                </Text>
-              </View>
-
-              {/* Security Assurance Footer */}
+              {/* Quiet footer, like the desktop sign-in */}
               <View style={styles.securityBadgeRow}>
-                <Text style={styles.securityBadgeText}>Direct showroom network connection</Text>
+                <Ionicons name="shield-checkmark-outline" size={14} color="#94A3B8" style={{ marginRight: 6 }} />
+                <Text style={styles.securityBadgeText}>Accounts are created by the owner on the desktop</Text>
               </View>
+            </View>
+
+            {/* Connected workstation, with the actions to change it */}
+            <View style={styles.serverLine}>
+              <View style={styles.statusLiveDot} />
+              <Text style={styles.serverLineText}>Connected to {cleanHostDisplay}</Text>
+              {onOpenQrScanner ? (
+                <TouchableOpacity onPress={onOpenQrScanner} activeOpacity={0.7} hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Scan QR code to connect">
+                  <Text style={styles.serverLineLink}>Scan QR</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity onPress={onDisconnectServer} activeOpacity={0.7} hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Change workstation">
+                <Text style={styles.serverLineLink}>Change</Text>
+              </TouchableOpacity>
             </View>
           </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </LinearGradient>
   );
 }
 
@@ -277,14 +244,29 @@ export const MobileLoginScreen = React.memo(MobileLoginScreenComponent);
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'transparent',
   },
   scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 14,
-    paddingBottom: 40,
+    paddingBottom: 32,
     alignItems: 'center',
   },
+  serverLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: 8,
+    rowGap: 4,
+    flexWrap: 'wrap',
+    marginTop: 18,
+    maxWidth: 400,
+    width: '100%',
+    justifyContent: 'center',
+  },
+  serverLineText: { fontSize: 12, fontWeight: '600', color: '#64748B' },
+  serverLineLink: { fontSize: 12, fontWeight: '700', color: '#2563EB' },
   serverPill: {
     width: '100%',
     maxWidth: 400,
@@ -349,16 +331,16 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 400,
     backgroundColor: '#FFFFFF',
-    borderRadius: 22,
+    borderRadius: 28,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 24,
+    padding: 26,
     alignItems: 'center',
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 18,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.09,
+    shadowRadius: 30,
+    elevation: 6,
   },
   brandSection: {
     alignItems: 'center',
@@ -432,11 +414,10 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   inputLabel: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
-    letterSpacing: 0.5,
-    marginBottom: 6,
+    color: '#334155',
+    marginBottom: 7,
   },
   inputFieldBox: {
     flexDirection: 'row',
@@ -514,7 +495,7 @@ const styles = StyleSheet.create({
   securityBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 18,
+    marginTop: 20,
   },
   securityBadgeText: {
     fontSize: 11,

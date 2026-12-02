@@ -795,6 +795,28 @@ export const apiClient = {
     }
   },
 
+  // The referrers a lead can be linked to (names only, no rates)
+  async getReferrerOptions() {
+    try {
+      const base = await this.getApiBase();
+      const res = await request(`${base}/referrers/options`, { headers: await this.getHeaders() }, 8000);
+      return await res.json();
+    } catch (e) {
+      return { success: false, message: e.message };
+    }
+  },
+
+  // Add a referrer from the lead form. Returns the server's answer, including { existing } when the number is already listed.
+  async createReferrer(body) {
+    try {
+      const base = await this.getApiBase();
+      const res = await request(`${base}/referrers`, { method: 'POST', headers: await this.getHeaders(), body: JSON.stringify(body) }, 10000);
+      return await res.json();
+    } catch (e) {
+      return { success: false, message: `Server error: ${e.message}. Check backend connection.` };
+    }
+  },
+
   // Update customer LIVE on server
   async updateCustomer(id, formData, notes = '') {
     try {

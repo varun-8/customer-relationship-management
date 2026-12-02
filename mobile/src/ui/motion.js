@@ -1,6 +1,6 @@
 // Small animation kit built on React Native's Animated (no extra native library).
 // Everything honours the phone's "Remove animations" accessibility setting.
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable } from 'react-native';
 
 const nativeDriver = Platform.OS !== 'web';
