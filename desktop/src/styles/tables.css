@@ -162,3 +162,48 @@
 .reports-empty-state {
   background: #FAFBFD;
 }
+
+/* ==========================================================================
+   Customers & Leads table v2: calmer type, adaptive density
+   ========================================================================== */
+.app-content .table-card-container { container-type: inline-size; container-name: ctable; border-radius: 18px; border-color: #E6EBF2; background: #fff; }
+.app-content .buildcrm-table { font-family: var(--font-sans); border-collapse: separate; border-spacing: 0; min-width: 0; width: 100%; }
+.app-content .buildcrm-table th {
+  position: sticky; top: 0; z-index: 3; padding: 13px 12px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: #64748B;
+  background: #F8FAFC; border-bottom: 1px solid #E6EBF2;
+}
+.app-content .buildcrm-table th:last-child { z-index: 6; }
+.app-content .buildcrm-table td { padding-top: 14px; padding-bottom: 14px; font-size: 13px; }
+.app-content .buildcrm-table tbody tr td { transition: background 0.15s ease; }
+.app-content .buildcrm-table tbody tr:hover td { background: #F6F9FF; }
+
+.app-content .buildcrm-table .id-badge {
+  font-family: var(--font-sans); font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; padding: 4px 9px; border-radius: 8px;
+  background: #F1F5F9; color: #475569; border: 1px solid #E8EDF4; font-variant-numeric: tabular-nums;
+}
+.app-content .buildcrm-table .avatar-initial { width: 36px; height: 36px; border-radius: 12px; font-family: var(--font-heading); font-size: 14px; font-weight: 800; }
+.app-content .buildcrm-table td .mono { font-family: var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; font-weight: 500; color: #334155; }
+
+.app-content .buildcrm-table .type-capsule {
+  text-transform: capitalize; letter-spacing: 0; font-size: 12px; font-weight: 600; padding: 4px 11px;
+}
+.app-content .buildcrm-table .status-dot-capsule {
+  text-transform: capitalize; letter-spacing: 0; font-size: 12px; font-weight: 600; padding: 4px 11px 4px 9px; gap: 7px;
+}
+.app-content .buildcrm-table .status-dot-capsule > span:first-child { width: 6px !important; height: 6px !important; }
+
+/* Quotation amount column: right-aligned numerals */
+.app-content .buildcrm-table td > span[style*="font-weight: 800"] { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+/* Adaptive density by the width of the table card */
+@container ctable (max-width: 1180px) {
+  .app-content .buildcrm-table td, .app-content .buildcrm-table th { padding-left: 6px; padding-right: 6px; }
+  .app-content .buildcrm-table td { font-size: 12.5px; padding-top: 11px; padding-bottom: 11px; }
+  .app-content .buildcrm-table .avatar-initial { width: 30px; height: 30px; border-radius: 10px; font-size: 12.5px; }
+  .app-content .buildcrm-table .type-capsule, .app-content .buildcrm-table .status-dot-capsule { font-size: 11.5px; padding: 3px 9px; }
+}
+@container ctable (max-width: 900px) {
+  .app-content .buildcrm-table { min-width: 860px; }
+}
+.app-content .buildcrm-table th:not(:last-child) { width: auto !important; padding-right: 16px; }
+.app-content .buildcrm-table td:not(:last-child) { padding-right: 16px; }

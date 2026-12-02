@@ -914,7 +914,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                             className="type-capsule"
                             style={{ backgroundColor: typeStyle.bg, color: typeStyle.text }}
                           >
-                            {String(data.customerType).toUpperCase()}
+                            {String(data.customerType)}
                           </span>
                         ) : (
                           <span style={{ color: 'var(--text-light)' }}>—</span>
@@ -942,7 +942,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                             style={{ backgroundColor: statusStyle.bg, color: statusStyle.text }}
                           >
                             <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: statusStyle.dot }} />
-                            <span>{String(data.status).toUpperCase()}</span>
+                            <span>{String(data.status)}</span>
                           </span>
                         ) : (
                           <span style={{ color: 'var(--text-light)' }}>—</span>
