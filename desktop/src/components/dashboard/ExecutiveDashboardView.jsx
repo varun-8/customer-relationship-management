@@ -220,7 +220,6 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
     staffRows.length > 0 && staffRows.every((s) => safeNum(s.sales) === 0 && safeNum(s.quotes) === 0 && safeNum(s.orders) === 0);
   const sameTarget = staffRows.length > 0 && staffRows.every((s) => !s.targetDisabled && s.target === staffRows[0].target) ? staffRows[0].target : null;
   const pipelineValue = safeNum(kpi.totalPipelineValue);
-  const noRevenueYet = safeNum(kpi.actualSales) === 0 && safeNum(kpi.orders) === 0;
 
   const detailProps = (kind, label) => ({
     'data-detail': kind,
@@ -413,18 +412,6 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
           {isFutureMonth && (
             <div role="status" className="dash-note" style={{ padding: '10px 14px', borderRadius: '12px', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', color: '#334155', fontSize: '12.5px', fontWeight: '600' }}>
               This month hasn&apos;t started yet, so there is nothing to show.
-            </div>
-          )}
-
-          {/* Explain a zero-revenue month instead of leaving a wall of zeros */}
-          {!isFutureMonth && noRevenueYet && pipelineValue > 0 && (
-            <div className="dash-note" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 16px', borderRadius: '14px', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1E3A8A', fontSize: '12.5px', fontWeight: '600' }}>
-              <TrendingUp size={15} />
-              <span>
-                No orders closed in {selectedMonth} yet, but <strong>{inrCompact(pipelineValue)}</strong> is open in the pipeline
-                {safeNum(kpi.hotPipelineValue) > 0 ? <> (<strong>{inrCompact(kpi.hotPipelineValue)}</strong> hot)</> : null}
-                {safeNum(kpi.overdueFollowups) > 0 ? <> and <strong>{kpi.overdueFollowups}</strong> follow-ups are overdue.</> : '.'}
-              </span>
             </div>
           )}
 
