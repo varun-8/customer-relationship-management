@@ -84,7 +84,7 @@ exports.wipeDatabase = async (req, res) => {
   }
 };
 
-const os = require('os');
+const { listLanInterfaces } = require('../utils/network');
 
 /**
  * Get Mobile Pairing QR Code Payload & Active Local Network Interfaces
@@ -92,30 +92,8 @@ const os = require('os');
  */
 exports.getMobilePairingInfo = async (req, res) => {
   try {
-    const interfaces = os.networkInterfaces();
-    const networkInterfaces = [];
-
-    // Adapters that are never the showroom Wi-Fi/LAN a phone can reach (VPNs, VMs, containers, Bluetooth…)
-    const VIRTUAL_NAME = /virtual|vethernet|loopback|wsl|vmware|vmnet|virtualbox|vbox|hyper-v|docker|podman|vpn|tap-|tun\d|tailscale|zerotier|hamachi|bluetooth|npcap|pseudo/i;
-    const WIFI_OR_LAN_NAME = /wi-?fi|wireless|wlan|ethernet|\blan\b/i;
-    const isPrivateLan = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-    const isLinkLocal = (ip) => ip.startsWith('169.254.'); // "no DHCP" fallback addresses: useless for phones
-
-    for (const ifaceName of Object.keys(interfaces)) {
-      for (const iface of interfaces[ifaceName] || []) {
-        if (iface.family !== 'IPv4' || iface.internal) continue;
-        const isVirtual = VIRTUAL_NAME.test(ifaceName) || isLinkLocal(iface.address);
-        // Higher score = more likely to be the network the phone is on
-        let score = 0;
-        if (!isVirtual) score += 10;
-        if (isPrivateLan(iface.address)) score += 5;
-        if (WIFI_OR_LAN_NAME.test(ifaceName)) score += 3;
-        networkInterfaces.push({ name: ifaceName, ip: iface.address, mac: iface.mac, isVirtual, score });
-      }
-    }
-
-    // Best candidate first; everything non-virtual is offered to the phone (it tests them all in parallel)
-    networkInterfaces.sort((a, b) => b.score - a.score);
+    // best candidate first; everything that is not virtual is offered to the phone (it tests them all in parallel)
+    const networkInterfaces = listLanInterfaces();
     const serverIp = networkInterfaces.length > 0 ? networkInterfaces[0].ip : '127.0.0.1';
     const port = Number(process.env.PORT) || 5000;
     const apiBaseUrl = `http://${serverIp}:${port}/api`;

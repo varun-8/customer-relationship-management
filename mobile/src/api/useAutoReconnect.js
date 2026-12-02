@@ -3,8 +3,33 @@ import { AppState } from 'react-native';
 import * as Network from 'expo-network';
 import { apiClient } from './client';
 
-const MAX_WAIT_MS = 30000;
+const MAX_WAIT_MS = 20000;
 const SETTLE_MS = 15000;
+
+/**
+ * While `active`, calls `onChange` shortly after the phone switches network (another Wi-Fi, or Wi-Fi back on).
+ * Without this a switch is only noticed when the next refresh times out.
+ */
+export function useNetworkWatch(active, onChange) {
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  useEffect(() => {
+    if (!active) return undefined;
+    let timer = null;
+    let subscription = null;
+    try {
+      subscription = Network.addNetworkStateListener?.(() => {
+        clearTimeout(timer);
+        timer = setTimeout(() => onChangeRef.current(), 1500);
+      });
+    } catch (e) {}
+    return () => {
+      clearTimeout(timer);
+      subscription?.remove?.();
+    };
+  }, [active]);
+}
 
 /**
  * Connects to the desktop CRM by itself while `enabled` (not connected yet, or offline).

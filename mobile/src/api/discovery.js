@@ -90,6 +90,23 @@ export const subnetUrls = (prefix, { port = DEFAULT_PORT, priority = [], around 
   return [...first, ...rest].map((n) => `http://${prefix}.${n}:${port}/api`);
 };
 
+/**
+ * Which /24 blocks to search, likeliest first. A phone only knows its own address, so besides its own block:
+ *  - the block the desktop used last time (a larger office network spans several), and
+ *  - on 10.x and 172.x networks, which are often wider than one block, the two blocks either side.
+ */
+export const prefixesToScan = (deviceIp, remembered = []) => {
+  if (!isPrivateIPv4(deviceIp)) return [...new Set([...remembered, ...COMMON_SUBNETS])];
+  const [a, b, c] = deviceIp.split('.').map(Number);
+  const prefixes = [`${a}.${b}.${c}`, ...remembered.filter((p) => p.startsWith(`${a}.${b}.`))];
+  if (a === 10 || a === 172) {
+    for (const step of [1, -1, 2, -2]) {
+      if (c + step >= 0 && c + step <= 255) prefixes.push(`${a}.${b}.${c + step}`);
+    }
+  }
+  return [...new Set(prefixes)];
+};
+
 export async function discoverServer({
   storedHost,
   extraHosts = [],
@@ -113,23 +130,17 @@ export async function discoverServer({
 
   // 2. Search the whole network the phone is on (the PC's address may have changed)
   const remembered = known.map(lanAddressOf).filter(Boolean);
-  let prefixes;
-  let around = 1;
-  let own;
-  if (isPrivateIPv4(deviceIp)) {
-    const parts = deviceIp.split('.');
-    prefixes = [parts.slice(0, 3).join('.')];
-    own = Number(parts[3]);
-    around = own;
-  } else {
-    prefixes = [...new Set([...remembered.map((r) => r.prefix), ...COMMON_SUBNETS])];
-  }
+  const prefixes = prefixesToScan(deviceIp, remembered.map((r) => r.prefix));
+  const ownParts = isPrivateIPv4(deviceIp) ? deviceIp.split('.') : null;
+  const ownPrefix = ownParts ? ownParts.slice(0, 3).join('.') : null;
+  const around = ownParts ? Number(ownParts[3]) : 1;
 
   for (const prefix of prefixes) {
     if (shouldStop && shouldStop()) return null;
     if (onProgress) onProgress(`Searching your network (${prefix}.x)…`);
     const priority = remembered.map((r) => r.last);
-    const urls = subnetUrls(prefix, { port, priority, around, skip: own });
+    // the phone's own address is skipped, but only inside its own block
+    const urls = subnetUrls(prefix, { port, priority, around, skip: prefix === ownPrefix ? around : undefined });
     const hit = await raceHosts(urls, { concurrency: 40, timeoutMs: 1500, accept, probeImpl, shouldStop });
     if (hit) return hit;
   }

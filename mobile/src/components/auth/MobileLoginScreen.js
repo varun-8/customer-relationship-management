@@ -16,6 +16,7 @@ import { apiClient } from '../../api/client';
 import { colors } from '../../theme/colors';
 import { Button } from '../../ui/Button';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ClearButton } from '../../ui/IconButton';
 
 const APP_LOGO = require('../../../assets/logo.png');
 
@@ -195,13 +196,7 @@ function MobileLoginScreenComponent({
                       spellCheck={false}
                     />
                     {identifier.length > 0 && (
-                      <TouchableOpacity
-                        onPress={() => setIdentifier('')}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        style={styles.clearBtn}
-                      >
-                        <Text style={styles.clearBtnText}>✕</Text>
-                      </TouchableOpacity>
+                      <ClearButton label="Clear username" onPress={() => setIdentifier('')} style={styles.clearBtn} />
                     )}
                   </View>
                 </View>
@@ -473,11 +468,6 @@ const styles = StyleSheet.create({
   clearBtn: {
     padding: 4,
     marginLeft: 4,
-  },
-  clearBtnText: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '700',
   },
   passwordToggleBtn: {
     padding: 4,

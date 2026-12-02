@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, NativeModules } from 'react-native';
 import * as Network from 'expo-network';
 import * as SecureStore from 'expo-secure-store';
-import { discoverServer, raceHosts, normalizeApiBase } from './discovery';
+import { discoverServer, raceHosts, normalizeApiBase, isPrivateIPv4, probe } from './discovery';
 
 // Real app version, kept in sync with the repo root by scripts/version.js
 let APP_VERSION = '1.0.0';
@@ -18,6 +18,10 @@ const DEVICE_ID_STORAGE_KEY = 'vasantham_mobile_device_id';
 let cachedDeviceId = null;
 let cachedWorkingHost = null;
 const SERVER_ID_KEY = 'vasantham_server_id';
+const KNOWN_HOSTS_KEY = 'vasantham_server_addresses';
+// Addresses written into a build (mobile/.env) or taken from the Expo dev server are for development only.
+// In an installed app they would be whatever address the PC happened to have on the day it was built.
+const useDevelopmentHosts = (typeof __DEV__ !== 'undefined' && __DEV__) || Platform.OS === 'web';
 const MANUAL_DISCONNECT_KEY = 'vasantham_manual_disconnect';
 let activeSearch = null;
 
@@ -118,8 +122,27 @@ const getJsonIfChanged = async (url, headers, timeoutMs) => {
 
 let lastCustomerList = { query: null, list: null };
 
-// Remember where the desktop is, and which desktop it is
+// Only plain local-network CRM addresses are worth keeping
+const cleanAddressList = (list) =>
+  (Array.isArray(list) ? list : [])
+    .filter((url) => {
+      const match = /^http:\/\/(\d+\.\d+\.\d+\.\d+):\d+\/api$/.exec(String(url));
+      return Boolean(match) && isPrivateIPv4(match[1]);
+    })
+    .slice(0, 6);
+
+const readKnownHosts = async () => {
+  try {
+    return cleanAddressList(JSON.parse((await AsyncStorage.getItem(KNOWN_HOSTS_KEY)) || '[]'));
+  } catch (e) {
+    return [];
+  }
+};
+
+// Remember where the desktop is, which desktop it is, and its other addresses
 const rememberServer = async (hit) => {
+  const addresses = cleanAddressList(hit.data?.addresses);
+  if (addresses.length > 0) await AsyncStorage.setItem(KNOWN_HOSTS_KEY, JSON.stringify(addresses));
   cachedWorkingHost = hit.host;
   await AsyncStorage.setItem(HOST_STORAGE_KEY, hit.host);
   await AsyncStorage.setItem('vasantham_is_paired', 'true');
@@ -163,13 +186,13 @@ const getMetroHost = () => {
 
 // Dynamically determine default API host without any hardcoded IP
 const getDynamicDefaultHost = () => {
-  // 1. Check Expo public environment variables if provided
-  if (process.env.EXPO_PUBLIC_API_URL) {
+  // 1. Check Expo public environment variables if provided (development only)
+  if (useDevelopmentHosts && process.env.EXPO_PUBLIC_API_URL) {
     let clean = process.env.EXPO_PUBLIC_API_URL.trim().replace(/\/+$/, '');
     if (!clean.endsWith('/api')) clean += '/api';
     return clean;
   }
-  if (process.env.EXPO_PUBLIC_SERVER_IP) {
+  if (useDevelopmentHosts && process.env.EXPO_PUBLIC_SERVER_IP) {
     return `http://${process.env.EXPO_PUBLIC_SERVER_IP.trim()}:5000/api`;
   }
 
@@ -198,11 +221,11 @@ const getCandidateHosts = () => {
     candidates.push(`http://${metroHost}:5000/api`);
   }
 
-  // 2. Env variables if configured
-  if (process.env.EXPO_PUBLIC_API_URL) {
+  // 2. Env variables if configured (development only)
+  if (useDevelopmentHosts && process.env.EXPO_PUBLIC_API_URL) {
     candidates.push(process.env.EXPO_PUBLIC_API_URL);
   }
-  if (process.env.EXPO_PUBLIC_SERVER_IP) {
+  if (useDevelopmentHosts && process.env.EXPO_PUBLIC_SERVER_IP) {
     candidates.push(`http://${process.env.EXPO_PUBLIC_SERVER_IP}:5000/api`);
   }
 
@@ -596,12 +619,13 @@ export const apiClient = {
     }
     activeSearch = (async () => {
       try {
-        const [stored, pinnedId, deviceIp] = await Promise.all([
+        const [stored, pinnedId, deviceIp, knownHosts] = await Promise.all([
           AsyncStorage.getItem(HOST_STORAGE_KEY),
           AsyncStorage.getItem(SERVER_ID_KEY),
           getDeviceIp(),
+          readKnownHosts(),
         ]);
-        const options = { storedHost: stored, extraHosts: getCandidateHosts(), deviceIp, fullScan, onProgress, shouldStop };
+        const options = { storedHost: stored, extraHosts: [...knownHosts, ...getCandidateHosts()], deviceIp, fullScan, onProgress, shouldStop };
         let hit = await discoverServer({ ...options, pinnedId });
         if (!hit && userInitiated && pinnedId) hit = await discoverServer({ ...options, pinnedId: null });
         if (!hit) {
@@ -659,6 +683,7 @@ export const apiClient = {
       cachedWorkingHost = null;
       await AsyncStorage.removeItem(HOST_STORAGE_KEY);
       await AsyncStorage.removeItem(SERVER_ID_KEY);
+      await AsyncStorage.removeItem(KNOWN_HOSTS_KEY);
       // the user chose to disconnect: don't silently reconnect until they pair or search again
       await AsyncStorage.setItem(MANUAL_DISCONNECT_KEY, 'true');
       await AsyncStorage.removeItem('vasantham_is_paired');
@@ -681,6 +706,11 @@ export const apiClient = {
       return { success: true, host: hit.host, data: hit.data };
     }
     return { success: false, error: 'Cannot reach the desktop CRM at that address. Check that it is open on the PC.' };
+  },
+
+  /** A quick "is the desktop still where it was?" check, used when the phone changes network. */
+  async isServerReachable(timeoutMs = 3500) {
+    return Boolean(await probe(await this.getApiBase(), { timeoutMs }));
   },
 
   // "Find automatically" button

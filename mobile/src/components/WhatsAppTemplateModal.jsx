@@ -10,6 +10,8 @@ import { Text } from '../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { openWhatsAppChat } from '../utils/contact';
 import { accents } from '../theme/accents';
+import { CloseButton } from '../ui/IconButton';
+import { Button } from '../ui/Button';
 
 const TEMPLATE_ACCENTS = { quote: 'blue', greeting: 'teal', order: 'green', location: 'amber' };
 
@@ -75,7 +77,7 @@ export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) 
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerIcon}>
-              <Text style={{ fontSize: 20 }}>💬</Text>
+              <Ionicons name="logo-whatsapp" size={22} color="#047857" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Send WhatsApp Message</Text>
@@ -83,9 +85,7 @@ export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) 
                 To: {name} ({phone})
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeBtnText}>✕</Text>
-            </TouchableOpacity>
+            <CloseButton onPress={onClose} />
           </View>
 
           {/* Template Options */}
@@ -110,9 +110,7 @@ export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) 
           </ScrollView>
 
           {/* Cancel Button */}
-          <TouchableOpacity style={styles.cancelBtn} onPress={onClose} activeOpacity={0.8}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </TouchableOpacity>
+          <Button title="Cancel" variant="outline" tone="neutral" onPress={onClose} fullWidth />
         </View>
       </View>
     </Modal>
@@ -165,19 +163,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontWeight: '600',
   },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#64748B',
-  },
   list: {
     marginBottom: 12,
   },
@@ -220,18 +205,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#475569',
     lineHeight: 16,
-  },
-  cancelBtn: {
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#F8FAFC',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  cancelBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#64748B',
   },
 });

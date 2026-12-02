@@ -1,3 +1,4 @@
+const { lanApiUrls } = require('./utils/network');
 const express = require('express');
 const cors = require('cors');
 const compression = require('compression');
@@ -60,6 +61,8 @@ app.get('/api/health', (req, res) => {
     online: true,
     version: APP_VERSION,
     serverId: SERVER_ID,
+    // every address of this PC, so a paired phone can try the others if the one it uses stops working
+    addresses: lanApiUrls(Number(process.env.PORT) || 5000),
     dbConnected: mongoose.connection.readyState === 1,
     service: 'Vasantham Tiles & Sanitary Wares CRM Backend',
     timestamp: new Date(),

@@ -19,6 +19,7 @@ import { CameraView, Camera } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { apiClient } from '../../api/client';
+import { CloseButton } from '../../ui/IconButton';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SCAN_FRAME_SIZE = Math.min(SCREEN_WIDTH * 0.70, 260);
@@ -530,14 +531,7 @@ export const MobileQrScannerModal = ({
         <View style={styles.topBarCard}>
           {/* Back / Dismiss Button */}
           {!isMainScreen && onClose ? (
-            <TouchableOpacity
-              style={styles.circleActionBtn}
-              onPress={handleSmoothClose}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="close" size={19} color="#334155" />
-            </TouchableOpacity>
+            <CloseButton onPress={handleSmoothClose} size={40} label="Close scanner" />
           ) : (
             <View style={styles.brandBadgeIcon}>
               <Ionicons name="scan-outline" size={18} color="#2563EB" />

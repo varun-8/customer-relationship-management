@@ -24,6 +24,8 @@ import { StatStrip } from '../../ui/StatStrip';
 import { isSameStaff, formatDay } from '../../utils/records';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { typography } from '../../theme/typography';
+import { ClearButton, CloseButton, LinkButton } from '../../ui/IconButton';
+import { Button } from '../../ui/Button';
 
 const formatRelativeUrgency = (nextFollowUp) => {
   if (!nextFollowUp) {
@@ -379,6 +381,7 @@ export function MobileFollowupSheet({
                   label: SHORT_LABEL[tab.id] || tab.label,
                   value: String(tab.count),
                   color: { today: 'amber', overdue: 'red', upcoming: 'blue' }[tab.id] || 'teal',
+                  icon: { today: 'today-outline', overdue: 'alert-circle-outline', upcoming: 'calendar-outline', all: 'layers-outline' }[tab.id],
                   selected: activeTab === tab.id,
                   onPress: () => onTabChange(tab.id),
                 }))}
@@ -399,9 +402,7 @@ export function MobileFollowupSheet({
             onChangeText={setLocalSearch}
           />
           {localSearch ? (
-            <TouchableOpacity onPress={() => setLocalSearch('')} style={styles.clearSearchBtn}>
-              <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '700' }}>✕</Text>
-            </TouchableOpacity>
+            <ClearButton label="Clear search" onPress={() => setLocalSearch('')} style={styles.clearSearchBtn} />
           ) : null}
         </View>
       </View>
@@ -626,14 +627,7 @@ export function MobileFollowupSheet({
                     </View>
                   </View>
 
-                  <TouchableOpacity
-                    onPress={handleCloseDetail}
-                    style={styles.dCloseBtn}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Ionicons name="close" size={18} color="#64748B" />
-                  </TouchableOpacity>
+                  <CloseButton onPress={handleCloseDetail} />
                 </View>
 
                 {/* Follow-up Status Ribbon */}
@@ -692,31 +686,9 @@ export function MobileFollowupSheet({
                     {/* 1-Tap Action Call & WhatsApp Buttons */}
                     {fullDetailItem?.phone ? (
                       <View style={styles.detailHeroActionsRow}>
-                        <TouchableOpacity
-                          style={styles.detailActionBtnCall}
-                          onPress={() => callPhone(fullDetailItem.phone)}
-                          accessibilityRole="button"
-                          accessibilityLabel="Call"
-                          activeOpacity={0.8}
-                        >
-                          <View style={styles.detailActionIconCircleCall}>
-                            <Ionicons name="call" size={15} color="#1D4ED8" />
-                          </View>
-                          <Text style={styles.detailActionBtnCallText}>Call</Text>
-                        </TouchableOpacity>
+                        <Button title="Call" icon="call" tone="call" variant="soft" onPress={() => callPhone(fullDetailItem.phone)} style={{ flex: 1 }} />
 
-                        <TouchableOpacity
-                          style={styles.detailActionBtnWhatsApp}
-                          onPress={() => openWhatsApp(fullDetailItem)}
-                          accessibilityRole="button"
-                          accessibilityLabel="WhatsApp"
-                          activeOpacity={0.8}
-                        >
-                          <View style={styles.detailActionIconCircleWA}>
-                            <Ionicons name="logo-whatsapp" size={17} color="#047857" />
-                          </View>
-                          <Text style={styles.detailActionBtnWhatsAppText}>WhatsApp</Text>
-                        </TouchableOpacity>
+                        <Button title="WhatsApp" icon="logo-whatsapp" tone="whatsapp" variant="soft" onPress={() => openWhatsApp(fullDetailItem)} style={{ flex: 1 }} />
                       </View>
                     ) : null}
 
@@ -792,9 +764,7 @@ export function MobileFollowupSheet({
                           <Ionicons name="cube-outline" size={16} color="#2563EB" />
                           <Text style={styles.dSectionTitle}>Requirement Snapshot</Text>
                         </View>
-                        <TouchableOpacity onPress={() => handleTabSwitch('specs')} activeOpacity={0.7} style={styles.dSectionLinkBtn}>
-                          <Text style={styles.dSectionLinkText}>All Specs ›</Text>
-                        </TouchableOpacity>
+                        <LinkButton title="All specs" onPress={() => handleTabSwitch('specs')} />
                       </View>
 
                       {reqItems.length > 0 ? (
@@ -834,9 +804,7 @@ export function MobileFollowupSheet({
                           <Text style={styles.dSectionTitle}>Recent Interaction</Text>
                         </View>
                         {activityTimeline.length > 0 && (
-                          <TouchableOpacity onPress={() => handleTabSwitch('timeline')} activeOpacity={0.7} style={styles.dSectionLinkBtn}>
-                            <Text style={styles.dSectionLinkText}>Timeline ({activityTimeline.length}) ›</Text>
-                          </TouchableOpacity>
+                          <LinkButton title={`Timeline (${activityTimeline.length})`} onPress={() => handleTabSwitch('timeline')} />
                         )}
                       </View>
 
@@ -954,36 +922,31 @@ export function MobileFollowupSheet({
 
             {/* ── Action Footer ── */}
             <View style={styles.dActionFooter}>
-              <TouchableOpacity
-                style={styles.dLogActivityBtn}
+              <Button
+                title="Log Activity"
+                icon="create-outline"
+                style={{ flex: 2 }}
                 onPress={() => {
                   const item = selectedDetailItem;
                   handleCloseDetail();
                   onLogActivity(item);
                 }}
-                activeOpacity={0.85}
-              >
-                <View style={styles.dLogActivityGradient}>
-                  <Ionicons name="create-outline" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.dLogActivityText}>Log Activity</Text>
-                </View>
-              </TouchableOpacity>
+              />
 
 
-              <TouchableOpacity
-                style={styles.dMarkLostBtn}
+              <Button
+                title="Lost"
+                accessibilityLabel="Mark as lost sale"
+                icon="close-circle-outline"
+                tone="danger"
+                variant="soft"
+                style={{ flex: 1 }}
                 onPress={() => {
                   const item = selectedDetailItem;
                   handleCloseDetail();
                   onRecordLost(item);
                 }}
-                activeOpacity={0.85}
-              >
-                <View style={styles.dMarkLostGradient}>
-                  <Ionicons name="close-circle-outline" size={16} color="#DC2626" style={{ marginRight: 4 }} />
-                  <Text style={styles.dMarkLostText}>Lost</Text>
-                </View>
-              </TouchableOpacity>
+              />
             </View>
           </Animated.View>
         </Animated.View>
@@ -1619,16 +1582,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  dCloseBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   dCloseBtnText: {
     fontSize: 13,
     color: '#64748B',
@@ -1665,84 +1618,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 14,
     marginTop: 12,
     gap: 10,
-  },
-  detailActionBtnCall: {
-    flex: 1,
-    backgroundColor: '#EFF6FF',
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0,
-    shadowRadius: 5,
-    elevation: 0,
-    minHeight: 50,
-  },
-  detailActionIconCircleCall: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0,
-    shadowRadius: 2,
-    elevation: 0,
-  },
-  detailActionBtnCallText: {
-    fontFamily: typography.fontHeading,
-    color: '#1D4ED8',
-    fontWeight: '700',
-    fontSize: 14,
-    letterSpacing: -0.2,
-  },
-  detailActionBtnWhatsApp: {
-    flex: 1,
-    backgroundColor: '#ECFDF5',
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    shadowColor: '#047857',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0,
-    shadowRadius: 5,
-    elevation: 0,
-    minHeight: 50,
-  },
-  detailActionIconCircleWA: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0,
-    shadowRadius: 2,
-    elevation: 0,
-  },
-  detailActionBtnWhatsAppText: {
-    fontFamily: typography.fontHeading,
-    color: '#047857',
-    fontWeight: '700',
-    fontSize: 14,
-    letterSpacing: -0.2,
   },
 
   /* ── Modern Lightweight Segmented Tabs ── */
@@ -1926,16 +1801,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '700',
     color: '#334155',
-  },
-  dSectionLinkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  dSectionLinkText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#2563EB',
   },
   dMetricHighlightChip: {
     flexDirection: 'row',
@@ -2153,72 +2018,16 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
-  dLogActivityBtn: {
-    flex: 2,
-    borderRadius: 14,
-    overflow: 'hidden',
-    backgroundColor: '#2563EB',
-    borderWidth: 1.5,
-    borderColor: '#2563EB',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  dLogActivityGradient: {
-    height: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    backgroundColor: '#2563EB',
-  },
   dLogActivityIcon: {
     fontSize: 16,
     color: '#2563EB',
     fontWeight: '700',
   },
-  dLogActivityText: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
-  },
 
-  dMarkLostBtn: {
-    flex: 1,
-    borderRadius: 14,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: '#FECACA',
-    backgroundColor: '#FEF2F2',
-    shadowColor: '#FECACA',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  dMarkLostGradient: {
-    height: 50,
-    backgroundColor: '#FEF2F2',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-  },
   dMarkLostIcon: {
     fontSize: 14,
     color: '#DC2626',
     fontWeight: '700',
-  },
-  dMarkLostText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#DC2626',
-    letterSpacing: -0.1,
   },
 
   /* ── Activity Timeline Styles ── */

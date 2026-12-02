@@ -20,6 +20,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { apiClient } from '../../api/client';
 import { MobileCalendarModal } from '../common/MobileCalendarModal';
 import { toLocalDateStr } from '../../utils/date';
+import { CloseButton } from '../../ui/IconButton';
+import { Button } from '../../ui/Button';
 
 const OUTCOMES = [
   { label: 'Spoke with Customer / Positive Interest', shortLabel: 'Positive Interest', icon: 'checkmark-circle', color: '#2563EB' },
@@ -466,14 +468,7 @@ export function MobileFollowupLogModal({
               <Text style={styles.headerTitleMain}>Log Follow-up Activity</Text>
               <Text style={styles.headerSubtitleText}>Record conversation remarks & schedule reminder</Text>
             </View>
-            <TouchableOpacity
-              onPress={handleSmoothClose}
-              style={styles.headerCloseBtnLight}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Ionicons name="close" size={18} color="#64748B" />
-            </TouchableOpacity>
+            <CloseButton onPress={handleSmoothClose} />
           </View>
 
           {/* Top Segmented Navigation Switcher: [Log Activity (Default)] vs [Customer Info] */}
@@ -605,9 +600,7 @@ export function MobileFollowupLogModal({
 
                         <View style={styles.outcomeModalHeader}>
                           <Text style={styles.outcomeModalTitle}>Select Call Outcome</Text>
-                          <TouchableOpacity onPress={() => setOutcomeModalVisible(false)} style={styles.modalCloseBtn}>
-                            <Text style={styles.modalCloseBtnText}>Done</Text>
-                          </TouchableOpacity>
+                          <Button title="Done" variant="soft" size="sm" onPress={() => setOutcomeModalVisible(false)} />
                         </View>
 
                         <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
@@ -707,9 +700,7 @@ export function MobileFollowupLogModal({
 
                         <View style={styles.outcomeModalHeader}>
                           <Text style={styles.outcomeModalTitle}>Select Pipeline Status</Text>
-                          <TouchableOpacity onPress={() => setPipelineModalVisible(false)} style={styles.modalCloseBtn}>
-                            <Text style={styles.modalCloseBtnText}>Done</Text>
-                          </TouchableOpacity>
+                          <Button title="Done" variant="soft" size="sm" onPress={() => setPipelineModalVisible(false)} />
                         </View>
 
                         <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
@@ -789,9 +780,7 @@ export function MobileFollowupLogModal({
 
                         <View style={styles.outcomeModalHeader}>
                           <Text style={styles.outcomeModalTitle}>Select Construction Stage</Text>
-                          <TouchableOpacity onPress={() => setStageModalVisible(false)} style={styles.modalCloseBtn}>
-                            <Text style={styles.modalCloseBtnText}>Done</Text>
-                          </TouchableOpacity>
+                          <Button title="Done" variant="soft" size="sm" onPress={() => setStageModalVisible(false)} />
                         </View>
 
                         <ScrollView style={{ maxHeight: 300 }} showsVerticalScrollIndicator={false}>
@@ -842,7 +831,7 @@ export function MobileFollowupLogModal({
                           activeOpacity={0.75}
                         >
                           <Text style={[styles.reqTagBtnText, isSelected && styles.reqTagBtnTextActive]}>
-                            {isSelected ? '✓ ' : '+ '}{req}
+                            <Ionicons name={isSelected ? 'checkmark' : 'add'} size={13} color={isSelected ? '#2563EB' : '#64748B'} />{' '}{req}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -890,7 +879,7 @@ export function MobileFollowupLogModal({
                         />
                       </View>
                       <Text style={{ fontSize: 11.5, color: '#2563EB', fontWeight: '700', marginTop: 6 }}>
-                        ✓ Setting this value marks the deal as Order Confirmed and records total billing revenue.
+                        Setting this value marks the deal as Order Confirmed and records total billing revenue.
                       </Text>
                     </View>
                   )}
@@ -937,7 +926,7 @@ export function MobileFollowupLogModal({
                       </View>
                     </View>
                     <View style={styles.changeDatePill}>
-                      <Text style={styles.changeDatePillText}>Change Date ›</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Text style={styles.changeDatePillText}>Change date</Text><Ionicons name="chevron-forward" size={13} color="#2563EB" /></View>
                     </View>
                   </TouchableOpacity>
 
@@ -1217,67 +1206,22 @@ export function MobileFollowupLogModal({
           {/* Action Footer (Only visible on Log Activity tab) */}
           {activeTab === 'log' ? (
             <View style={styles.footerRow}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={handleSmoothClose} activeOpacity={0.75}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
+              <Button title="Cancel" variant="outline" tone="neutral" onPress={handleSmoothClose} style={{ flex: 1 }} />
 
-              <TouchableOpacity
-                style={[
-                  styles.saveBtn,
-                  {
-                    backgroundColor: outcome === 'Deal Lost / Postponed' ? '#DC2626' : '#2563EB',
-                    borderWidth: 1.5,
-                    borderColor: outcome === 'Deal Lost / Postponed' ? '#DC2626' : '#2563EB',
-                  },
-                ]}
+              <Button
+                title={outcome === 'Deal Lost / Postponed' ? 'Record Lost Deal' : 'Save Follow-up'}
+                icon={outcome === 'Deal Lost / Postponed' ? 'close-circle' : 'checkmark-circle'}
+                tone={outcome === 'Deal Lost / Postponed' ? 'danger' : 'primary'}
+                loading={submitting}
                 onPress={handleSubmit}
-                disabled={submitting}
-                activeOpacity={0.85}
-              >
-                <View style={styles.saveBtnGradient}>
-                  {submitting ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                      <Ionicons
-                        name={outcome === 'Deal Lost / Postponed' ? 'close-outline' : 'checkmark-outline'}
-                        size={18}
-                        color="#FFFFFF"
-                      />
-                      <Text
-                        style={[
-                          styles.saveBtnText,
-                          { color: '#FFFFFF' },
-                        ]}
-                      >
-                        {outcome === 'Deal Lost / Postponed' ? 'Record Lost Deal' : 'Save Follow-up'}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              </TouchableOpacity>
+                style={{ flex: 2.3 }}
+              />
 
             </View>
           ) : (
             <View style={styles.footerRow}>
-              <TouchableOpacity style={[styles.cancelBtn, { flex: 1 }]} onPress={handleSmoothClose} activeOpacity={0.75}>
-                <Text style={styles.cancelBtnText}>Close</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.saveBtn,
-                  { flex: 1.5, backgroundColor: '#2563EB', borderWidth: 1.5, borderColor: '#2563EB' },
-                ]}
-                onPress={() => setActiveTab('log')}
-                activeOpacity={0.85}
-              >
-                <View style={styles.saveBtnGradient}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                    <Ionicons name="clipboard-outline" size={16} color="#FFFFFF" />
-                    <Text style={[styles.saveBtnText, { color: '#FFFFFF' }]}>Log Activity Now</Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
+              <Button title="Close" variant="outline" tone="neutral" onPress={handleSmoothClose} style={{ flex: 1 }} />
+              <Button title="Log Activity Now" icon="create-outline" onPress={() => setActiveTab('log')} style={{ flex: 1.7 }} />
 
             </View>
           )}
@@ -1340,14 +1284,6 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 1,
     fontWeight: '500',
-  },
-  headerCloseBtnLight: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   segmentedTabWrapper: {
     flexDirection: 'row',
@@ -1629,15 +1565,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#0F172A',
-  },
-  modalCloseBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  modalCloseBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#2563EB',
   },
   outcomeListItem: {
     flexDirection: 'row',
@@ -2019,37 +1946,5 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
-  },
-  cancelBtn: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
-    height: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelBtnText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  saveBtn: {
-    flex: 2,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  saveBtnGradient: {
-    height: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  saveBtnText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
   },
 });

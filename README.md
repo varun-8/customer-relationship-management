@@ -494,7 +494,8 @@ Automatic search cannot cross network ranges, and routers or guest Wi-Fi with *A
 The QR contains **every usable LAN address of the PC**, best match first (real Wi-Fi/Ethernet; VPN, Docker, VM, Bluetooth and "169.254.x.x" adapters are ignored). The phone tests them all in parallel and keeps the one that answers.
 
 ### If the PC's IP address changes
-Routers can hand the PC a new address. The mobile app **re-discovers the server automatically** (it re-checks the saved address, then scans the usual home/office subnets). If it still can't find it, scan the QR code again — no re-install needed.
+Routers can hand the PC a new address. The mobile app **re-discovers the server automatically**: it re-checks the saved address and the PC's other addresses, then searches the network the phone is on (on 10.x and 172.x networks also the neighbouring address blocks). It checks again as soon as the phone switches network. If it still can't find it, scan the QR code again — no re-install needed.
+Addresses in `mobile/.env` are used **only during development**; a built APK ignores them.
 For a permanent fix, give the PC a **fixed / reserved IP** in your router (DHCP reservation).
 
 ### Building the mobile app (APK) so it still connects
@@ -518,6 +519,9 @@ Open `http://<PC-IP>:5000/api/health`. If you see `{"status":"online", … "dbCo
 | Phone shows **Offline / Cannot reach server** | Desktop app not running; different Wi-Fi; VPN on; guest/isolated Wi-Fi |
 | Phone browser can't open `http://<PC-IP>:5000/api/health` | Firewall rule missing → run the `netsh` command above (Administrator), or reopen the desktop app and choose **Allow** |
 | It worked yesterday, not today | PC got a new IP → open the app (auto-rescan) or scan the QR again; reserve a fixed IP in the router |
+| Phones drop while the PC is unused | The PC went to sleep. While the CRM is open and the PC is **plugged in**, it stays awake (the screen may turn off). On battery, or if you press Sleep or close the lid, phones disconnect |
+| "Phones are blocked from connecting" message | A Windows Firewall **Block** rule overrides the allow rule: *Windows Security → Firewall & network protection → Allow an app through firewall* → tick **Vasantham CRM** for Private and Public |
+| "The CRM server cannot start" message | Another program is using port 5000. Close it or restart the PC |
 | QR scan does nothing | Allow **Camera** permission for the mobile app in phone settings |
 | Several network adapters on the PC (Wi-Fi + Ethernet + VPN) | All real LAN addresses are in the QR; the phone picks the one it can reach. Turn the VPN off if none works |
 | Desktop is slow to start on an old PC | The first start initialises MongoDB (can take 20–40 s). Check `app.log` and see **Low-Resource Mode** above |

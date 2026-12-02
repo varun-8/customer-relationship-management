@@ -44,7 +44,7 @@ import { FormStepper } from './src/components/form/FormStepper';
 import { AppHeader, HEADER_TOP_COLOR } from './src/components/layout/AppHeader';
 import { EmptyState } from './src/ui/StateViews';
 import { useToast } from './src/ui/Toast';
-import { useAutoReconnect } from './src/api/useAutoReconnect';
+import { useAutoReconnect, useNetworkWatch } from './src/api/useAutoReconnect';
 import { statusBadgeStyle, accents } from './src/theme/accents';
 import { FadeSlideIn, ListItemIn } from './src/ui/motion';
 import { ContactButtons } from './src/ui/ContactButtons';
@@ -56,6 +56,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { InfoTable } from './src/ui/InfoTable';
 import { LeadTableHeader, LeadTableRow, leadTableStyles, sortLeads, nextSort, SORT_DEFAULT } from './src/components/leads/LeadTable';
 import { getRecordData, isSameStaff, formatFieldValue } from './src/utils/records';
+import { ClearButton, IconButton } from './src/ui/IconButton';
 
 const APP_LOGO = require('./assets/logo.png');
 
@@ -373,7 +374,7 @@ function LeadSuccessCelebrationModal({ visible, customer, orderValue, isOrder = 
               />
               <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFFBEB', borderWidth: 2, borderColor: '#FDE68A', alignItems: 'center', justifyContent: 'center' }}>
                 <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#B45309', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700' }}>★</Text>
+                  <Ionicons name="star" size={18} color="#FFFFFF" />
                 </View>
               </View>
             </View>
@@ -462,24 +463,16 @@ function LeadSuccessCelebrationModal({ visible, customer, orderValue, isOrder = 
           {/* Action Buttons */}
           <View style={{ gap: 10, width: '100%', marginTop: 8 }}>
             {phone ? (
-              <TouchableOpacity
-                style={styles.celebrationWhatsAppActionBtn}
-                activeOpacity={0.8}
+              <Button
+                title={isOrder ? 'Share Order on WhatsApp' : 'Share Welcome on WhatsApp'}
+                icon="logo-whatsapp"
+                tone="whatsapp"
+                fullWidth
                 onPress={handleShareWhatsApp}
-              >
-                <Text style={styles.celebrationWhatsAppActionBtnText}>
-                  {isOrder ? 'Share Order on WhatsApp' : 'Share Welcome on WhatsApp'}
-                </Text>
-              </TouchableOpacity>
+              />
             ) : null}
 
-            <TouchableOpacity
-              style={styles.celebrationContinueBtn}
-              activeOpacity={0.7}
-              onPress={onClose}
-            >
-              <Text style={styles.celebrationContinueBtnText}>Continue to CRM</Text>
-            </TouchableOpacity>
+            <Button title="Continue to CRM" variant="ghost" tone="neutral" fullWidth onPress={onClose} />
           </View>
         </Animated.View>
       </Animated.View>
@@ -512,7 +505,7 @@ function LeadUpdateSuccessModal({ visible, leadName, customerId, onDone }) {
           {/* Executive Verified Shield */}
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#EFF6FF', borderWidth: 1.5, borderColor: '#BFDBFE', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
             <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '700' }}>✓</Text>
+              <Ionicons name="checkmark" size={20} color="#FFFFFF" />
             </View>
           </View>
 
@@ -532,15 +525,7 @@ function LeadUpdateSuccessModal({ visible, leadName, customerId, onDone }) {
             </View>
           ) : null}
 
-          <TouchableOpacity
-            style={{ marginTop: 18, width: '100%', backgroundColor: '#0F172A', borderRadius: 12, paddingVertical: 13, alignItems: 'center', justifyContent: 'center' }}
-            onPress={onDone}
-            activeOpacity={0.8}
-          >
-            <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700', letterSpacing: 0.2 }}>
-              Done & View Lead
-            </Text>
-          </TouchableOpacity>
+          <Button title="Done & View Lead" iconRight="arrow-forward" fullWidth onPress={onDone} />
         </Animated.View>
       </Animated.View>
     </Modal>
@@ -640,21 +625,9 @@ function LogoutConfirmationModal({ visible, currentProfile, onClose, onConfirmLo
           ) : null}
 
           <View style={styles.logoutModalActionsRow}>
-            <TouchableOpacity
-              style={styles.logoutModalCancelBtn}
-              onPress={onClose}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.logoutModalCancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
+            <Button title="Cancel" variant="outline" tone="neutral" onPress={onClose} style={{ flex: 1 }} />
 
-            <TouchableOpacity
-              style={styles.logoutModalConfirmBtn}
-              onPress={onConfirmLogout}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.logoutModalConfirmBtnText}>Log Out</Text>
-            </TouchableOpacity>
+            <Button title="Log Out" icon="log-out-outline" tone="danger" onPress={onConfirmLogout} style={{ flex: 1.3 }} />
           </View>
         </View>
       </View>
@@ -1328,6 +1301,12 @@ export default function App() {
   };
   const autoConnect = useAutoReconnect(isPairedState === false || (isPairedState === true && !isOnline), handleAutoConnected);
 
+  // Network switched while connected: check the desktop at once, and start searching if it has moved
+  useNetworkWatch(isPairedState === true && isOnline, async () => {
+    if (!(await apiClient.isServerReachable())) setIsOnline(false);
+    else if (authRoleState) syncLiveRef.current();
+  });
+
   useEffect(() => {
     if (!authRoleState) return;
 
@@ -1632,7 +1611,7 @@ export default function App() {
     setConnectionStatus({ success: true, message: `Connected to Desktop Server at ${scannedUrl}!` });
     apiClient.sendDeviceHeartbeat(currentProfile, 'Paired via QR Code');
     Alert.alert(
-      '🎉 Paired Successfully!',
+      'Paired Successfully',
       `Mobile CRM is now connected to your Desktop server at:\n${scannedUrl}\n\nConnection saved. You will connect automatically next time!`,
       [{ text: 'Great!', style: 'default' }]
     );
@@ -1641,7 +1620,7 @@ export default function App() {
 
   const handleAutoDetect = async () => {
     setAutoDetecting(true);
-    setConnectionStatus({ success: false, message: '🔍 Scanning local Wi-Fi subnets for Desktop CRM...' });
+    setConnectionStatus({ success: false, message: 'Scanning the Wi-Fi network for the desktop CRM...' });
     try {
       const res = await apiClient.autoDetectServer((statusText) => {
         setConnectionStatus({ success: false, message: statusText });
@@ -1657,7 +1636,7 @@ export default function App() {
         setConnectionStatus({ success: true, message: `Connected to Desktop CRM at ${res.host}!` });
         apiClient.sendDeviceHeartbeat(currentProfile, 'Auto-Discovered & Paired');
         Alert.alert(
-          '🎯 Desktop Server Discovered!',
+          'Desktop CRM Found',
           `Automatically connected to CRM server at:\n${res.host}\n\nConnection saved!`,
           [{ text: 'Sync Now', onPress: () => initData(true) }]
         );
@@ -1665,7 +1644,7 @@ export default function App() {
       } else {
         setConnectionStatus({ success: false, message: res.error || 'Desktop server not found on Wi-Fi.' });
         Alert.alert(
-          '📡 Auto-Detection Result',
+          'Auto-Detection Result',
           'Could not find the Desktop server on this subnet. Please open Desktop CRM and scan the pairing QR code.',
           [
             { text: 'Scan QR Code', onPress: () => { setShowSettingsModal(false); setShowQrScanner(true); } },
@@ -2015,9 +1994,7 @@ export default function App() {
           <Text style={styles.passwordBannerText}>
             Your password is built into the app. Change it on the desktop (Employees); the new one works here too.
           </Text>
-          <TouchableOpacity onPress={() => setPasswordWarning(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss password reminder">
-            <Ionicons name="close" size={17} color="#92400E" />
-          </TouchableOpacity>
+          <IconButton icon="close" look="plain" size={30} color="#92400E" label="Dismiss password reminder" onPress={() => setPasswordWarning(false)} />
         </View>
       ) : null}
 
@@ -2052,18 +2029,11 @@ export default function App() {
                 onChangeText={handleSearchChange}
               />
               {search ? (
-                <TouchableOpacity
-                  onPress={() => { setSearch(''); searchRef.current = ''; loadCustomers(''); }}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <View style={styles.searchClearBtn}>
-                    <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '700' }}>✕</Text>
-                  </View>
-                </TouchableOpacity>
+                <ClearButton label="Clear search" onPress={() => { setSearch(''); searchRef.current = ''; loadCustomers(''); }} />
               ) : null}
             </View>
             <View style={styles.viewSwitch}>
-              {[['table', 'list', 'Table view'], ['cards', 'albums', 'Card view']].map(([view, icon, label]) => (
+              {[['table', 'list', 'Table view'], ['cards', 'grid', 'Card view']].map(([view, icon, label]) => (
                 <TouchableOpacity
                   key={view}
                   style={[styles.viewSwitchBtn, leadView === view && styles.viewSwitchBtnActive]}
@@ -2072,7 +2042,7 @@ export default function App() {
                   accessibilityLabel={label}
                   accessibilityState={{ selected: leadView === view }}
                 >
-                  <Ionicons name={icon} size={17} color={leadView === view ? '#FFFFFF' : '#64748B'} />
+                  <Ionicons name={leadView === view ? icon : `${icon}-outline`} size={19} color={leadView === view ? '#FFFFFF' : '#64748B'} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -2545,7 +2515,7 @@ export default function App() {
                             { key: 'wa', label: 'WhatsApp', icon: 'logo-whatsapp', color: 'green', onPress: () => openWhatsApp({ ...data, phone, customerId: selectedCustomer.customerId }) },
                           ]
                         : []),
-                      { key: 'log', label: 'Log Activity', icon: 'chatbubble-ellipses', color: 'teal', onPress: () => setLoggingFollowupItem(selectedCustomer) },
+                      { key: 'log', label: 'Log Activity', icon: 'create', color: 'teal', onPress: () => setLoggingFollowupItem(selectedCustomer) },
                     ]}
                   />
                 </View>
@@ -3009,9 +2979,6 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     fontWeight: '500',
     minWidth: 0,
-  },
-  searchClearBtn: {
-    padding: 4,
   },
   searchClearText: {
     fontSize: 12,
@@ -4383,37 +4350,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#2563EB',
   },
-  celebrationWhatsAppActionBtn: {
-    backgroundColor: '#2563EB',
-    paddingVertical: 13,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  celebrationWhatsAppActionBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 13.5,
-  },
-  celebrationContinueBtn: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  celebrationContinueBtnText: {
-    color: '#334155',
-    fontWeight: '700',
-    fontSize: 13,
-  },
 
   // Executive Logout Confirmation Modal Styles
   logoutModalOverlay: {
@@ -4499,37 +4435,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     width: '100%',
-  },
-  logoutModalCancelBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 10,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoutModalCancelBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  logoutModalConfirmBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 10,
-    backgroundColor: '#DC2626',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#DC2626',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  logoutModalConfirmBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
   },
 
   // Static Logged-In Identity Badge in Header

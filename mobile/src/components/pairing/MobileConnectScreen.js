@@ -38,7 +38,7 @@ export const MobileConnectScreen = ({ onConnected, onOpenQrScanner }) => {
     try {
       const res = await apiClient.testConnection(cleanUrl);
       if (res && res.success) {
-        setStatusText('✓ Connected successfully!');
+        setStatusText('Connected successfully!');
         await apiClient.setApiBase(cleanUrl);
         await apiClient.setPairedStatus(true);
         setTimeout(() => {

@@ -22,10 +22,10 @@ export const StatStrip = React.memo(function StatStrip({ items, style }) {
         const valueColor = on || needsAttention ? accent.strong : '#0F172A';
         const body = (
           <>
-            <View style={styles.head}>
-              {item.icon && !dense ? (
-                <View style={[styles.iconChip, { backgroundColor: accent.soft }]}>
-                  <Ionicons name={item.icon} size={12} color={accent.strong} />
+            <View style={[styles.head, dense && styles.headDense]}>
+              {item.icon ? (
+                <View style={[styles.iconChip, dense && styles.iconChipDense, { backgroundColor: on ? '#FFFFFF' : accent.soft }]}>
+                  <Ionicons name={item.icon} size={dense ? 14 : 12} color={accent.strong} />
                 </View>
               ) : null}
               <Text style={[styles.label, dense && styles.labelDense, on && { color: accent.strong, fontWeight: '700' }]} numberOfLines={1}>
@@ -45,7 +45,6 @@ export const StatStrip = React.memo(function StatStrip({ items, style }) {
                 {item.sub}
               </Text>
             ) : null}
-            {dense ? <View style={[styles.topMark, { backgroundColor: accent.solid }]} /> : null}
             {on ? <View style={[styles.indicator, { backgroundColor: accent.solid }]} /> : null}
           </>
         );
@@ -81,8 +80,9 @@ const styles = StyleSheet.create({
   rowDense: { gap: 6 },
   slot: { flex: 1, minWidth: 0 },
   tile: { flexGrow: 1, borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 4, minHeight: 80, overflow: 'hidden', shadowColor: '#0F172A', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 3, elevation: 1 },
-  tileDense: { paddingHorizontal: 2, minHeight: 68 },
-  topMark: { position: 'absolute', top: 0, alignSelf: 'center', width: 18, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
+  tileDense: { paddingHorizontal: 2, paddingVertical: 8, minHeight: 84 },
+  headDense: { flexDirection: 'column', gap: 4 },
+  iconChipDense: { width: 26, height: 26, borderRadius: 9 },
   labelDense: { fontSize: 11 },
   indicator: { position: 'absolute', left: 14, right: 14, bottom: 0, height: 3, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, maxWidth: '100%' },

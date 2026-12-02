@@ -20,6 +20,7 @@ import { Button } from '../../ui/Button';
 import { StatStrip } from '../../ui/StatStrip';
 import { apiClient } from '../../api/client';
 import { toLocalDateStr } from '../../utils/date';
+import { CloseButton } from '../../ui/IconButton';
 
 const QUICK_SHIFT_SNIPPETS = [
   'All walk-in quotations followed up',
@@ -325,16 +326,7 @@ export function MobileShiftKpiModal({
               </Text>
             </View>
 
-            <TouchableOpacity
-              onPress={onClose}
-              style={styles.closeBtn}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="close" size={20} color="#475569" />
-            </TouchableOpacity>
+            <CloseButton onPress={onClose} />
           </View>
 
           {/* =========================================================
@@ -607,7 +599,7 @@ export function MobileShiftKpiModal({
 
                           {/* Card Footer Action */}
                           <View style={styles.empLeaderCardFooter}>
-                            <Text style={styles.inspectDetailsText}>Inspect Shift Details ›</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Text style={styles.inspectDetailsText}>Inspect shift details</Text><Ionicons name="chevron-forward" size={13} color="#2563EB" /></View>
                           </View>
                         </TouchableOpacity>
                       );
@@ -628,16 +620,17 @@ export function MobileShiftKpiModal({
                 <>
                   {/* Back to Leaderboard Button for Owner */}
                   {currentProfile?.role === 'owner' && (
-                    <TouchableOpacity
-                      style={styles.backToTeamBtn}
+                    <Button
+                      title="Back to leaderboard"
+                      icon="arrow-back"
+                      variant="soft"
+                      size="sm"
+                      style={{ marginBottom: 12 }}
                       onPress={() => {
                         setViewMode('team');
                         loadTeamPerformance(selectedDate);
                       }}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.backToTeamBtnText}>← Back to Leaderboard</Text>
-                    </TouchableOpacity>
+                    />
                   )}
 
                   {/* Individual Revenue Hero Card */}
@@ -699,10 +692,10 @@ export function MobileShiftKpiModal({
                   <StatStrip
                     style={styles.funnelRow}
                     items={[
-                      { key: 'v', label: 'Walk-ins', value: String(visits || 0), sub: 'visitors', color: 'slate' },
-                      { key: 'q', label: 'Quotes', value: String(quotes || 0), sub: `${quoteRate}%`, color: 'slate' },
-                      { key: 'o', label: 'Orders', value: String(orders || 0), sub: `${conversionRate}% won`, color: 'green' },
-                      { key: 'f', label: 'Calls', value: String(followups || 0), sub: 'follow-ups', color: 'slate' },
+                      { key: 'v', icon: 'walk-outline', label: 'Walk-ins', value: String(visits || 0), sub: 'visitors', color: 'slate' },
+                      { key: 'q', icon: 'document-text-outline', label: 'Quotes', value: String(quotes || 0), sub: `${quoteRate}%`, color: 'slate' },
+                      { key: 'o', icon: 'bag-check-outline', label: 'Orders', value: String(orders || 0), sub: `${conversionRate}% won`, color: 'green' },
+                      { key: 'f', icon: 'call-outline', label: 'Calls', value: String(followups || 0), sub: 'follow-ups', color: 'slate' },
                     ]}
                   />
 
@@ -927,14 +920,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 3,
   },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   closeBtnText: {
     fontSize: 13,
     color: '#475569',
@@ -1059,21 +1044,6 @@ const styles = StyleSheet.create({
   emptyStateText: {
     fontSize: 12.5,
     color: '#64748B',
-  },
-  backToTeamBtn: {
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginBottom: 12,
-    alignSelf: 'flex-start',
-  },
-  backToTeamBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#2563EB',
   },
   heroDarkCard: {
     backgroundColor: '#111C3A',

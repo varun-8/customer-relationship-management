@@ -12,6 +12,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { toLocalDateStr } from '../utils/date';
 import { accents } from '../theme/accents';
 import { fieldIconName, hasValue } from './form/formSections';
+import { ClearButton, CloseButton } from '../ui/IconButton';
+import { Button } from '../ui/Button';
 
 // Helper: Indian currency words preview (e.g. 150000 -> "₹ 1.50 Lakhs")
 const formatIndianCurrencyWords = (num) => {
@@ -151,9 +153,7 @@ function MobileCalendarModal({ visible, value, onSelect, onClose }) {
               <Text style={calStyles.headerTitle}>Select Date</Text>
               <Text style={calStyles.headerSub}>Touch any date to apply</Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={calStyles.closeBtn} activeOpacity={0.75}>
-              <Text style={calStyles.closeBtnText}>✕</Text>
-            </TouchableOpacity>
+            <CloseButton onPress={onClose} label="Close calendar" />
           </View>
 
           {/* Quick Presets */}
@@ -178,13 +178,13 @@ function MobileCalendarModal({ visible, value, onSelect, onClose }) {
           {/* Month Navigation */}
           <View style={calStyles.monthNav}>
             <TouchableOpacity onPress={handlePrevMonth} style={calStyles.navBtn} activeOpacity={0.7}>
-              <Text style={calStyles.navBtnText}>‹</Text>
+              <Ionicons name="chevron-back" size={18} color="#334155" />
             </TouchableOpacity>
             <Text style={calStyles.monthLabel}>
               {monthNames[viewMonth]} {viewYear}
             </Text>
             <TouchableOpacity onPress={handleNextMonth} style={calStyles.navBtn} activeOpacity={0.7}>
-              <Text style={calStyles.navBtnText}>›</Text>
+              <Ionicons name="chevron-forward" size={18} color="#334155" />
             </TouchableOpacity>
           </View>
 
@@ -567,9 +567,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
               onBlur={() => setIsFocused(false)}
             />
             {value ? (
-              <TouchableOpacity onPress={() => handleChange('')} style={styles.clearBtn} activeOpacity={0.7}>
-                <Text style={styles.clearBtnText}>✕</Text>
-              </TouchableOpacity>
+              <ClearButton onPress={() => handleChange('')} />
             ) : null}
           </View>
         );
@@ -630,9 +628,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
                 onBlur={() => setIsFocused(false)}
               />
               {value ? (
-                <TouchableOpacity onPress={() => handleChange('')} style={styles.clearBtn} activeOpacity={0.7}>
-                  <Text style={styles.clearBtnText}>✕</Text>
-                </TouchableOpacity>
+                <ClearButton onPress={() => handleChange('')} />
               ) : null}
             </View>
 
@@ -667,9 +663,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
                 onBlur={() => setIsFocused(false)}
               />
               {value ? (
-                <TouchableOpacity onPress={() => handleChange('')} style={styles.clearBtn} activeOpacity={0.7}>
-                  <Text style={styles.clearBtnText}>✕</Text>
-                </TouchableOpacity>
+                <ClearButton onPress={() => handleChange('')} />
               ) : null}
             </View>
 
@@ -723,9 +717,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
                   <Text style={styles.validCheckText}>Valid</Text>
                 </View>
               ) : value ? (
-                <TouchableOpacity onPress={() => handleChange('')} style={styles.clearBtn} activeOpacity={0.7}>
-                  <Text style={styles.clearBtnText}>✕</Text>
-                </TouchableOpacity>
+                <ClearButton onPress={() => handleChange('')} />
               ) : null}
             </View>
           </View>
@@ -753,9 +745,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
               onBlur={() => setIsFocused(false)}
             />
             {value ? (
-              <TouchableOpacity onPress={() => handleChange('')} style={styles.clearBtn} activeOpacity={0.7}>
-                <Text style={styles.clearBtnText}>✕</Text>
-              </TouchableOpacity>
+              <ClearButton onPress={() => handleChange('')} />
             ) : null}
           </View>
         );
@@ -967,13 +957,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <Text style={styles.modalSheetTitle}>Select {displayLabel}</Text>
                     </View>
-                    <TouchableOpacity
-                      onPress={() => setModalVisible(false)}
-                      style={styles.modalCloseBtn}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.modalCloseBtnText}>✕ Close</Text>
-                    </TouchableOpacity>
+                    <CloseButton onPress={() => setModalVisible(false)} size={32} />
                   </View>
 
                   {/* Search Box */}
@@ -987,9 +971,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
                         onChangeText={setSearchText}
                       />
                       {searchText ? (
-                        <TouchableOpacity onPress={() => setSearchText('')}>
-                          <Text style={{ fontSize: 12, color: '#94A3B8' }}>✕</Text>
-                        </TouchableOpacity>
+                        <ClearButton label="Clear search" onPress={() => setSearchText('')} />
                       ) : null}
                     </View>
                   )}
@@ -1113,7 +1095,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
                     activeOpacity={0.7}
                   >
                     <Text style={styles.multiTagText}>{v}</Text>
-                    <Text style={styles.multiTagDismiss}>✕</Text>
+                    <Ionicons name="close" size={13} color="#2563EB" style={{ marginLeft: 4 }} />
                   </TouchableOpacity>
                 ))}
               </View>
@@ -1138,13 +1120,7 @@ export const DynamicFieldRenderer = ({ field, value, onChange, error, accent: ac
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <Text style={styles.modalSheetTitle}>Select {displayLabel}</Text>
                     </View>
-                    <TouchableOpacity
-                      onPress={() => setModalVisible(false)}
-                      style={styles.modalDoneBtn}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.modalDoneBtnText}>Done</Text>
-                    </TouchableOpacity>
+                    <Button title="Done" size="sm" onPress={() => setModalVisible(false)} />
                   </View>
 
                   {/* Search Bar */}
@@ -1350,17 +1326,6 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     color: '#0F172A',
     fontWeight: '500',
-  },
-  clearBtn: {
-    padding: 4,
-    marginLeft: 6,
-    borderRadius: 10,
-    backgroundColor: '#F1F5F9',
-  },
-  clearBtnText: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '700',
   },
 
   // Textarea
@@ -1842,28 +1807,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#0F172A',
-  },
-  modalCloseBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: '#F8FAFC',
-  },
-  modalCloseBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  modalDoneBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 6,
-    backgroundColor: '#2563EB',
-  },
-  modalDoneBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#FFFFFF',
   },
   modalSearchBox: {
     flexDirection: 'row',

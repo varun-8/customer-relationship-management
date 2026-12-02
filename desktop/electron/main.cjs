@@ -1,4 +1,5 @@
-const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
+const { app, BrowserWindow, Menu, shell, dialog, powerMonitor, powerSaveBlocker } = require('electron');
+const { whoIsOnPort, keepPcAwake, warnIfBlocked } = require('./phoneConnection.cjs');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -338,7 +339,16 @@ async function ensureFirewallAccess() {
 async function startEmbeddedBackend() {
   const isBackendRunning = await isPortOpen(5000);
   if (isBackendRunning) {
-    log('✅ [Backend] API server is already active on http://127.0.0.1:5000');
+    if ((await whoIsOnPort(BACKEND_PORT)) === 'crm') {
+      log('✅ [Backend] API server is already active on http://127.0.0.1:5000');
+    } else {
+      log('❌ [Backend] Port 5000 is held by a different program, so the CRM server cannot start.');
+      dialog.showErrorBox(
+        'The CRM server cannot start',
+        'Another program on this PC is using port 5000, so the CRM and the mobile app cannot connect.\n\n' +
+          'Close that program (or restart the PC), then open Vasantham CRM again.',
+      );
+    }
     return;
   }
 
@@ -604,9 +614,13 @@ app.whenReady().then(async () => {
 
     loadAppContent();
 
+    keepPcAwake({ powerMonitor, powerSaveBlocker }, log);
+
     // Non-critical work deferred until the UI is up (netsh spawns are slow and CPU-heavy at launch)
     setTimeout(() => {
-      ensureFirewallAccess();
+      ensureFirewallAccess()
+        .then(() => warnIfBlocked({ app, dialog, window: mainWindow, log }))
+        .catch((e) => log('⚠️ [Firewall] Block check failed:', e.message));
       const updateIpCandidatePaths = [
         path.resolve(__dirname, '../../scripts/update-ip.js'),
         path.resolve(__dirname, '../scripts/update-ip.js'),

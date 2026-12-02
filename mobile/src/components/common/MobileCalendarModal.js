@@ -12,6 +12,7 @@ import {
 import { Text } from '../../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { toLocalDateStr } from '../../utils/date';
+import { CloseButton } from '../../ui/IconButton';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -171,9 +172,7 @@ export function MobileCalendarModal({
               <Text style={styles.headerTitle}>{title}</Text>
               <Text style={styles.headerSub}>Choose a date or select quick preset</Text>
             </View>
-            <TouchableOpacity onPress={handleSmoothClose} style={styles.closeBtn} activeOpacity={0.75}>
-              <Ionicons name="close" size={18} color="#64748B" />
-            </TouchableOpacity>
+            <CloseButton onPress={handleSmoothClose} label="Close calendar" />
           </View>
 
           {/* Quick Presets */}
@@ -306,14 +305,6 @@ const styles = StyleSheet.create({
     color: '#64748B',
     fontWeight: '600',
     marginTop: 2,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   presetsRow: {
     flexDirection: 'row',

@@ -12,6 +12,8 @@ import {
 import { Text, TextInput } from '../../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { APP_VERSION } from '../../api/client';
+import { CloseButton } from '../../ui/IconButton';
+import { Button } from '../../ui/Button';
 
 export function MobileSettingsModal({
   visible,
@@ -125,14 +127,7 @@ export function MobileSettingsModal({
               </View>
             </View>
 
-            <TouchableOpacity
-              onPress={onClose}
-              style={styles.closeBtn}
-              activeOpacity={0.7}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons name="close" size={17} color="#475569" />
-            </TouchableOpacity>
+            <CloseButton onPress={onClose} label="Close settings" />
           </View>
 
           <ScrollView style={styles.bodyScrollView} showsVerticalScrollIndicator={false}>
@@ -232,7 +227,7 @@ export function MobileSettingsModal({
                     {syncing ? 'Updating catalog & leads...' : 'Fetch latest showroom updates'}
                   </Text>
                 </View>
-                <Text style={styles.actionChevron}>Sync ›</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Text style={styles.actionChevron}>Sync</Text><Ionicons name="chevron-forward" size={14} color="#2563EB" /></View>
               </TouchableOpacity>
             </View>
 
@@ -380,9 +375,7 @@ export function MobileSettingsModal({
 
           {/* Clean Dismiss Button */}
           <View style={styles.bottomActionBar}>
-            <TouchableOpacity style={styles.doneBtn} onPress={onClose} activeOpacity={0.85}>
-              <Text style={styles.doneBtnText}>Done</Text>
-            </TouchableOpacity>
+            <Button title="Done" onPress={onClose} fullWidth />
           </View>
         </View>
       </View>
@@ -398,12 +391,7 @@ export function MobileSettingsModal({
           <View style={styles.dialogCard}>
             <View style={styles.dialogHeader}>
               <Text style={styles.dialogTitle}>Workstation Address</Text>
-              <TouchableOpacity
-                onPress={() => setShowAdvancedIpModal(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Ionicons name="close" size={18} color="#64748B" />
-              </TouchableOpacity>
+              <CloseButton onPress={() => setShowAdvancedIpModal(false)} size={32} />
             </View>
 
             <Text style={styles.dialogDesc}>
@@ -442,26 +430,9 @@ export function MobileSettingsModal({
             )}
 
             <View style={styles.dialogActionsRow}>
-              <TouchableOpacity
-                style={styles.dialogCancelBtn}
-                onPress={() => setShowAdvancedIpModal(false)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.dialogCancelBtnText}>Cancel</Text>
-              </TouchableOpacity>
+              <Button title="Cancel" variant="outline" tone="neutral" onPress={() => setShowAdvancedIpModal(false)} style={{ flex: 1 }} />
 
-              <TouchableOpacity
-                style={[styles.dialogSaveBtn, testingConn && { opacity: 0.7 }]}
-                onPress={handleSaveAdvancedHost}
-                disabled={testingConn}
-                activeOpacity={0.85}
-              >
-                {testingConn ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.dialogSaveBtnText}>Save & Connect</Text>
-                )}
-              </TouchableOpacity>
+              <Button title="Save & Connect" icon="link-outline" loading={testingConn} onPress={handleSaveAdvancedHost} style={{ flex: 1.5 }} />
             </View>
           </View>
         </View>
@@ -563,14 +534,6 @@ const styles = StyleSheet.create({
   },
   statusBadgeTextOffline: {
     color: '#DC2626',
-  },
-  closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   bodyScrollView: {
     flex: 1,
@@ -787,24 +750,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
   },
-  doneBtn: {
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#2563EB',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
-    elevation: 2,
-  },
-  doneBtnText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: -0.1,
-  },
   // Dialog / Advanced IP Modal Styles
   dialogOverlay: {
     flex: 1,
@@ -886,31 +831,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: 4,
-  },
-  dialogCancelBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 10,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dialogCancelBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  dialogSaveBtn: {
-    flex: 1.4,
-    paddingVertical: 11,
-    borderRadius: 10,
-    backgroundColor: '#2563EB',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dialogSaveBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
   },
 });

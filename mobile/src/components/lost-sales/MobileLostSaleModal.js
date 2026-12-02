@@ -13,6 +13,8 @@ import { Text, TextInput } from '../../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { apiClient } from '../../api/client';
 import { toLocalDateStr } from '../../utils/date';
+import { CloseButton } from '../../ui/IconButton';
+import { Button } from '../../ui/Button';
 
 const PRODUCT_OPTIONS = [
   'Tile',
@@ -205,7 +207,7 @@ export function MobileLostSaleModal({
       }
 
       if (res && res.success) {
-        Alert.alert('✓ Lost Sale Logged', `Lost deal analysis for ${customerName} recorded. The lead status has been set to Lost.`);
+        Alert.alert('Lost Sale Logged', `Lost deal analysis for ${customerName} recorded. The lead status has been set to Lost.`);
         if (onSaved) onSaved();
         onClose();
       } else {
@@ -256,9 +258,7 @@ export function MobileLostSaleModal({
                 Competitor pricing gap, product leakage & root cause analysis
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.headerCloseBtnLight} activeOpacity={0.7}>
-              <Ionicons name="close" size={18} color="#64748B" />
-            </TouchableOpacity>
+            <CloseButton onPress={onClose} />
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={{ padding: 18 }}>
@@ -314,7 +314,7 @@ export function MobileLostSaleModal({
                       activeOpacity={0.75}
                     >
                       <Text style={[styles.chipProductText, isSel && styles.chipProductTextActive]}>
-                        {isSel ? '✓ ' : '+ '}{prod}
+                        <Ionicons name={isSel ? 'checkmark' : 'add'} size={13} color={isSel ? '#2563EB' : '#64748B'} />{' '}{prod}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -440,25 +440,9 @@ export function MobileLostSaleModal({
 
           {/* Action Footer */}
           <View style={styles.footerRow}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose} activeOpacity={0.8}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
+            <Button title="Cancel" variant="outline" tone="neutral" onPress={onClose} style={{ flex: 1 }} />
 
-            <TouchableOpacity
-              style={styles.saveBtn}
-              onPress={handleSubmit}
-              disabled={submitting}
-              activeOpacity={0.85}
-            >
-              {submitting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Ionicons name="close-circle" size={16} color="#FFFFFF" />
-                  <Text style={styles.saveBtnText}>Save Lost Sale</Text>
-                </View>
-              )}
-            </TouchableOpacity>
+            <Button title="Save Lost Sale" icon="close-circle" tone="danger" loading={submitting} onPress={handleSubmit} style={{ flex: 1.7 }} />
           </View>
         </View>
       </View>
@@ -530,16 +514,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#DC2626',
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-  },
-  headerCloseBtnLight: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   scroll: {
     marginVertical: 0,
@@ -828,41 +802,5 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
-  },
-  cancelBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-  },
-  cancelBtnText: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  saveBtn: {
-    flex: 2,
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#DC2626',
-    borderWidth: 1.5,
-    borderColor: '#DC2626',
-    shadowColor: '#DC2626',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  saveBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
   },
 });
