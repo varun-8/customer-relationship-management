@@ -182,6 +182,7 @@ exports.generateReport = async (req, res) => {
         title: reportData.title,
         summary: reportData.summary,
         metrics: reportData.metrics,
+        snapshot: reportData.snapshot,
         content: reportData.content,
         generatedBy: reportData.generatedBy,
         updatedAt: new Date(),
@@ -215,7 +216,7 @@ exports.generateReport = async (req, res) => {
 exports.getReportsHistory = async (req, res) => {
   try {
     const reports = await AiReport.find()
-      .select('reportType period title summary metrics content generatedBy createdAt')
+      .select('reportType period title summary metrics snapshot content generatedBy createdAt')
       .sort({ createdAt: -1 })
       .lean();
 

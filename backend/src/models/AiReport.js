@@ -38,6 +38,12 @@ const aiReportSchema = new mongoose.Schema(
       topCompetitor: { type: String, default: 'N/A' },
       analyzedAt: { type: Date, default: Date.now },
     },
+    // Hard numbers the report was written from (targets, funnel, breakdowns, staff, trend).
+    // Stored so the viewer can chart real data independently of the AI narrative.
+    snapshot: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     content: {
       executiveSummary: { type: String, default: '' },
       showroomOverview: { type: String, default: '' },

@@ -507,6 +507,162 @@ function aggregateShowroomBusinessData({
   };
 }
 
+const inr = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN')}`;
+
+/**
+ * Pre-computed, factual observations drawn from the aggregated data. Handing the model
+ * these (instead of making it derive them) keeps the narrative accurate and focused on
+ * what actually moved the numbers. Every line is a fact, never a recommendation.
+ */
+function buildKeySignals(summary) {
+  const signals = [];
+  const lost = summary.lostSalesSummary || {};
+  const prev = summary.previousPeriodComparison;
+
+  if (summary.targetRevenue > 0) {
+    const gap = summary.targetRevenue - summary.totalRevenue;
+    signals.push(
+      gap > 0
+        ? `Revenue is ${summary.targetAchievementPct}% of target; shortfall ${inr(gap)}.`
+        : `Target beaten: ${summary.targetAchievementPct}% achieved, ${inr(-gap)} above target.`
+    );
+  }
+  if (prev && prev.revenueDeltaPct !== 'N/A') {
+    signals.push(`Revenue ${prev.revenueDeltaPct} vs ${prev.prevPeriod} (${inr(prev.prevRevenue)} then).`);
+  }
+
+  if (summary.totalWalkins > 0) {
+    const v2q = Number(String(summary.visitToQuoteRate).replace('%', ''));
+    const q2o = Number(String(summary.quoteToOrderRate).replace('%', ''));
+    if (summary.totalQuotes > 0) {
+      signals.push(
+        v2q <= q2o
+          ? `Funnel leak is at the front door: only ${summary.visitToQuoteRate} of walk-ins get a quotation (quote-to-order is ${summary.quoteToOrderRate}).`
+          : `Funnel leak is at closing: ${summary.visitToQuoteRate} of walk-ins get quoted but only ${summary.quoteToOrderRate} of quotes become orders.`
+      );
+    } else {
+      signals.push(`${summary.totalWalkins} walk-ins but no quotations were logged.`);
+    }
+  }
+
+  if (summary.totalRevenue > 0 && lost.totalLostValue > 0) {
+    const pct = Math.round((lost.totalLostValue / summary.totalRevenue) * 100);
+    signals.push(`Lost deals (${inr(lost.totalLostValue)}) equal ${pct}% of revenue booked.`);
+  }
+  if (lost.totalDeals > 0 && lost.topLostReason && lost.topLostReason !== 'N/A') {
+    const top = (lost.reasonsBreakdown || [])[0];
+    signals.push(
+      `Top loss reason is "${lost.topLostReason}"${top ? ` (${top.count} deals, ${top.percentage}% of losses, ${inr(top.totalLostValue)})` : ''}.`
+    );
+  }
+  if (lost.topCompetitor && lost.topCompetitor !== 'N/A') {
+    const c = (lost.competitorBreakdown || [])[0];
+    signals.push(
+      `Most deals went to "${lost.topCompetitor}"${c ? ` (${c.count} deals, ${inr(c.totalValue)}, average price gap ${inr(c.avgPriceDifference)})` : ''}.`
+    );
+  }
+
+  if (summary.openPipelineCount > 0) {
+    signals.push(`Open pipeline: ${summary.openPipelineCount} leads worth ${inr(summary.openPipelineValue)}.`);
+    if (summary.overdueFollowupsCount > 0) {
+      const share = Math.round((summary.overdueFollowupsCount / summary.openPipelineCount) * 100);
+      signals.push(`${summary.overdueFollowupsCount} open leads (${share}%) are past their follow-up date.`);
+    }
+    const gap = summary.targetRevenue - summary.totalRevenue;
+    if (gap > 0 && summary.openPipelineValue > 0) {
+      signals.push(
+        summary.openPipelineValue >= gap
+          ? `Open pipeline (${inr(summary.openPipelineValue)}) is large enough to close the target gap (${inr(gap)}) if it converts.`
+          : `Open pipeline (${inr(summary.openPipelineValue)}) is smaller than the target gap (${inr(gap)}); new leads are needed too.`
+      );
+    }
+  }
+
+  const staff = (summary.staffPerformance || []).filter((s) => s.walkinVisits > 0 || s.revenueGenerated > 0);
+  if (staff.length > 1) {
+    const byRev = [...staff].sort((a, b) => b.revenueGenerated - a.revenueGenerated);
+    signals.push(
+      `Staff revenue: ${byRev[0].staffName} leads with ${inr(byRev[0].revenueGenerated)}; ${byRev[byRev.length - 1].staffName} is lowest at ${inr(byRev[byRev.length - 1].revenueGenerated)}.`
+    );
+    const weak = staff.filter((s) => s.walkinVisits >= 5 && s.quotesGiven / s.walkinVisits < 0.4);
+    if (weak.length) {
+      signals.push(
+        `Low quotation discipline (under 40% of visits quoted): ${weak.map((s) => s.staffName).join(', ')}.`
+      );
+    }
+  }
+  return signals;
+}
+
+/** Notes telling the model (and the reader) where the data is thin, so it does not over-claim. */
+function buildDataNotes(summary) {
+  const notes = [];
+  if (summary.totalWalkins === 0 && summary.totalRevenue === 0) {
+    notes.push('No daily KPI entries were found for this period; revenue and footfall figures may be incomplete.');
+  }
+  if (summary.lostSalesSummary.totalDeals === 0) {
+    notes.push('No lost sales were recorded for this period, so loss and competitor analysis is not possible.');
+  }
+  if (!summary.previousPeriodComparison) {
+    notes.push('No previous-period data is available, so do not state any trend or growth figure.');
+  }
+  if (summary.totalCustomerInquiries === 0) {
+    notes.push('No customer leads were recorded for this period.');
+  }
+  return notes;
+}
+
+/** Compact, chart-ready numbers stored with the report so the viewer can draw real data. */
+function buildReportSnapshot(summary) {
+  const lost = summary.lostSalesSummary || {};
+  const toList = (obj, limit = 8) =>
+    Object.entries(obj || {})
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, limit);
+  return {
+    target: {
+      targetRevenue: summary.targetRevenue,
+      achievementPct: summary.targetAchievementPct,
+    },
+    funnel: {
+      walkins: summary.totalWalkins,
+      quotes: summary.totalQuotes,
+      orders: summary.totalOrders,
+      visitToQuote: summary.visitToQuoteRate,
+      quoteToOrder: summary.quoteToOrderRate,
+      overall: summary.overallConversionRate,
+    },
+    ops: {
+      avgOrderValue: summary.avgOrderValue,
+      followups: summary.totalFollowups,
+      engineerCalls: summary.totalEngineerCalls,
+      repeatCustomers: summary.repeatCustomersCount,
+      inquiries: summary.totalCustomerInquiries,
+    },
+    pipeline: {
+      openCount: summary.openPipelineCount,
+      openValue: summary.openPipelineValue,
+      overdueFollowups: summary.overdueFollowupsCount,
+    },
+    previous: summary.previousPeriodComparison,
+    customerTypes: toList(summary.customerTypeBreakdown),
+    stages: toList(summary.customerStatusBreakdown),
+    demand: toList(summary.customerRequirements),
+    lost: {
+      avgPriceGap: lost.avgOverallPriceGap || 0,
+      tiers: lost.dealTiers || null,
+      reasons: (lost.reasonsBreakdown || []).slice(0, 6),
+      competitors: (lost.competitorBreakdown || []).slice(0, 6),
+      products: (lost.productBreakdown || []).slice(0, 6),
+      byCustomerType: (lost.lostByCustomerType || []).slice(0, 6),
+    },
+    staff: summary.staffPerformance || [],
+    signals: buildKeySignals(summary),
+    dataNotes: buildDataNotes(summary),
+  };
+}
+
 /**
  * Generate Comprehensive AI Business Report for the Showroom
  */
@@ -569,29 +725,43 @@ async function generateComprehensiveAiReport({
       : `Annual Showroom Business Report (${period})`;
 
   const systemPrompt = `You are a Senior Showroom Growth Director and Retail Operations Advisor for "Vasantham Tiles & Sanitary Wares" (a premier multi-brand showroom selling Vitrified/Ceramic Tiles, Large Slabs, Sanitary Wares, CP Fittings, Bath Vanities, Tile Adhesives/Epoxy, and Kitchen Sinks).
-Your mission is to analyze all showroom operational data (Revenue, Walk-ins, Quotations, Customer Inquiries, and Lost Sales) and deliver a MODERN, COLORFUL, MINIMALISTIC BUSINESS REPORT.
+Your mission is to analyze the showroom's operational data (revenue vs target, walk-ins, quotations, orders, customer leads and pipeline, lost sales, staff) and write a short, decision-ready business report for the owner.
+
+HOW TO THINK:
+- Start from the "KEY SIGNALS" in the dataset: they are verified facts. Explain WHY they happened and WHAT to do, in that order of importance.
+- Rank by money. Put the biggest rupee leak or opportunity first; skip anything immaterial.
+- Every problem and every strength must cite at least one real number from the dataset (a count, rupee value, percentage or name).
+- If a data note says something is missing, say so plainly instead of guessing or padding with generic advice.
 
 CRITICAL TONE & FORMAT RULES:
-1. CLEAR & SIMPLE WORDS: Explain findings in simple, direct, plain English that showroom owners, floor managers, and sales staff immediately understand. No long academic essays. No corporate jargon.
-2. COLORFUL & VIBRANT STRUCTURE:
-   - Emerald Green (#10B981) for Revenue & Sales Wins
-   - Indigo (#6366F1) for Walk-ins, Quotations & Customer Inquiries
-   - Rose Red (#EF4444) for Competitor Losses & Price Undercuts
-   - Amber Gold (#F59E0B) for Conversion Rates & Sales Targets
+1. CLEAR & SIMPLE WORDS: plain English that owners, floor managers and sales staff understand. No essays, no corporate jargon. One idea per sentence.
+2. BE SPECIFIC: tie every action to a named product category, loss reason, competitor, customer type or staff member from the data. Generic advice that would fit any showroom is not acceptable.
 3. HIGH COMMERCIAL IMPACT:
    - Never recommend blindly cutting prices. In tiles and sanitary ware, price matching destroys margins.
    - Teach staff to bundle essential accessories (Tile + Polymer Adhesive + Epoxy Grout + Leveling Spacers) so rival bare-tile quotes look incomplete.
    - Emphasize speed-to-quote (under 90-minute digital WhatsApp quote dispatch with itemized wastage).
    - Address Mason / Plumber trade dynamics with ethical loyalty and technical laying guarantees.
 4. STRICT PRIVACY: Never mention individual customer names or phone numbers.
-5. STRICT DATA GROUNDING: Only cite numbers, percentages, competitor names, and product categories that appear in the dataset below. Never invent or guess missing metrics.
-6. STRICT JSON OUTPUT: Return strictly valid, parseable JSON matching the exact schema specified below.`;
+5. STRICT DATA GROUNDING: Only cite numbers, percentages, competitor names, and product categories that appear in the dataset. Never invent metrics. Impact estimates must be stated as estimates and derived from dataset figures (e.g. "recovering 1 in 4 of the ₹X lost deals").
+6. Staff are named only where the dataset names them, and criticism is about process, never personal.
+7. STRICT JSON OUTPUT: Return strictly valid, parseable JSON matching the schema below. Write real content for every field; never copy the placeholder text in the schema.`;
 
   const prevCompareText = summary.previousPeriodComparison
     ? `\n- Previous Period (${summary.previousPeriodComparison.prevPeriod}) Comparison: Revenue ₹${summary.previousPeriodComparison.prevRevenue.toLocaleString('en-IN')} (${summary.previousPeriodComparison.revenueDeltaPct}), Walk-ins ${summary.previousPeriodComparison.prevWalkins}, Conv ${summary.previousPeriodComparison.prevConversionRate}, Lost Value ₹${summary.previousPeriodComparison.prevLostValue.toLocaleString('en-IN')}`
     : '';
 
+  const keySignals = buildKeySignals(summary);
+  const dataNotes = buildDataNotes(summary);
+  const signalsText = keySignals.length ? keySignals.map((x) => `- ${x}`).join('\n') : '- (not enough data for signals)';
+  const notesText = dataNotes.length ? dataNotes.map((x) => `- ${x}`).join('\n') : '- Data looks complete for this period.';
+
   const userPrompt = `Generate the ${periodLabel} using this compact showroom operational dataset:
+
+=== KEY SIGNALS (verified facts computed from the data below) ===
+${signalsText}
+
+=== DATA NOTES ===
+${notesText}
 
 === 1. FINANCIAL & FOOTFALL KPI SNAPSHOT ===
 - Total Revenue: ₹${summary.totalRevenue.toLocaleString('en-IN')}
@@ -628,88 +798,52 @@ CRITICAL TONE & FORMAT RULES:
 ${JSON.stringify(summary.staffPerformance, null, 2)}
 
 === REQUIRED JSON OUTPUT SCHEMA ===
-Return a pure JSON object adhering strictly to this schema:
+Return ONE JSON object with exactly these keys. Sizes in brackets are limits, not targets: fewer, sharper items beat padding.
 {
   "title": "${periodLabel}",
-  "summary": "Crisp 2-sentence executive overview in simple words summarizing showroom revenue, footfall conversion, and main opportunity.",
-  "showroomOverview": "Concise 3-bullet points overview explaining: (1) Total Sales vs Target; (2) Walk-in to Quote to Order funnel; (3) Lost revenue risk.",
-  "strengths": [
-    "Simple words bullet 1 highlighting a positive showroom win (e.g. good footfall, repeat buyers)",
-    "Simple words bullet 2 highlighting another operational strength"
-  ],
+  "summary": "Two sentences, max 45 words: how the period went against target and the single biggest opportunity, with numbers.",
+  "showroomOverview": "Three short sentences separated by newlines: (1) revenue vs target and vs previous period if available; (2) walk-in to quote to order funnel and where it leaks; (3) rupee value of lost deals and open pipeline.",
+  "strengths": ["[2-4 items] A real win with its number, e.g. 'Quotation rate hit 72% of walk-ins'."],
   "areasToImprove": [
     {
-      "title": "Clear Action Title (e.g., Fast 90-Min Quotation Dispatch)",
-      "category": "Quotation Turnaround / Product Bundling / Trade Influencer / Follow-up",
-      "problem": "Simple explanation of what is hurting sales in plain words.",
-      "solution": "Clear step-by-step fix that sales staff can execute immediately.",
-      "impact": "Concrete business benefit (e.g., +₹1.5 Lakh monthly sales)",
-      "color": "#6366F1"
-    },
-    {
-      "title": "Clear Action Title 2 (e.g., Bundle Tile Adhesive & Epoxy Grout)",
-      "category": "Quotation Turnaround / Product Bundling / Trade Influencer / Follow-up",
-      "problem": "Simple explanation of what is hurting sales.",
-      "solution": "Clear fix for sales staff.",
-      "impact": "Concrete business benefit",
-      "color": "#10B981"
-    },
-    {
-      "title": "Clear Action Title 3 (e.g., Mason & Plumber Partner Program)",
-      "category": "Quotation Turnaround / Product Bundling / Trade Influencer / Follow-up",
-      "problem": "Simple explanation of what is hurting sales.",
-      "solution": "Clear fix for sales staff.",
-      "impact": "Concrete business benefit",
-      "color": "#F59E0B"
-    },
-    {
-      "title": "Clear Action Title 4 (e.g., Counter Competitor Cash Discounts)",
-      "category": "Quotation Turnaround / Product Bundling / Trade Influencer / Follow-up",
-      "problem": "Simple explanation of why customers lean towards rival discounts.",
-      "solution": "How to frame total project cost and transit guarantees instead of dropping price.",
-      "impact": "Concrete business benefit",
-      "color": "#EF4444"
+      "title": "[3-4 items, ordered by rupee impact] Short action title",
+      "category": "One of: Quotation Speed, Follow-up Discipline, Product Bundling, Pricing & Value, Trade Partners, Lead Handling, Staff Coaching",
+      "problem": "What is costing money, with the dataset number that proves it.",
+      "solution": "Concrete steps staff can do this week; name the product, reason, competitor or customer type involved.",
+      "impact": "Estimated gain derived from dataset figures, marked as an estimate.",
+      "color": "Use #10B981 revenue/wins, #6366F1 leads/quotes, #EF4444 competitor/loss issues, #F59E0B conversion/targets"
     }
   ],
-  "staffPerformance": "Brief 2-sentence observation on staff conversion and floor quotation discipline.",
-  "actionRoadmap": [
-    "Week 1: Concrete floor action for sales executives",
-    "Week 2: Concrete quotation or customer follow-up standard",
-    "Week 3: Mason & contractor relationship outreach",
-    "Week 4: Review conversion rates and monthly sales growth"
-  ],
+  "staffPerformance": "Max 3 sentences: who converts well, where quotation discipline or follow-up slips, and one coaching action. Use only names in the dataset.",
+  "actionRoadmap": ["[4 items] 'Week N: one concrete owner-level action with a measurable check'."],
   "rootCauses": [
     {
-      "reason": "Top loss reason",
-      "percentage": 40,
-      "lostValue": "₹X,XX,XXX",
-      "analysis": "Simple explanation of why customers dropped this deal.",
-      "commercialRemedy": "Concrete showroom script/action to win this deal."
+      "reason": "[max 4] A loss reason that exists in the dataset, exactly as named",
+      "percentage": "Share of lost deals as a number, taken from the dataset",
+      "lostValue": "Rupee value from the dataset",
+      "analysis": "One or two sentences on why customers dropped for this reason.",
+      "commercialRemedy": "A sales-floor action or script that addresses it without cutting price."
     }
   ],
   "competitorAnalysis": [
     {
-      "competitor": "Top competitor showroom",
-      "observedStrength": "Why customers went there in simple words.",
-      "vulnerability": "Their trade weakness (e.g. batch shade mismatch, unrectified edges).",
-      "counterStrategy": "How Vasantham staff wins without cutting price.",
-      "floorScript": "Exact 1-line script for sales staff when customer mentions competitor price."
+      "competitor": "[max 3] A competitor that exists in the dataset, exactly as named",
+      "observedStrength": "Why customers chose them, based on the loss reasons and price gap in the data.",
+      "vulnerability": "Where they are weak for tile and sanitary buyers.",
+      "counterStrategy": "How to win without matching price.",
+      "floorScript": "One sentence staff can say when the customer quotes this competitor."
     }
   ],
   "serviceImprovements": [
     {
-      "area": "Sales Floor Standard",
-      "impact": "High",
-      "recommendation": "Simple operational standard to follow.",
-      "implementationSteps": "Step 1, Step 2"
+      "area": "[max 3] Process area",
+      "impact": "High, Medium or Low",
+      "recommendation": "The standard to follow.",
+      "implementationSteps": "Two or three short steps."
     }
   ],
-  "proposalInclusions": [
-    "Itemized 8-10% tile wastage coverage",
-    "Transit zero-breakage replacement guarantee",
-    "Tile adhesive and epoxy grout coverage guarantee"
-  ],
-  "rawMarkdown": "A complete, modern Markdown document with bold headings, colorful badges, and clear simple words explanations."
+  "proposalInclusions": ["[3-5 items] Items every quotation should state to look complete next to rival bare-tile quotes."],
+  "rawMarkdown": "A clean Markdown version of the same report (headings, short bullets, one table for the KPI scorecard). No new facts beyond the fields above."
 }`;
 
   let rawText;
@@ -916,6 +1050,7 @@ Return a pure JSON object adhering strictly to this schema:
   return {
     title: parsedContent.title || `${periodLabel} - Business Report`,
     summary: parsedContent.summary || `Showroom performance and strategic improvement report for ${period}`,
+    snapshot: buildReportSnapshot(summary),
     metrics: {
       totalRevenue: summary.totalRevenue,
       totalOrders: summary.totalOrders,
@@ -1001,20 +1136,30 @@ function buildChatGPTWebPrompt({
     .map((s) => `| ${s.staffName} | ${s.walkinVisits} | ${s.quotesGiven} | ${s.ordersClosed} | ₹${s.revenueGenerated.toLocaleString('en-IN')} | ${s.conversionRate} | ${s.lostDeals} |`)
     .join('\n');
 
+  const keySignals = buildKeySignals(summary);
+  const dataNotes = buildDataNotes(summary);
+
   return `# PROMPT: MINIMALISTIC SHOWROOM BUSINESS REPORT & PDF GENERATION
 
-**Role & Objective:**
-You are an expert Showroom Commercial Director and Retail Growth Advisor.
-This analysis is specifically for getting direct business insights from our showroom operational data ("Vasantham Tiles & Sanitary Wares" — selling Vitrified/Ceramic Tiles, Sanitary Ware, Bath Fittings, and Allied Building Materials) for: **${periodLabel}**.
+**Role:** You are a senior retail operations advisor for "Vasantham Tiles & Sanitary Wares", a multi-brand showroom selling vitrified/ceramic tiles, large slabs, sanitary ware, CP fittings, vanities, adhesives/epoxy and sinks.
 
-**Core Instruction:**
-Generate a **MINIMALISTIC, CLEAR, MODERN BUSINESS REPORT** formatted as a **PRINT-READY PDF DOCUMENT**.
-⚠️ **STRICT CONSTRAINT: NO LONG ESSAYS. NO ACADEMIC FLUFF OR VERBOSE PARAGRAPHS.**
-Use **CLEAR, SIMPLE WORDS** with a vibrant, modern layout:
-- 🟢 **Emerald Green** for Revenue & Sales Wins
-- 🔵 **Indigo** for Walk-ins, Quotations & Customer Inquiries
-- 🔴 **Rose Red** for Competitor Losses & Price Undercuts
-- 🟡 **Amber Gold** for Conversion Rates & Sales Targets
+**Task:** Write the **${periodLabel}** for the showroom owner from the data below, as a clean, print-ready document (use tables, short bullets and clear headings so it can be saved as a PDF).
+
+**How to write it:**
+1. Start from the *Key Signals* below. They are verified facts. Explain *why* they happened and *what to do*, biggest rupee impact first.
+2. Use simple, plain English. No essays, no jargon. Each finding must quote a real number or name from the data.
+3. Use only the data given. Never invent figures, competitors, products or trends. If a Data Note says something is missing, say so instead of guessing.
+4. Do not recommend blind price cuts. Win on a complete quotation (tile + adhesive + epoxy grout + spacers + wastage), fast itemised WhatsApp quotes, zero-breakage transit cover and trade (mason/plumber) relationships.
+5. Never mention individual customers' names or phone numbers.
+6. Colour guide: green for revenue/wins, indigo for walk-ins/quotes/leads, red for losses/competitors, amber for conversion/targets.
+
+---
+
+### KEY SIGNALS (verified):
+${keySignals.length ? keySignals.map((x) => '- ' + x).join('\n') : '- Not enough data for signals.'}
+
+### DATA NOTES:
+${dataNotes.length ? dataNotes.map((x) => '- ' + x).join('\n') : '- Data looks complete for this period.'}
 
 ---
 
@@ -1053,29 +1198,35 @@ ${summary.staffPerformance.length > 0 ? `#### 4. 👨‍💼 Sales Executive Per
 
 ---
 
-### REQUIRED REPORT STRUCTURE (MODERN, CLEAN, PRINT-READY PDF):
+### REQUIRED REPORT STRUCTURE (print-ready, about 2 pages):
 
-#### 1. 📊 Executive Overview (Simple Numbers & Plain English)
-- KPI Scorecard Table summarizing Revenue, Footfall, Conversion %, and Lost Revenue.
-- A concise 2-sentence summary in simple words explaining overall showroom health.
+#### 1. Executive Scorecard
+- A table: Revenue vs Target (and vs previous period if given), Orders and Average Order Value, Walk-ins, Quotations, Conversion %, Lost Revenue, Open Pipeline.
+- Two sentences on overall health in plain words.
 
-#### 2. 🌟 Key Strengths & Wins
-- 2-3 bullet points highlighting positive trends (e.g. footfall, repeat buyers, top product categories).
+#### 2. Funnel & Follow-up Health
+- Walk-in to Quote to Order, showing the stage where most customers are lost and what that is worth in rupees.
+- Open pipeline and overdue follow-ups: how much of the target gap the pipeline can close.
 
-#### 3. 🎯 Areas to Improve (Actionable Showroom Floor Fixes)
-Provide 3 to 4 clear, high-impact improvements with this structure:
-- **Title:** Punchy action name (e.g., "Fast 90-Minute WhatsApp Quotations", "Bundle Tile Adhesive & Epoxy Grout", "Mason & Plumber Loyalty Program").
-- **Problem (in plain words):** 1 sentence explaining what is currently costing the showroom money.
-- **Solution (for sales staff):** 1-2 sentences with concrete action sales staff must take.
-- **Expected Impact:** Estimated revenue gain or conversion increase.
+#### 3. Why Deals Were Lost
+- Top 3 reasons and top competitors from the tables, with the rupee value and what each tells us about price, service or product.
 
-#### 4. 💬 On-Floor Verbal Scripts (For Sales Executives)
-- Two 1-line verbal scripts for showroom sales staff when customers say: "Competitor is cheaper." (Focus on grade-A lots, transit zero-breakage guarantee, and adhesive bundling).
+#### 4. Strengths (2-3 bullets)
+- Real wins with their numbers.
 
-#### 5. ✅ Quick-Win Management Action Checklist
-- A 4-point immediate management checklist for this month.
+#### 5. Top 3-4 Improvements, ordered by rupee impact
+For each: **Title**, **Problem** (with the number), **Fix** (steps staff can do this week, naming the product, reason, competitor or customer type involved), **Estimated impact** (marked as an estimate, based on the data).
 
-  Generate the complete, modern, colorful, minimalistic PDF-ready report now.`;
+#### 6. Sales Team Snapshot
+- Who converts well, who needs quotation or follow-up coaching, and one coaching action. Process-focused, not personal.
+
+#### 7. On-Floor Scripts
+- Two one-line scripts for the most common objection in the data (for example a named competitor being cheaper), without cutting price.
+
+#### 8. 4-Week Action Checklist
+- Four measurable actions, one per week.
+
+Generate the complete report now.`;
 }
 
 /**
