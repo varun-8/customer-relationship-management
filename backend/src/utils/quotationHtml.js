@@ -46,8 +46,7 @@ td{padding:10px;border-bottom:1px solid #E2E8F0;vertical-align:top}.r{text-align
 <div class="page"><div class="top"></div><div class="in">
 <div class="head"><div class="brand">${logo ? `<img src="${logo}" alt="">` : ''}<div><h1>${esc(b.appName || 'Quotation')}</h1><p>${esc(b.tagline || '')}</p>${b.address ? `<p>${esc(b.address)}</p>` : ''}<p>${[b.phone && `Phone: ${esc(b.phone)}`, b.gstin && `${esc(s.taxLabel || 'GSTIN')}: ${esc(b.gstin)}`].filter(Boolean).join(' &nbsp;·&nbsp; ')}</p></div></div>
 <div class="qt"><h2>QUOTATION</h2><p><b>${esc(q.number)}</b></p><p>Date: ${esc(dmy(q.createdAt ? new Date(q.createdAt).toISOString() : ''))}</p>${q.validUntil ? `<p>Valid until: ${esc(dmy(q.validUntil))}</p>` : ''}</div></div>
-<div class="cols"><div class="box"><h4>Prepared for</h4><b>${esc(q.customerName)}</b>${q.phone ? `<p>${esc(q.phone)}</p>` : ''}${q.siteLocation ? `<p>${esc(q.siteLocation)}</p>` : ''}</div>
-<div class="box"><h4>Prepared by</h4><b>${esc(q.salesperson || q.createdBy?.name || '')}</b>${b.phone ? `<p>${esc(b.phone)}</p>` : ''}</div></div>
+<div class="cols"><div class="box"><h4>Prepared for</h4><b>${esc(q.customerName)}</b>${q.phone ? `<p>${esc(q.phone)}</p>` : ''}${q.siteLocation ? `<p>${esc(q.siteLocation)}</p>` : ''}</div></div>
 <table><thead><tr><th class="c">#</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Disc.</th><th class="r">Amount</th></tr></thead><tbody>${rows}</tbody></table>
 <div class="tot"><div><span>Subtotal</span><span>${inr(q.subtotal, sym)}</span></div>
 ${q.discountTotal > 0 ? `<div><span>Discount</span><span>-${inr(q.discountTotal, sym)}</span></div>` : ''}

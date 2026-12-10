@@ -40,22 +40,20 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   doc.text(`Date: ${dmy(q.createdAt ? new Date(q.createdAt).toISOString() : new Date().toISOString())}`, W - M, 28, { align: 'right' });
   if (q.validUntil) doc.text(`Valid until: ${dmy(q.validUntil)}`, W - M, 33, { align: 'right' });
 
-  // customer + prepared by
+  // customer
   const top = 40;
   doc.setDrawColor(226, 232, 240).setFillColor(248, 250, 252);
-  doc.roundedRect(M, top, (W - 2 * M - 6) / 2, 22, 2, 2, 'FD');
-  doc.roundedRect(M + (W - 2 * M - 6) / 2 + 6, top, (W - 2 * M - 6) / 2, 22, 2, 2, 'FD');
+  doc.roundedRect(M, top, W - 2 * M, 20, 2, 2, 'FD');
+  doc.setFillColor(...color).rect(M, top + 3, 1.2, 14, 'F');
   doc.setFontSize(7.5).setTextColor(148, 163, 184).setFont('helvetica', 'bold');
-  doc.text('PREPARED FOR', M + 4, top + 6);
-  doc.text('PREPARED BY', M + (W - 2 * M - 6) / 2 + 10, top + 6);
-  doc.setFontSize(11).setTextColor(15, 23, 42).text(String(q.customerName || ''), M + 4, top + 12);
-  doc.text(String(q.salesperson || q.createdBy?.name || ''), M + (W - 2 * M - 6) / 2 + 10, top + 12);
-  doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(71, 85, 105);
-  doc.text([q.phone, q.siteLocation].filter(Boolean).join('  |  ').slice(0, 70), M + 4, top + 18);
-  if (branding.phone) doc.text(String(branding.phone), M + (W - 2 * M - 6) / 2 + 10, top + 18);
+  doc.text('PREPARED FOR', M + 6, top + 6.5);
+  doc.setFontSize(11.5).setTextColor(15, 23, 42).text(String(q.customerName || ''), M + 6, top + 12.5);
+  doc.setFont('helvetica', 'normal').setFontSize(8.8).setTextColor(71, 85, 105);
+  const where = [q.phone, q.siteLocation].filter(Boolean).join('   |   ');
+  if (where) doc.text(where.slice(0, 110), M + 6, top + 17.5);
 
   autoTable(doc, {
-    startY: top + 28,
+    startY: top + 26,
     margin: { left: M, right: M },
     head: [['#', 'Item', 'Qty', 'Rate', 'Disc.', 'Amount']],
     body: (q.lines || []).map((l, i) => [
@@ -96,7 +94,13 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   block('NOTES', q.notes);
   block('TERMS & CONDITIONS', q.terms);
   if (settings.footerNote) {
-    doc.setFontSize(9).setTextColor(100, 116, 139).text(String(settings.footerNote), W / 2, 290, { align: 'center' });
+    doc.setFontSize(9).setTextColor(100, 116, 139).text(String(settings.footerNote), M, 290);
+  }
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p += 1) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(148, 163, 184);
+    doc.text(`${q.number}  |  Page ${p} of ${pages}`, W - M, 290, { align: 'right' });
   }
   return doc;
 };

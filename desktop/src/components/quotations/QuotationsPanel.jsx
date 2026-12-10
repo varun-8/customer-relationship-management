@@ -139,16 +139,16 @@ export const QuotationsPanel = ({ customer = null }) => {
           </div>
         ) : (
           <table className="qp-table">
-            <thead><tr><th>Quotation</th>{!customer && <th>Customer</th>}<th>Prepared by</th><th>Valid until</th><th style={{ textAlign: 'right' }}>Total</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>Quotation</th>{!customer && <th>Customer</th>}<th className="qp-c">Items</th><th>Valid until</th><th style={{ textAlign: 'right' }}>Total</th><th style={{ paddingLeft: 28 }}>Status</th><th /></tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r._id} onClick={() => setBuilder({ quote: r })}>
-                  <td><span className="qp-num">{r.number}</span><span className="qp-sub">{dmy(r.createdAt?.slice(0, 10))} · {r.lines?.length || 0} items</span></td>
+                  <td><span className="qp-num">{r.number}</span><span className="qp-sub">{dmy(r.createdAt?.slice(0, 10))}</span></td>
                   {!customer && <td><b>{r.customerName}</b><span className="qp-sub">{r.phone}</span></td>}
-                  <td>{r.createdBy?.name || r.salesperson || '—'}</td>
+                  <td className="qp-c">{r.lines?.length || 0}</td>
                   <td>{dmy(r.validUntil) || '—'}</td>
                   <td className="qp-amt">{inr(r.total)}{r.discountTotal > 0 && <span className="qp-sub">{r.discountPct}% off</span>}</td>
-                  <td>
+                  <td style={{ paddingLeft: 28 }}>
                     <span className={`qp-chip ${r.status}`}>{r.status}</span>{' '}
                     {r.approval?.status === 'pending' && <span className="qp-chip pending">{isOwner ? 'Approve?' : 'Awaiting approval'}</span>}
                     {r.approval?.status === 'rejected' && <span className="qp-chip rejected">Discount rejected</span>}
