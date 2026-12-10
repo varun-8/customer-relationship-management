@@ -33,6 +33,7 @@ app.use(cors({
 
 // gzip: customer lists shrink to a fraction of their size on the showroom Wi-Fi
 app.use(compression({ threshold: 1024 }));
+app.use(require('./middlewares/readCache').invalidateOnWrite);
 
 // restoring a backup needs a much larger body; its route parses it itself, after the sign-in check
 const jsonBody = express.json({ limit: '10mb' });

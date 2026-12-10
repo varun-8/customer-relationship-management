@@ -49,6 +49,10 @@ const customerSchema = new mongoose.Schema({
 
 // High-performance query indexes
 customerSchema.index({ customerId: 'text' });
+customerSchema.index({ createdAt: -1, _id: -1 });
+customerSchema.index({ updatedAt: -1 });
+customerSchema.index({ 'createdBy.userId': 1 });
+customerSchema.index({ status: 1 });
 customerSchema.index({ 'data.phone': 1 });
 customerSchema.index({ 'data.status': 1 });
 customerSchema.index({ 'data.salesperson': 1 });

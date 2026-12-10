@@ -72,7 +72,7 @@ exports.getFollowupsList = async (req, res) => {
     // Fetch all active, non-archived, non-closed, non-lost customers
     const rawCustomers = await Customer.find({
       status: { $nin: ['archived'] },
-    }).sort({ updatedAt: -1 }).lean();
+    }).select('-notes -updatedBy').sort({ updatedAt: -1 }).lean();
 
     const allFollowups = [];
 

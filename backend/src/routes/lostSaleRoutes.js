@@ -5,6 +5,7 @@ const lostSaleController = require('../controllers/lostSaleController');
 const { protect } = require('../middlewares/authMiddleware');
 
 router.use(protect);
+router.use(require('../middlewares/readCache').readCache());
 
 // Lost Sales Routes
 router.post('/', lostSaleController.createLostSale);

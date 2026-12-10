@@ -110,7 +110,7 @@ exports.getDashboardMetrics = async (req, res) => {
 
     // 2. Fetch all active customers, KPIs, and Lost Sales
     const [allCustomers, allKpis, allLostSales, prevKpis] = await Promise.all([
-      Customer.find({ status: { $ne: 'archived' } }).lean(),
+      Customer.find({ status: { $ne: 'archived' } }).select('-notes -updatedBy').lean(),
       DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).lean(),
       LostSale.find({ dateString: { $regex: `^${targetMonth}` }, status: { $ne: 'win_back' } }).lean(),
       DailyKPI.find({ dateString: { $regex: `^${prevMonth}` } }).lean(),
@@ -741,7 +741,7 @@ exports.getYearlyDashboard = async (req, res) => {
     const yearRegex = `^(${year}|${prevYear})-`;
 
     const [customerDocs, kpis, lostSales, monthTargetDocs, yearlyDoc] = await Promise.all([
-      Customer.find({ status: { $ne: 'archived' } }).lean(),
+      Customer.find({ status: { $ne: 'archived' } }).select('-notes -updatedBy').lean(),
       DailyKPI.find({ dateString: { $regex: yearRegex } }).lean(),
       LostSale.find({ dateString: { $regex: yearRegex }, status: { $ne: 'win_back' } }).lean(),
       SalesTarget.find({ month: { $regex: `^${year}-` } }).select('month showroomTarget').lean(),

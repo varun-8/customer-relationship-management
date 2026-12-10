@@ -6,6 +6,7 @@ const { protect } = require('../middlewares/authMiddleware');
 const { requireOwnerAdminOrMenu } = require('../middlewares/roleMiddleware');
 
 router.use(protect);
+router.use(require('../middlewares/readCache').readCache());
 
 // All KPI routes
 router.post('/', kpiController.createOrUpdateKPI);

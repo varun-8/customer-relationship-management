@@ -14,6 +14,7 @@ const { validateCustomerData } = require('../middlewares/validateCustomer');
 
 // Protect all customer routes
 router.use(protect);
+router.use(require('../middlewares/readCache').readCache());
 
 router.get('/', getCustomers);
 router.get('/lookup-phone/:phone', lookupCustomerByPhone);
