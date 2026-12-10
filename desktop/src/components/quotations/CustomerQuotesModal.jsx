@@ -12,8 +12,8 @@ export const CustomerQuotesModal = ({ customer, onClose }) => {
   useEscapeKey(true, onClose);
   const d = asData(customer);
   return createPortal(
-    <div className="qb-backdrop" onClick={onClose} role="presentation" style={{ zIndex: 9990 }}>
-      <div className="qb-modal" style={{ maxWidth: 860 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+    <div className="qb-backdrop" onClick={(e) => { e.stopPropagation(); onClose(); }} role="presentation" style={{ zIndex: 10001 }}>
+      <div className="qb-modal" style={{ maxWidth: 860 }} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <header className="qb-head">
           <div className="qb-head-main">
             <span className="qb-icon"><FileText size={20} /></span>

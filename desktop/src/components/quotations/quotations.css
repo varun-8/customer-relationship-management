@@ -1,7 +1,7 @@
 /* ==========================================================================
    Quotations: builder dialog, quotation list, catalog settings
    ========================================================================== */
-.qb-backdrop { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(8px); animation: qbFade 0.2s ease-out both; font-family: var(--font-sans); }
+.qb-backdrop { position: fixed; inset: 0; z-index: 10002; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(8px); animation: qbFade 0.2s ease-out both; font-family: var(--font-sans); }
 @keyframes qbFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes qbRise { from { opacity: 0; transform: translateY(18px) scale(0.985); } to { opacity: 1; transform: none; } }
 .qb-modal { width: 100%; max-width: 1120px; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; background: #F6F8FC; border: 1px solid #E6EBF2; border-radius: 24px; box-shadow: 0 40px 90px -30px rgba(15, 23, 42, 0.45); animation: qbRise 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
@@ -184,7 +184,7 @@
 .cs-itable tr:last-child td { border-bottom: 0; } .cs-itable tbody tr:hover td { background: #F8FAFF; }
 .cs-itable .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .cs-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
-.cs-modal-backdrop { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(6px); }
+.cs-modal-backdrop { position: fixed; inset: 0; z-index: 10003; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(6px); }
 .cs-modal { width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; background: #fff; border-radius: 22px; border: 1px solid #E6EBF2; box-shadow: 0 40px 90px -30px rgba(15, 23, 42, 0.45); animation: qbRise 0.25s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
 .cs-modal header { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid #F1F5F9; } .cs-modal header h3 { margin: 0; font-size: 17px; font-weight: 800; color: #0F172A; }
 .cs-modal .cs-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; }
