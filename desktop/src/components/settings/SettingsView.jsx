@@ -534,7 +534,7 @@ export const SettingsView = ({
     .replace(/\{quoteValue\}/g, '₹2,45,000');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className="settings-root">
       {/* 1. Clean Navigation Tab Dock */}
       <div
         role="tablist"
@@ -822,7 +822,7 @@ export const SettingsView = ({
 
       {/* TAB 3: CUSTOMER ID SEQUENCE */}
       {activeSettingsTab === 'sequence' && (
-        <div role="tabpanel" id="panel-sequence" aria-labelledby="tab-sequence" style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '22px' }}>
+        <div role="tabpanel" id="panel-sequence" aria-labelledby="tab-sequence">
           <SequenceConfigModal isEmbedded={true} />
         </div>
       )}
@@ -955,7 +955,7 @@ export const SettingsView = ({
               rows={6}
               value={waTemplates[activeWaStatusKey] || ''}
               onChange={(e) => setWaTemplates({ ...waTemplates, [activeWaStatusKey]: e.target.value })}
-              className="form-textarea" style={{ fontFamily: 'monospace' }}
+              className="form-textarea" style={{ fontFamily: 'var(--font-sans)', lineHeight: 1.6 }}
             />
 
             {/* Live Rendered Message Preview Box */}
