@@ -196,9 +196,11 @@ const ItemsTab = ({ categories, reload }) => {
   const downloadTemplate = () => {
     const csv = 'category,name,size,unit,price,sku,tax %,coverage\nTiles,Glossy Floor Tile,600x600 mm,box,540,GFT-60,18,15.5\nSanitary Ware,Wash Basin,Table top,nos,3200,WB-01,18,\n';
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.href = url;
     a.download = 'catalog_template.csv';
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const onFile = async (e) => {
     const file = e.target.files?.[0]; e.target.value = '';

@@ -5,7 +5,8 @@
 // cache sits AFTER the sign-in check, so a signed-out or switched-off account is still refused.
 const mongoose = require('mongoose');
 
-const MAX_ENTRIES = 400;
+const MAX_ENTRIES = 60; // answers can be large (customer lists), so the cache stays small
+const MAX_ROWS = 1500; // a longer list is not cached at all
 const store = new Map();
 let version = 0;
 
@@ -35,8 +36,14 @@ const readCache = (ttlMs = 30000) => (req, res, next) => {
   const send = res.json.bind(res);
   res.json = (body) => {
     if (res.statusCode === 200 && version === startedAt) {
-      if (store.size >= MAX_ENTRIES) store.delete(store.keys().next().value);
-      store.set(key, { body, status: 200, at: Date.now(), version: startedAt });
+      const rows = Array.isArray(body?.data) ? body.data.length : 0;
+      if (rows <= MAX_ROWS) {
+        const now = Date.now();
+        // drop answers that are too old to be served anyway, then the oldest if still full
+        for (const [k, v] of store) if (now - v.at >= ttlMs) store.delete(k);
+        if (store.size >= MAX_ENTRIES) store.delete(store.keys().next().value);
+        store.set(key, { body, status: 200, at: Date.now(), version: startedAt });
+      }
     }
     return send(body);
   };
