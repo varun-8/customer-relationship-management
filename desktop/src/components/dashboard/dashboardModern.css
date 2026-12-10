@@ -261,3 +261,27 @@
   .mx-value { font-size: clamp(12px, 3.1cqi, 15px); letter-spacing: -0.04em; }
   .mx-unit { font-size: 0.6em; }
 }
+
+/* Win-back performance card */
+.wbk { margin-top: 0; }
+.wbk-link { border: 1px solid #A7F3D0; background: #ECFDF5; color: #047857; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.wbk-link:hover { background: #D1FAE5; }
+.wbk-body { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px 28px; align-items: center; }
+.wbk-rate { position: relative; width: 96px; height: 96px; }
+.wbk-rate-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.wbk-rate-text b { font-family: var(--font-heading); font-size: 20px; font-weight: 800; color: #047857; letter-spacing: -0.02em; }
+.wbk-rate-text span { font-size: 9.5px; font-weight: 700; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.05em; }
+.wbk-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wbk-stats > div { display: flex; align-items: baseline; gap: 7px; padding: 10px 12px; border-radius: 12px; background: #F8FAFC; border: 1px solid #EEF2F7; color: #94A3B8; }
+.wbk-stats svg { align-self: center; flex: none; }
+.wbk-stats b { font-family: var(--font-heading); font-size: 18px; font-weight: 800; color: #0F172A; font-variant-numeric: tabular-nums; }
+.wbk-stats span { font-size: 12px; font-weight: 600; color: #64748B; }
+.wbk-stats .wbk-money { background: #ECFDF5; border-color: #A7F3D0; } .wbk-stats .wbk-money b { color: #047857; }
+.wbk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wbk-list li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 11px; background: #F8FAFC; }
+.wbk-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; color: #0F172A; }
+.wbk-val { font-size: 12.5px; font-weight: 700; color: #475569; font-variant-numeric: tabular-nums; }
+.wbk-pill { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.wbk-won { background: #D1FAE5; color: #047857; } .wbk-open { background: #FEF3C7; color: #B45309; } .wbk-lost { background: #FEE2E2; color: #B91C1C; }
+@media (max-width: 1100px) { .wbk-body { grid-template-columns: auto minmax(0, 1fr); } .wbk-list { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .wbk-body { grid-template-columns: minmax(0, 1fr); justify-items: start; } }

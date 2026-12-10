@@ -129,7 +129,16 @@ export const LostSaleDetailModal = ({ record, onClose, onEdit, onReopen }) => {
 
           {isWinBack && (
             <section className="lsd-win">
-              <div><CheckCircle2 size={15} /> Reopened as Win-Back opportunity</div>
+              <div><CheckCircle2 size={15} /> Reopened as Win-Back opportunity{record.winBackDate ? ` · ${formatDateLabel(String(record.winBackDate).slice(0, 10))}` : ''}</div>
+              {record.winBackOffer?.counterValue !== undefined && (
+                <p className="lsd-win-offer">
+                  Counter offer <b>{inr(record.winBackOffer.counterValue)}</b>
+                  {record.winBackOffer.discountAmount > 0
+                    ? ` (${inr(record.winBackOffer.discountAmount)} / ${record.winBackOffer.discountPct}% off the ${inr(record.quoteValue)} quote)`
+                    : ' (price held, value added)'}
+                </p>
+              )}
+              {record.winBackFollowUp && <p>Follow-up scheduled for {formatDateLabel(record.winBackFollowUp)}</p>}
               {record.winBackNotes && <p>{record.winBackNotes}</p>}
             </section>
           )}

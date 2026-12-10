@@ -398,6 +398,8 @@ const MainAppContent = () => {
                         // 'overdue' -> follow-up sheet; 'wins' -> customers filtered to confirmed orders; 'deals' -> all customers
                         if (kind === 'overdue') {
                           if (canAccess('followups')) setActiveTab('followups');
+                        } else if (kind === 'lost-sales') {
+                          if (canAccess('lost')) setActiveTab('lost');
                         } else if (kind === 'referrers') {
                           if (canAccess('referrers')) setActiveTab('referrers');
                         } else if (canAccess('customers')) {

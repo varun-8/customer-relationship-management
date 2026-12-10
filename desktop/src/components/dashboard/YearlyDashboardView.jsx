@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { WinBackCard } from './WinBackCard';
 import { Panel, Tile, Ring, HBars, Columns, Delta, Empty, inrCompact, inrFull, safeNum } from './dashCharts';
 import './dashboardDetail.css';
 import '../lost-sales/aiReport.css';
@@ -433,6 +434,8 @@ export const YearlyDashboardView = ({ mode, onModeChange }) => {
               )}
             </Panel>
           </div>
+
+          <WinBackCard data={d.winBack} periodLabel={String(d.year)} />
         </>
       )}
 

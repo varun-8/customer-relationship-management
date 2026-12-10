@@ -374,10 +374,11 @@ export const api = {
     });
   },
 
-  async reopenLostSale(id, winBackNotes = '') {
+  async reopenLostSale(id, payload = {}) {
+    const body = typeof payload === 'string' ? { winBackNotes: payload } : payload;
     return request(`/lost-sales/${id}/reopen`, {
       method: 'POST',
-      body: JSON.stringify({ winBackNotes }),
+      body: JSON.stringify(body),
     });
   },
 

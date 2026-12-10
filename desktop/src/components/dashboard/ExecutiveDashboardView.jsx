@@ -30,6 +30,7 @@ import './dashboardModern.css';
 import { Delta } from './dashCharts';
 import { ReferralDashboardCard } from '../referrers/ReferralDashboardCard';
 import { DashboardDetailModal } from './DashboardDetailModal';
+import { WinBackCard } from './WinBackCard';
 import { YearlyDashboardView, ViewModeToggle } from './YearlyDashboardView';
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -609,6 +610,8 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
               <ViewAll total={totals.deals} shown={PANEL_LIMIT} label="open deals" onClick={onViewAll ? () => onViewAll('deals') : undefined} />
             </section>
           </div>
+
+          <WinBackCard data={metrics?.winBack} periodLabel={selectedMonth} onOpen={onViewAll ? () => onViewAll('lost-sales') : undefined} />
 
           {/* Sales executive matrix */}
           <section className="mx-panel mx-panel-flush">
