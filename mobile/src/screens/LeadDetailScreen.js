@@ -9,9 +9,13 @@ import { SECTIONS } from '../constants/leadSections';
 import { InfoTable } from '../ui/InfoTable';
 import { Button } from '../ui/Button';
 import { StyleSheet, Platform } from 'react-native';
+import { useState } from 'react';
+import { MobileQuotationModal } from '../components/quotations/MobileQuotationModal';
 
 export function LeadDetailScreen({ activeFields, getBadgeStyle, handleEditCustomer, openWhatsApp, selectedCustomer, setLoggingFollowupItem }) {
+  const [showQuotes, setShowQuotes] = useState(false);
   return (
+<>
 <ScrollView style={styles.detailScrollView} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 60 }}>
           {(() => {
             const data = selectedCustomer.data instanceof Map
@@ -135,6 +139,7 @@ export function LeadDetailScreen({ activeFields, getBadgeStyle, handleEditCustom
                             { key: 'wa', label: 'WhatsApp', icon: 'logo-whatsapp', color: 'green', onPress: () => openWhatsApp({ ...data, phone, customerId: selectedCustomer.customerId }) },
                           ]
                         : []),
+                      { key: 'quote', label: 'Quotation', icon: 'document-text', color: 'blue', onPress: () => setShowQuotes(true) },
                       { key: 'log', label: 'Log Activity', icon: 'create', color: 'teal', onPress: () => setLoggingFollowupItem(selectedCustomer) },
                     ]}
                   />
@@ -223,6 +228,8 @@ export function LeadDetailScreen({ activeFields, getBadgeStyle, handleEditCustom
             );
           })()}
         </ScrollView>
+<MobileQuotationModal visible={showQuotes} customer={selectedCustomer} onClose={() => setShowQuotes(false)} />
+</>
   );
 }
 

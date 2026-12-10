@@ -795,6 +795,31 @@ export const apiClient = {
     }
   },
 
+  // Catalog and quotations. The catalog is read live, so whatever the owner sets up in the desktop's Settings
+  // (categories, items, prices, rules) shows up here the next time the screen opens.
+  async quoteCall(path, method = 'GET', body) {
+    try {
+      const base = await this.getApiBase();
+      const headers = await this.getHeaders();
+      const res = await request(`${base}${path}`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) }, 20000);
+      return await res.json();
+    } catch (e) {
+      return { success: false, message: `Server error: ${e.message}. Check backend connection.` };
+    }
+  },
+  getCatalog() { return this.quoteCall('/catalog'); },
+  getCustomerQuotations(customerRef) { return this.quoteCall(`/quotations?customerRef=${encodeURIComponent(customerRef)}`); },
+  createQuotation(body) { return this.quoteCall('/quotations', 'POST', body); },
+  updateQuotation(id, body) { return this.quoteCall(`/quotations/${id}`, 'PUT', body); },
+  setQuotationStatus(id, status) { return this.quoteCall(`/quotations/${id}/status`, 'POST', { status }); },
+  // A signed link to the printable quotation (opens in the phone's browser, where it can be saved as a PDF)
+  async getQuotationPrintUrl(id) {
+    const res = await this.quoteCall(`/quotations/${id}/print-link`);
+    if (!res.success) return null;
+    const base = await this.getApiBase();
+    return `${base.replace(/\/api\/?$/, '')}${res.data.path}`;
+  },
+
   // The referrers a lead can be linked to (names only, no rates)
   async getReferrerOptions() {
     try {
