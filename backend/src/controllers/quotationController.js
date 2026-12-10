@@ -39,7 +39,7 @@ const approvalFor = (settings, totals, user, previous) => {
   if (!needs) return { status: 'not_required', requestedBy: '', decidedBy: '', note: '' };
   if (isPrivileged(user)) return { status: 'approved', requestedBy: user.name || '', decidedBy: user.name || '', decidedAt: new Date(), note: 'Approved by owner' };
   // an unchanged, already approved discount stays approved
-  if (previous?.approval?.status === 'approved' && previous.discountTotal >= totals.discountTotal) return previous.approval.toObject ? previous.approval.toObject() : previous.approval;
+  if (previous?.approval?.status === 'approved' && Number(previous.discountPct) >= totals.discountPct) return previous.approval.toObject ? previous.approval.toObject() : previous.approval;
   return { status: 'pending', requestedBy: user.name || '', decidedBy: '', note: '' };
 };
 
@@ -129,6 +129,7 @@ exports.createQuotation = async (req, res) => {
     const seq = await generateNextId('quotation_no');
     const number = `${settings.prefix || ''}${String(seq.number).padStart(5, '0')}`;
     const validUntil = typeof body.validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.validUntil) ? body.validUntil : addDays(settings.validityDays);
+    if (validUntil < toDateString(new Date())) return fail(res, 'The valid-until date cannot be in the past.');
 
     const doc = new Quotation({
       number,
@@ -168,14 +169,19 @@ exports.updateQuotation = async (req, res) => {
     });
     if (calc.error) return fail(res, calc.error);
 
+    // the approval is judged against the discount as it was BEFORE this edit
+    const before = { approval: q.approval, discountPct: q.discountPct };
     q.lines = calc.lines;
     q.discountType = (body.discountType ?? q.discountType) === 'amount' ? 'amount' : 'percent';
     q.discountValue = Math.max(Number(body.discountValue ?? q.discountValue) || 0, 0);
     Object.assign(q, calc.totals);
     if (body.notes !== undefined) q.notes = clean(body.notes, 1000);
     if (body.terms !== undefined) q.terms = clean(body.terms, 2000);
-    if (typeof body.validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.validUntil)) q.validUntil = body.validUntil;
-    q.approval = approvalFor(settings, calc.totals, req.user, q);
+    if (typeof body.validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.validUntil)) {
+      if (body.validUntil !== q.validUntil && body.validUntil < toDateString(new Date())) return fail(res, 'The valid-until date cannot be in the past.');
+      q.validUntil = body.validUntil;
+    }
+    q.approval = approvalFor(settings, calc.totals, req.user, before);
     await q.save();
     res.json({ success: true, data: q });
   } catch (e) {
@@ -243,6 +249,7 @@ exports.setStatus = async (req, res) => {
       if (q.approval.status === 'pending') return fail(res, 'The discount on this quotation is waiting for the owner to approve it.', 409);
       if (q.approval.status === 'rejected') return fail(res, 'The owner did not approve this discount. Reduce the discount and save again.', 409);
     }
+    if (next === 'sent' && q.status === 'draft' && q.validUntil && q.validUntil < toDateString(new Date())) return fail(res, 'This quotation has expired. Edit it and choose a new valid-until date before sending.', 409);
     if (next === 'draft' && q.status !== 'draft') return fail(res, 'A quotation that was sent cannot go back to draft. Duplicate it instead.', 409);
     q.status = next;
     if (next === 'sent' && !q.sentAt) q.sentAt = new Date();
