@@ -145,6 +145,13 @@ export default function App() {
   const staffOptionsRef = useRef([]);
   const sigRef = useRef({ customers: '', followups: '', schema: '', branding: '' });
   const syncingRef = useRef(false);
+  // One slow or dropped request is common on Wi-Fi: only show "offline" after two failed refreshes in a row.
+  const failuresRef = useRef(0);
+  const reportOnline = useCallback((online) => {
+    if (online) { failuresRef.current = 0; setIsOnline(true); return; }
+    failuresRef.current += 1;
+    if (failuresRef.current >= 2) setIsOnline(false);
+  }, []);
 
   const handleSearchChange = (text) => {
     setSearch(text);
@@ -304,7 +311,7 @@ export default function App() {
     return () => clearInterval(interval);
   }, [currentProfile, isOnline, authRoleState]);
 
-  const { initData, loadBranding, loadCustomers, loadFollowups, loadFormSchema, loadStaffProfiles } = useDataLoaders({ currentProfile, followupTab, searchRef, setBranding, setCurrentProfile, setCustomers, setFollowupCounts, setFollowups, setFormSchema, setIsOnline, setLoading, setLoadingFollowups, setProfiles, sigRef, staffOptionsRef });
+  const { initData, loadBranding, loadCustomers, loadFollowups, loadFormSchema, loadStaffProfiles } = useDataLoaders({ currentProfile, followupTab, searchRef, setBranding, setCurrentProfile, setCustomers, setFollowupCounts, setFollowups, setFormSchema, setIsOnline: reportOnline, setLoading, setLoadingFollowups, setProfiles, sigRef, staffOptionsRef });
 
   // Lightweight sync: only the data that changes during a shift (leads + follow-ups).
   // Search-aware, silent (no spinners) and never overlaps a previous sync.
@@ -673,17 +680,21 @@ export default function App() {
         </View>
       ) : null}
 
-      {/* Offline Disconnected Alert Banner */}
+      {/* Offline banner: the app keeps looking for the desktop by itself */}
       {!isOnline && (
         <View style={styles.offlineBanner}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 6 }}>
-            <Ionicons name="cloud-offline-outline" size={15} color="#B91C1C" />
-            <Text style={styles.offlineBannerText} numberOfLines={1}>
-              Offline ({serverHost ? serverHost.replace('http://', '').replace('/api', '') : 'No Server'})
-            </Text>
+          <View style={styles.offlineTop}>
+            <View style={styles.offlineIcon}><Ionicons name="cloud-offline-outline" size={16} color="#B45309" /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.offlineTitle}>Can't reach your showroom computer</Text>
+              <Text style={styles.offlineSub} numberOfLines={1}>
+                {autoConnect?.message || 'Reconnecting automatically. Your data stays on screen.'}
+              </Text>
+            </View>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Button title="Scan QR" icon="qr-code-outline" size="sm" onPress={() => setShowQrScanner(true)} />
+          <View style={styles.offlineActions}>
+            <Button title="Retry now" icon="refresh-outline" size="sm" onPress={async () => { failuresRef.current = 0; if (await apiClient.isServerReachable()) { setIsOnline(true); syncLiveRef.current(); } else { toast.info?.('Still not reachable. Make sure the desktop CRM is running on the same Wi-Fi.'); } }} />
+            <Button title="Scan QR" icon="qr-code-outline" size="sm" variant="outline" tone="neutral" onPress={() => setShowQrScanner(true)} />
             <Button title="Fix IP" size="sm" variant="outline" tone="neutral" onPress={() => setShowSettingsModal(true)} />
           </View>
         </View>
@@ -851,18 +862,16 @@ const styles = StyleSheet.create({
     paddingTop: 0,
   },
   offlineBanner: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FFFBEB',
     borderBottomWidth: 1,
-    borderBottomColor: '#FECACA',
-    paddingVertical: 8,
+    borderBottomColor: '#FDE68A',
+    paddingVertical: 10,
     paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
   },
-  offlineBannerText: {
-    fontSize: 11.5,
-    color: '#B91C1C',
-    fontWeight: '700',
-  },
+  offlineTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  offlineIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: '#FEF3C7', alignItems: 'center', justifyContent: 'center' },
+  offlineTitle: { fontSize: 13, color: '#78350F', fontWeight: '800' },
+  offlineSub: { fontSize: 11.5, color: '#92400E', fontWeight: '500', marginTop: 1 },
+  offlineActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

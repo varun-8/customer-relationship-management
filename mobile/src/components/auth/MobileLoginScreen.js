@@ -78,7 +78,7 @@ function MobileLoginScreenComponent({
         setError(res?.message || 'Invalid credentials. Please verify your employee username/password from the Desktop CRM.');
       }
     } catch (err) {
-      setError(err.message || 'Unable to reach Desktop CRM. Please verify your server connection.');
+      setError(err?.name === 'TypeError' || /network|timed? ?out|abort/i.test(err?.message || '') ? "Can't reach the desktop CRM. Check that it is running and that this phone is on the same Wi-Fi." : err?.message || 'Unable to reach Desktop CRM. Please verify your server connection.');
     } finally {
       setLoading(false);
     }

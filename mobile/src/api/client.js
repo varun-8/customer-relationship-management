@@ -81,6 +81,15 @@ const deleteToken = async () => {
 /* ---------------------------------------------------------------- requests */
 const authListeners = new Set();
 // lists are only re-downloaded when they changed ("not modified" answers carry no data)
+/** Plain words for a failed request, instead of "Network request failed". */
+const friendlyError = (e) => {
+  const m = String(e?.message || '');
+  if (e?.name === 'AbortError' || /network request failed|failed to fetch|timeout|timed out|aborted|network/i.test(m)) {
+    return "Can't reach the desktop CRM. Check that it is running and that this phone is on the same Wi-Fi. Nothing was lost.";
+  }
+  return m || 'Something went wrong. Please try again.';
+};
+
 const listCache = new Map();
 
 /**
@@ -91,7 +100,16 @@ const request = async (url, options = {}, timeoutMs = 15000) => {
   const controller = options.signal ? null : new AbortController();
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    const res = await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+    const isRead = !options.method || String(options.method).toUpperCase() === 'GET';
+    let res;
+    try {
+      res = await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+    } catch (err) {
+      // A read that fails instantly (Wi-Fi hiccup) is tried once more; a timeout is not retried
+      if (!isRead || (controller && controller.signal.aborted)) throw err;
+      await new Promise((r) => setTimeout(r, 700));
+      res = await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+    }
     const sent = options.headers?.Authorization;
     if (res.status === 401 && sent && sent === `Bearer ${await readToken()}`) {
       let message = 'Please sign in again.';
@@ -556,7 +574,7 @@ export const apiClient = {
       const data = await res.json();
       return data;
     } catch (e) {
-      return { success: false, error: e.message };
+      return { success: false, error: friendlyError(e) };
     }
   },
 
@@ -635,7 +653,7 @@ export const apiClient = {
         await rememberServer(hit);
         return { success: true, host: hit.host, data: hit.data };
       } catch (e) {
-        return { success: false, error: e.message || 'Network search failed' };
+        return { success: false, error: friendlyError(e) };
       } finally {
         activeSearch = null;
       }
@@ -791,7 +809,7 @@ export const apiClient = {
       const data = await res.json();
       return data;
     } catch (e) {
-      return { success: false, message: `Server error: ${e.message}. Check backend connection.` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -804,7 +822,7 @@ export const apiClient = {
       const res = await request(`${base}${path}`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) }, 20000);
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Server error: ${e.message}. Check backend connection.` };
+      return { success: false, message: friendlyError(e) };
     }
   },
   getCatalog() { return this.quoteCall('/catalog'); },
@@ -827,7 +845,7 @@ export const apiClient = {
       const res = await request(`${base}/referrers/options`, { headers: await this.getHeaders() }, 8000);
       return await res.json();
     } catch (e) {
-      return { success: false, message: e.message };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -838,7 +856,7 @@ export const apiClient = {
       const res = await request(`${base}/referrers`, { method: 'POST', headers: await this.getHeaders(), body: JSON.stringify(body) }, 10000);
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Server error: ${e.message}. Check backend connection.` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -860,7 +878,7 @@ export const apiClient = {
       const data = await res.json();
       return data;
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}. Check your server settings.` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -904,7 +922,7 @@ export const apiClient = {
       });
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -918,7 +936,7 @@ export const apiClient = {
       });
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -942,7 +960,7 @@ export const apiClient = {
       }
       return { success: false, message: 'Could not fetch KPI' };
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -956,7 +974,7 @@ export const apiClient = {
       });
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -972,7 +990,7 @@ export const apiClient = {
       });
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -986,7 +1004,7 @@ export const apiClient = {
       });
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -1001,7 +1019,7 @@ export const apiClient = {
       });
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -1016,7 +1034,7 @@ export const apiClient = {
       });
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -1030,7 +1048,7 @@ export const apiClient = {
       });
       return await res.json();
     } catch (e) {
-      return { success: false, message: `Connection error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -1071,7 +1089,7 @@ export const apiClient = {
       const data = await res.json();
       return data;
     } catch (e) {
-      return { success: false, message: `Server error: ${e.message}` };
+      return { success: false, message: friendlyError(e) };
     }
   },
 
@@ -1146,7 +1164,7 @@ export const apiClient = {
       const data = await res.json();
       return data;
     } catch (e) {
-      return { success: false, message: e.message || 'Error submitting KPI' };
+      return { success: false, message: friendlyError(e) };
     }
   },
 };
