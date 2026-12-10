@@ -215,3 +215,40 @@
 .qb-error-bar { padding: 0; background: transparent; border: 0; }
 .qb-foot-error { padding: 10px 24px 0; }
 .cs-hint { font-size: 12px; color: #B45309; font-weight: 600; margin: 0; }
+
+/* ==========================================================================
+   Tables: the same look as Customers & Leads (header band, row hover, type, number chips, status dots)
+   ========================================================================== */
+.qp-table-wrap, .cs-itable-wrap { border: 1px solid #E6EBF2; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -8px rgba(15, 23, 42, 0.08); max-height: 62vh; overflow: auto; }
+.qp-table, .cs-itable { font-family: var(--font-sans); border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.qp-table th, .cs-itable th { position: sticky; top: 0; z-index: 2; padding: 13px 14px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: #64748B; background: #F8FAFC; border-bottom: 1px solid #E6EBF2; white-space: nowrap; }
+.qp-table td, .cs-itable td { padding: 14px; font-size: 13px; color: #1E293B; border-bottom: 1px solid #F1F5F9; transition: background 0.15s ease; }
+.qp-table tbody tr:hover td, .cs-itable tbody tr:hover td { background: #F6F9FF; }
+.qp-table tbody tr:last-child td, .cs-itable tbody tr:last-child td { border-bottom: 0; }
+.qp-table td b, .cs-itable td b { font-weight: 700; color: #0F172A; }
+.qp-table th:last-child, .qp-table td:last-child, .cs-itable th:last-child, .cs-itable td:last-child { padding-right: 18px; }
+.qp-table th:first-child, .qp-table td:first-child, .cs-itable th:first-child, .cs-itable td:first-child { padding-left: 18px; }
+
+/* quotation number as a quiet chip, like the customer ID */
+.qp-num { display: inline-block; padding: 4px 9px; border-radius: 8px; background: #F1F5F9; color: #334155; border: 1px solid #E8EDF4; font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; }
+.qp-sub { margin-top: 3px; font-size: 11.5px; font-weight: 500; color: #64748B; }
+.qp-amt { font-weight: 800; letter-spacing: -0.01em; color: #0F172A; }
+.qp-amt .qp-sub { font-weight: 600; color: #047857; }
+
+/* status as a soft pill with a dot */
+.qp-chip { gap: 7px; padding: 4px 11px 4px 9px; font-size: 12px; font-weight: 600; background: #F1F5F9; color: #475569; }
+.qp-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.85; }
+.qp-chip.draft { background: #F1F5F9; color: #475569; }
+
+/* compact row buttons */
+.qp-table .cs-secondary { height: 30px; padding: 0 11px; border-radius: 9px; font-size: 12px; font-weight: 700; }
+.cs-itable .cs-icon-btn { width: 28px; height: 28px; border-radius: 8px; }
+.cs-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+.cs-itable td:first-child .qp-sub { font-family: var(--font-sans); letter-spacing: 0.02em; }
+
+/* filters read like the app's other segmented controls */
+.qp-pill { font-family: var(--font-sans); transition: background 0.15s, border-color 0.15s; }
+.qp-pill:hover:not(.is-on) { background: #F8FAFC; border-color: #CBD5E1; }
+
+/* inputs and buttons inside quotation screens use the app typeface */
+.qp button, .qp input, .cs button, .cs input, .cs select, .cs textarea, .cs-modal button, .cs-modal input, .cs-modal select, .cs-modal textarea { font-family: var(--font-sans); }
