@@ -39,8 +39,9 @@ export const Header = ({
       const res = await api.getExecutiveDashboard({ month });
       const kpi = res?.data?.kpi;
       if (kpi && Number(kpi.salesTarget) > 0) {
-        const pct = Math.round((Number(kpi.salesValue || 0) / Number(kpi.salesTarget)) * 100);
-        setTargetProgress({ pct, salesValue: Number(kpi.salesValue || 0), salesTarget: Number(kpi.salesTarget) });
+        const achieved = Number(kpi.actualSales ?? kpi.salesValue ?? 0);
+        const pct = Math.round((achieved / Number(kpi.salesTarget)) * 100);
+        setTargetProgress({ pct, salesValue: achieved, salesTarget: Number(kpi.salesTarget) });
       }
     } catch (e) {}
   };
