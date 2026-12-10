@@ -6,10 +6,10 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Builds can land in more than one folder (dist-exe, or dist-exe-new when the running app blocks overwriting it).
+// Builds can land in more than one folder (dist-exe, or dist-exe-new/-next when the running app blocks overwriting it).
 // Always start the NEWEST one, so the command never opens an out-of-date app.
 const desktopDir = path.resolve(__dirname, '../desktop');
-const candidates = ['dist-exe', 'dist-exe-new']
+const candidates = fs.readdirSync(desktopDir).filter((d) => /^dist-exe/.test(d) && fs.statSync(path.join(desktopDir, d)).isDirectory())
   .map((dir) => {
     const exe = path.join(desktopDir, dir, 'win-unpacked', 'Vasantham CRM.exe');
     const asar = path.join(desktopDir, dir, 'win-unpacked', 'resources', 'app.asar');
