@@ -1,3 +1,4 @@
+import { QuoteError } from './QuoteError';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, FileText } from 'lucide-react';
 import { api } from '../../services/api';
@@ -21,17 +22,17 @@ export const QuotationsPanel = ({ customer = null }) => {
   const isOwner = user?.role === 'owner' || user?.role === 'admin';
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const [filter, setFilter] = useState('all');
   const [builder, setBuilder] = useState(null); // { quote?, seed? } | {}
 
   const load = useCallback(async () => {
-    setLoading(true); setError('');
+    setLoading(true); setError(null);
     try {
       const params = customer?._id ? { customerRef: customer._id } : {};
       const res = await api.getQuotations(params);
       setRows(res.data || []);
-    } catch (e) { setError(e.message || 'Could not load quotations.'); } finally { setLoading(false); }
+    } catch (e) { setError(e); } finally { setLoading(false); }
   }, [customer?._id]);
   useEffect(() => { load(); }, [load]);
 
@@ -60,9 +61,8 @@ export const QuotationsPanel = ({ customer = null }) => {
         {customer && <button type="button" className="cs-primary" onClick={() => setBuilder({})}><Plus size={15} /> New quotation</button>}
       </div>
 
-      {error && <p className="cs-err">{error}</p>}
       <div className="qp-table-wrap">
-        {loading ? <div className="qp-empty">Loading…</div> : shown.length === 0 ? (
+        {error ? <QuoteError variant="block" error={error} action="load the quotations" onRetry={load} /> : loading ? <div className="qp-empty">Loading…</div> : shown.length === 0 ? (
           <div className="qp-empty"><FileText size={22} /><b>{rows.length === 0 ? 'No quotations yet' : 'Nothing matches this filter'}</b>
             {rows.length === 0 && (customer ? 'Create the first quotation for this customer.' : 'Open a customer and choose “Quotation” to create one.')}
           </div>

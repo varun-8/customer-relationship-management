@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Modal, View, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Linking, Alert, Platform } from 'react-native';
+import { Modal, View, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Linking, Platform } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text, TextInput } from '../../ui/Text';
 import { Button } from '../../ui/Button';
@@ -13,6 +13,33 @@ const STATUS_LOOK = {
   sent: { label: 'Sent', bg: '#EFF6FF', fg: '#1D4ED8' },
   accepted: { label: 'Accepted', bg: '#DCFCE7', fg: '#15803D' },
   declined: { label: 'Declined', bg: '#FEE2E2', fg: '#B91C1C' },
+};
+
+// Plain-words version of whatever the server or the network said
+const explain = (message = '', action = 'do that') => {
+  if (/server error|network|failed to fetch|abort|timed out|connection/i.test(message)) {
+    return { icon: 'cloud-offline-outline', title: 'Cannot reach the CRM', text: `Check that the phone is on the showroom Wi-Fi and the desktop CRM is running, then try to ${action} again.`, retry: true, warn: true };
+  }
+  return { icon: 'alert-circle-outline', title: `Could not ${action}`, text: message || 'Something went wrong. Please try again.', retry: false };
+};
+
+const ErrorPanel = ({ error, action, onRetry, onDismiss, big }) => {
+  if (!error) return null;
+  const d = explain(error, action);
+  const c = d.warn ? { bg: '#FFFBEB', line: '#FDE68A', ic: '#B45309', fg: '#78350F' } : { bg: '#FEF2F2', line: '#FECACA', ic: '#B91C1C', fg: '#7F1D1D' };
+  return (
+    <View style={[s.err, { backgroundColor: c.bg, borderColor: c.line }, big && s.errBig]} accessibilityRole="alert">
+      <Ionicons name={d.icon} size={big ? 34 : 22} color={c.ic} />
+      <View style={{ flex: 1, alignItems: big ? 'center' : 'flex-start' }}>
+        <Text style={[s.errTitle, { color: c.ic }]}>{d.title}</Text>
+        <Text style={[s.errText, { color: c.fg, textAlign: big ? 'center' : 'left' }]}>{d.text}</Text>
+        {onRetry && (d.retry || big) && (
+          <TouchableOpacity onPress={onRetry} style={[s.errBtn, { borderColor: c.line }]}><Ionicons name="refresh" size={14} color={c.ic} /><Text style={[s.errBtnText, { color: c.ic }]}>Try again</Text></TouchableOpacity>
+        )}
+      </View>
+      {onDismiss && !big && <TouchableOpacity onPress={onDismiss} hitSlop={10}><Ionicons name="close" size={18} color={c.ic} /></TouchableOpacity>}
+    </View>
+  );
 };
 
 const newLine = (item, cat, settings) => ({
@@ -36,6 +63,7 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
   const phone = data.mobilePhone || data.phone || '';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState({ message: '', action: '' });
   const [catalog, setCatalog] = useState({ categories: [], items: [], settings: {} });
   const [quotes, setQuotes] = useState([]);
   const [mode, setMode] = useState('list'); // list | build
@@ -56,11 +84,12 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
       setActiveCat((c) => c || cat.data.categories[0]?._id || '');
     }
     if (qs.success) setQuotes(qs.data);
+    else if (cat.success) setActionError({ message: qs.message || 'Could not load the earlier quotations.', action: 'load the earlier quotations' });
     setLoading(false);
   }, [customer?._id]);
 
   useEffect(() => {
-    if (visible && customer) { setMode('list'); setLines([]); setSaved(null); setDiscountValue(''); load(); }
+    if (visible && customer) { setMode('list'); setLines([]); setSaved(null); setDiscountValue(''); setActionError({ message: '', action: '' }); load(); }
   }, [visible, customer?._id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sym = catalog.settings?.currencySymbol || '₹';
@@ -85,39 +114,44 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
       })),
     });
     setBusy(false);
-    if (!res.success) { Alert.alert('Could not save', res.message || 'Try again.'); return null; }
+    if (!res.success) { setActionError({ message: res.message, action: 'save the quotation' }); return null; }
+    setActionError({ message: '', action: '' });
     setSaved(res.data);
     return res.data;
   };
 
   const share = async (q) => {
-    if (q.approval?.status === 'pending') { Alert.alert('Waiting for approval', 'The owner has to approve this discount before it can be sent.'); return; }
-    if (q.approval?.status === 'rejected') { Alert.alert('Discount not approved', 'Reduce the discount and make a new quotation.'); return; }
+    if (q.approval?.status === 'pending') { setActionError({ message: 'The owner has to approve this discount before the quotation can be sent.', action: 'send the quotation' }); return; }
+    if (q.approval?.status === 'rejected') { setActionError({ message: 'The owner did not approve this discount. Reduce the discount and make a new quotation.', action: 'send the quotation' }); return; }
     setBusy(true);
     let cur = q;
     if (q.status === 'draft') {
       const r = await apiClient.setQuotationStatus(q._id, 'sent');
-      if (r.success) cur = r.data;
+      if (!r.success) { setBusy(false); setActionError({ message: r.message, action: 'send the quotation' }); return; }
+      cur = r.data;
     }
     const url = await apiClient.getQuotationPrintUrl(cur._id);
+    if (!url) setActionError({ message: 'The PDF link could not be made, so the message goes without it. You can open the PDF from the list later.', action: 'attach the PDF link' });
     const branding = await apiClient.getBranding(true);
     const text = quotationMessage(cur, { appName: branding?.appName || '', phone: branding?.phone || '', sym }) + (url ? `\n\nView / download PDF: ${url}` : '');
     setBusy(false);
-    await openWhatsAppChat(phone, text);
+    const opened = await openWhatsAppChat(phone, text);
+    if (!opened) setActionError({ message: 'WhatsApp did not open. The quotation is saved and marked as sent; open WhatsApp and share it from the list.', action: 'open WhatsApp' });
     setSaved(cur);
     load();
   };
 
   const openPrint = async (q) => {
     const url = await apiClient.getQuotationPrintUrl(q._id);
-    if (url) Linking.openURL(url).catch(() => Alert.alert('Could not open', url));
-    else Alert.alert('Could not open', 'The quotation link is not available right now.');
+    if (!url) { setActionError({ message: 'The quotation link is not available right now. Check the connection and try again.', action: 'open the PDF' }); return; }
+    Linking.openURL(url).catch(() => setActionError({ message: 'No browser could open the quotation link.', action: 'open the PDF' }));
   };
 
   const canSave = lines.length > 0 && lines.every((l) => lineQty(l) > 0 && Number(l.rate) >= 0);
 
   const renderList = () => (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+      <ErrorPanel error={actionError.message} action={actionError.action} onRetry={load} onDismiss={() => setActionError({ message: '', action: '' })} />
       <Button title="New quotation" icon="add" onPress={() => { setMode('build'); setSaved(null); setLines([]); }} fullWidth disabled={catalog.categories.length === 0} />
       {catalog.categories.length === 0 && <Text style={s.muted}>No product categories yet. The owner can set them up in the desktop Settings → Catalog & Quotes.</Text>}
       {quotes.length === 0 && catalog.categories.length > 0 && <Text style={s.muted}>No quotations for this customer yet.</Text>}
@@ -145,6 +179,7 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
 
   const renderBuild = () => (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ErrorPanel error={actionError.message} action={actionError.action} onDismiss={() => setActionError({ message: '', action: '' })} />
       {saved ? (
         <View style={s.card}>
           <Text style={s.cardTitle}>{saved.number} saved</Text>
@@ -218,6 +253,7 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
               {approvalNeeded && <Text style={[s.muted, { color: '#B45309', marginTop: 6 }]}>This discount needs the owner's approval before it can be sent.</Text>}
             </View>
           )}
+          {lines.length > 0 && !canSave && <Text style={[s.muted, { color: '#B45309' }]}>Every line needs an area or quantity above 0 and a price.</Text>}
           <Button title={busy ? 'Saving…' : 'Save quotation'} icon="save-outline" onPress={save} disabled={!canSave || busy} fullWidth />
         </>
       )}
@@ -236,7 +272,7 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
           <CloseButton onPress={onClose} />
         </View>
         {loading ? <ActivityIndicator style={{ marginTop: 40 }} color="#2563EB" />
-          : error ? <Text style={[s.muted, { padding: 16 }]}>{error}</Text>
+          : error ? <View style={{ padding: 16 }}><ErrorPanel big error={error} action="load the product catalog" onRetry={load} /></View>
           : mode === 'build' ? renderBuild() : renderList()}
       </View>
     </Modal>
@@ -251,6 +287,12 @@ const Field = ({ label, value, onChangeText }) => (
 );
 
 const s = StyleSheet.create({
+  err: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 12, borderWidth: 1 },
+  errBig: { flexDirection: 'column', alignItems: 'center', padding: 24, gap: 8 },
+  errTitle: { fontSize: 13.5, fontWeight: '800' },
+  errText: { fontSize: 12.5, lineHeight: 18, marginTop: 2 },
+  errBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 9, borderWidth: 1, backgroundColor: '#FFF' },
+  errBtnText: { fontSize: 12.5, fontWeight: '700' },
   root: { flex: 1, backgroundColor: '#F8FAFC', paddingTop: Platform.OS === 'android' ? 28 : 48 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#E2E8F0', backgroundColor: '#FFF' },
   title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },

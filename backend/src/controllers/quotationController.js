@@ -10,6 +10,16 @@ const { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, computeQuotation } = requir
 const { renderQuotationHtml } = require('../utils/quotationHtml');
 
 const fail = (res, message, code = 400) => res.status(code).json({ success: false, message });
+
+// Turns an unexpected exception into a safe answer: bad ids and duplicates get their own plain message,
+// and anything else is logged here and reported without internal details.
+const serverFail = (res, e) => {
+  if (e && e.name === 'CastError') return res.status(404).json({ success: false, message: 'That record was not found.' });
+  if (e && e.code === 11000) return res.status(409).json({ success: false, message: 'Something with the same name already exists. Use a different name.' });
+  if (e && e.name === 'ValidationError') return res.status(400).json({ success: false, message: Object.values(e.errors || {}).map((x) => x.message).join(' ') || 'Some details are not valid.' });
+  console.error('Quotation/catalog error:', e);
+  return res.status(500).json({ success: false, message: 'The server could not complete that. Nothing was changed. Please try again.' });
+};
 const isPrivileged = (u) => u && (u.role === 'owner' || u.role === 'admin');
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const asData = (c) => (c?.data instanceof Map ? Object.fromEntries(c.data) : (c?.data || {}));
@@ -38,7 +48,7 @@ exports.getQuotationSettings = async (req, res) => {
   try {
     res.json({ success: true, data: await getSettings() });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -61,7 +71,7 @@ exports.updateQuotationSettings = async (req, res) => {
     await SystemSetting.updateOne({ key: SETTINGS_KEY }, { $set: { value: merged } }, { upsert: true });
     res.json({ success: true, data: merged });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -82,7 +92,7 @@ exports.listQuotations = async (req, res) => {
     const rows = await Quotation.find(query).sort({ createdAt: -1 }).limit(300).lean();
     res.json({ success: true, data: rows });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -92,7 +102,7 @@ exports.getQuotation = async (req, res) => {
     if (!q || !canSee(req.user, q)) return fail(res, 'Quotation not found', 404);
     res.json({ success: true, data: q });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -141,7 +151,7 @@ exports.createQuotation = async (req, res) => {
     await doc.save();
     res.status(201).json({ success: true, data: doc });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -169,7 +179,7 @@ exports.updateQuotation = async (req, res) => {
     await q.save();
     res.json({ success: true, data: q });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -181,7 +191,7 @@ exports.deleteQuotation = async (req, res) => {
     await q.deleteOne();
     res.json({ success: true });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -200,7 +210,7 @@ exports.decideApproval = async (req, res) => {
     await q.save();
     res.json({ success: true, data: q });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -240,7 +250,7 @@ exports.setStatus = async (req, res) => {
     if (next === 'sent' || next === 'accepted') await syncCustomer(q);
     res.json({ success: true, data: q });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -252,7 +262,7 @@ exports.getPrintLink = async (req, res) => {
     const token = jwt.sign({ q: String(q._id), p: 'qprint' }, getJwtSecret(), { algorithm: 'HS256', expiresIn: '14d' });
     res.json({ success: true, data: { path: `/api/quotations/public/${q._id}/print?t=${encodeURIComponent(token)}` } });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 

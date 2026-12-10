@@ -7,6 +7,16 @@ const isId = (v) => typeof v === 'string' && /^[0-9a-fA-F]{24}$/.test(v);
 const numOrNull = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 const fail = (res, message, code = 400) => res.status(code).json({ success: false, message });
 
+// Turns an unexpected exception into a safe answer: bad ids and duplicates get their own plain message,
+// and anything else is logged here and reported without internal details.
+const serverFail = (res, e) => {
+  if (e && e.name === 'CastError') return res.status(404).json({ success: false, message: 'That record was not found.' });
+  if (e && e.code === 11000) return res.status(409).json({ success: false, message: 'Something with the same name already exists. Use a different name.' });
+  if (e && e.name === 'ValidationError') return res.status(400).json({ success: false, message: Object.values(e.errors || {}).map((x) => x.message).join(' ') || 'Some details are not valid.' });
+  console.error('Quotation/catalog error:', e);
+  return res.status(500).json({ success: false, message: 'The server could not complete that. Nothing was changed. Please try again.' });
+};
+
 const readCategory = (body, partial = false) => {
   const out = {};
   if (!partial || body.name !== undefined) {
@@ -70,7 +80,7 @@ exports.listCategories = async (req, res) => {
     const byId = new Map(counts.map((c) => [String(c._id), c.n]));
     res.json({ success: true, data: categories.map((c) => ({ ...c, itemCount: byId.get(String(c._id)) || 0 })) });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -83,7 +93,7 @@ exports.createCategory = async (req, res) => {
     const created = await CatalogCategory.create({ sortOrder: (last?.sortOrder ?? -1) + 1, ...value });
     res.status(201).json({ success: true, data: created });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -99,7 +109,7 @@ exports.updateCategory = async (req, res) => {
     if (!updated) return fail(res, 'Category not found', 404);
     res.json({ success: true, data: updated });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -109,7 +119,7 @@ exports.reorderCategories = async (req, res) => {
     await Promise.all(ids.map((id, i) => CatalogCategory.updateOne({ _id: id }, { $set: { sortOrder: i } })));
     res.json({ success: true });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -121,7 +131,7 @@ exports.deleteCategory = async (req, res) => {
     if (!gone) return fail(res, 'Category not found', 404);
     res.json({ success: true });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -142,7 +152,7 @@ exports.listItems = async (req, res) => {
     const items = await CatalogItem.find(query).sort({ name: 1 }).limit(2000).lean();
     res.json({ success: true, data: items });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -156,7 +166,7 @@ exports.createItem = async (req, res) => {
     const created = await CatalogItem.create({ category: body.category, ...value });
     res.status(201).json({ success: true, data: created });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -173,7 +183,7 @@ exports.updateItem = async (req, res) => {
     if (!updated) return fail(res, 'Item not found', 404);
     res.json({ success: true, data: updated });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -183,7 +193,7 @@ exports.deleteItem = async (req, res) => {
     if (!gone) return fail(res, 'Item not found', 404);
     res.json({ success: true });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -215,7 +225,7 @@ exports.bulkImport = async (req, res) => {
     }
     res.json({ success: true, data: { created, updated, skipped } });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };
 
@@ -230,6 +240,6 @@ exports.getCatalog = async (req, res) => {
     ]);
     res.json({ success: true, data: { categories, items, settings } });
   } catch (e) {
-    fail(res, e.message, 500);
+    serverFail(res, e);
   }
 };

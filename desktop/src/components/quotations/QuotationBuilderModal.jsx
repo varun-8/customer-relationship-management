@@ -1,3 +1,4 @@
+import { QuoteError } from './QuoteError';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -34,7 +35,9 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   const isOwner = user?.role === 'owner' || user?.role === 'admin';
 
   const [catalog, setCatalog] = useState(null); // { categories, items, settings }
-  const [loadError, setLoadError] = useState('');
+  const [loadError, setLoadError] = useState(null);
+  const [loadTick, setLoadTick] = useState(0);
+  const loadCatalog = () => { setLoadError(null); setLoadTick((t) => t + 1); };
   const [quote, setQuote] = useState(initialQuote || null);
   const readOnly = Boolean(quote && quote.status !== 'draft');
 
@@ -51,14 +54,14 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   const [activeCat, setActiveCat] = useState('all');
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     let live = true;
     api.getCatalog().then((res) => {
       if (!live) return;
       const data = res?.data;
-      if (!data) { setLoadError('Could not load the product catalog.'); return; }
+      if (!data) { setLoadError(new Error('The server sent back an empty catalog. Try again.')); return; }
       setCatalog(data);
       const src = initialQuote || seed;
       if (src) {
@@ -74,9 +77,9 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
         d.setDate(d.getDate() + (data.settings.validityDays || 15));
         setValidUntil(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
       }
-    }).catch((e) => live && setLoadError(e.message || 'Could not load the product catalog.'));
+    }).catch((e) => live && setLoadError(e));
     return () => { live = false; };
-  }, [initialQuote, seed]);
+  }, [initialQuote, seed, loadTick]);
 
   const settings = catalog?.settings || {};
   const sym = settings.currencySymbol || '₹';
@@ -125,7 +128,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   });
 
   const save = useCallback(async () => {
-    setError('');
+    setError(null);
     const res = quote?._id ? await api.updateQuotation(quote._id, payload()) : await api.createQuotation(payload());
     setQuote(res.data);
     onSaved && onSaved(res.data);
@@ -134,8 +137,8 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   }, [quote, lines, discountType, discountValue, validUntil, notes, terms, customer]);
 
   const run = async (name, fn) => {
-    setBusy(name); setError('');
-    try { await fn(); } catch (e) { setError(e.message || 'Something went wrong.'); } finally { setBusy(''); }
+    setBusy(name); setError(null);
+    try { await fn(); } catch (e) { setError(e); } finally { setBusy(''); }
   };
 
   const onSaveDraft = () => run('save', async () => {
@@ -149,14 +152,15 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   const onWhatsApp = () => run('wa', async () => {
     let q = readOnly ? quote : await save();
     if (q.status === 'draft') {
-      if (q.approval?.status === 'pending') throw new Error('The discount on this quotation is waiting for the owner to approve it. You can send it once it is approved.');
-      if (q.approval?.status === 'rejected') throw new Error('The owner did not approve this discount. Reduce the discount and save again.');
+      if (q.approval?.status === 'pending') throw Object.assign(new Error('The discount on this quotation is waiting for the owner to approve it. You can send it once it is approved.'), { status: 403 });
+      if (q.approval?.status === 'rejected') throw Object.assign(new Error('The owner did not approve this discount. Reduce the discount and save again.'), { status: 403 });
       q = (await api.setQuotationStatus(q._id, 'sent')).data;
       setQuote(q); onSaved && onSaved(q);
     }
     downloadQuotationPdf(q, branding, settings);
     const text = quotationMessage(q, { appName: branding.appName, phone: branding.phone, sym });
-    window.open(whatsappLink(customerPhone, text), '_blank', 'noopener');
+    const win = window.open(whatsappLink(customerPhone, text), '_blank', 'noopener');
+    if (!win) { toast.warning?.('The PDF was downloaded, but the browser blocked WhatsApp from opening. Allow pop-ups for this app and press WhatsApp again.', 'WhatsApp blocked'); return; }
     toast.info('The quotation PDF was downloaded. Attach it in the WhatsApp chat that opened.', 'WhatsApp');
   });
   const onStatus = (status) => run(status, async () => {
@@ -170,6 +174,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
     toast.success(decision === 'approved' ? 'Discount approved.' : 'Discount rejected.', 'Quotation');
   });
 
+  const whyNot = lines.length === 0 ? 'Add at least one product to the quotation.' : lines.some((l) => !l.name.trim()) ? 'Every line needs a name.' : lines.some((l) => l.rate === '' || Number(l.rate) < 0) ? 'Every line needs a price of 0 or more.' : lines.some((l) => !(lineQty({ ...l, area: l.useArea ? l.area : 0 }) > 0)) ? 'Every line needs a quantity or an area above 0.' : '';
   const canSave = lines.length > 0 && lines.every((l) => l.name.trim() && Number(l.rate) >= 0 && l.rate !== '' && lineQty({ ...l, area: l.useArea ? l.area : 0 }) > 0);
 
   return createPortal(
@@ -187,7 +192,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
         </header>
 
         {loadError ? (
-          <div className="qb-body"><p className="qb-error">{loadError}</p></div>
+          <div className="qb-body"><QuoteError variant="block" error={loadError} action="load the product catalog" onRetry={loadCatalog} /></div>
         ) : !catalog ? (
           <div className="qb-body"><p className="qb-muted">Loading the catalog…</p></div>
         ) : (
@@ -345,8 +350,10 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
           </div>
         )}
 
-        {error && <div className="qb-error-bar">{error}</div>}
+        {error && <div className="qb-foot-error"><QuoteError error={error} action="complete that step" onDismiss={() => setError(null)} /></div>}
 
+        {!readOnly && whyNot && catalog && <p className="cs-hint" style={{ padding: '8px 24px 0' }}>{whyNot}</p>}
+        {!readOnly && !whyNot && !customerPhone && catalog && <p className="cs-hint" style={{ padding: '8px 24px 0' }}>This customer has no phone number, so WhatsApp is switched off. PDF and saving still work.</p>}
         <footer className="qb-foot">
           <div className="qb-foot-left">
             {readOnly && quote.status === 'sent' && (

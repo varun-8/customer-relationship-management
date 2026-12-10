@@ -5,6 +5,8 @@ import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { QuotationsPanel } from './QuotationsPanel';
+import { QuoteError } from './QuoteError';
+import { notifyError } from './quoteErrors';
 import { inr } from './quoteMath';
 import './quotations.css';
 
@@ -26,17 +28,17 @@ const Modal = ({ title, onClose, children, footer }) => createPortal(
 const CategoryForm = ({ initial, onClose, onSaved }) => {
   const toast = useToast();
   const [f, setF] = useState({ name: '', unit: 'nos', areaBased: false, defaultWastagePct: 0, color: COLORS[0], active: true, ...(initial || {}) });
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const save = async () => {
-    setBusy(true); setErr('');
+    setBusy(true); setErr(null);
     try {
       const body = { name: f.name, unit: f.unit, areaBased: f.areaBased, defaultWastagePct: Number(f.defaultWastagePct) || 0, color: f.color, active: f.active };
       if (initial?._id) await api.updateCatalogCategory(initial._id, body); else await api.createCatalogCategory(body);
       toast.success(`${f.name} saved.`, 'Catalog');
       onSaved();
-    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   return (
     <Modal title={initial?._id ? 'Edit category' : 'New category'} onClose={onClose} footer={<>
@@ -54,7 +56,8 @@ const CategoryForm = ({ initial, onClose, onSaved }) => {
         </div>
         <label className="cs-check wide cs-field"><input type="checkbox" checked={f.active} onChange={(e) => set('active', e.target.checked)} /> Show this category when making quotations</label>
       </div>
-      {err && <p className="cs-err">{err}</p>}
+      {!f.name.trim() && <p className="cs-hint">Enter a category name.</p>}
+      <QuoteError error={err} action="save the category" onDismiss={() => setErr(null)} />
     </Modal>
   );
 };
@@ -67,12 +70,12 @@ const CategoriesTab = ({ categories, reload }) => {
     const j = i + dir;
     if (j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
-    try { await api.reorderCatalogCategories(ids); reload(); } catch (e) { toast.error(e.message, 'Catalog'); }
+    try { await api.reorderCatalogCategories(ids); reload(); } catch (e) { notifyError(toast, e, 'update the catalog'); }
   };
-  const toggle = async (c) => { try { await api.updateCatalogCategory(c._id, { active: !c.active }); reload(); } catch (e) { toast.error(e.message, 'Catalog'); } };
+  const toggle = async (c) => { try { await api.updateCatalogCategory(c._id, { active: !c.active }); reload(); } catch (e) { notifyError(toast, e, 'update the catalog'); } };
   const del = async (c) => {
     if (!window.confirm(`Delete the category "${c.name}"? Old quotations keep their items.`)) return;
-    try { await api.deleteCatalogCategory(c._id); toast.success(`${c.name} deleted.`, 'Catalog'); reload(); } catch (e) { toast.error(e.message, 'Catalog'); }
+    try { await api.deleteCatalogCategory(c._id); toast.success(`${c.name} deleted.`, 'Catalog'); reload(); } catch (e) { notifyError(toast, e, 'update the catalog'); }
   };
   return (
     <>
@@ -111,23 +114,24 @@ const CategoriesTab = ({ categories, reload }) => {
 const ItemForm = ({ initial, categories, defaultCategory, onClose, onSaved }) => {
   const toast = useToast();
   const [f, setF] = useState({ category: defaultCategory || categories[0]?._id || '', name: '', size: '', sku: '', unit: '', price: '', taxPct: '', coveragePerUnit: '', active: true, ...(initial || {}), taxPct: initial?.taxPct ?? '' });
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const cat = categories.find((c) => c._id === f.category);
+  const itemProblem = !f.category ? 'Choose a category.' : !f.name.trim() ? 'Enter the item name.' : f.price === '' || Number(f.price) < 0 || Number.isNaN(Number(f.price)) ? 'Enter a price of 0 or more.' : '';
   const save = async () => {
-    setBusy(true); setErr('');
+    setBusy(true); setErr(null);
     try {
       const body = { category: f.category, name: f.name, size: f.size, sku: f.sku, unit: f.unit, price: Number(f.price), taxPct: f.taxPct === '' ? null : Number(f.taxPct), coveragePerUnit: Number(f.coveragePerUnit) || 0, active: f.active };
       if (initial?._id) await api.updateCatalogItem(initial._id, body); else await api.createCatalogItem(body);
       toast.success(`${f.name} saved.`, 'Catalog');
       onSaved();
-    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   return (
     <Modal title={initial?._id ? 'Edit item' : 'New item'} onClose={onClose} footer={<>
       <button type="button" className="cs-secondary" onClick={onClose}>Cancel</button>
-      <button type="button" className="cs-primary" onClick={save} disabled={busy || !f.name.trim() || f.price === '' || !f.category}><Save size={15} /> {busy ? 'Saving…' : 'Save item'}</button>
+      <button type="button" className="cs-primary" onClick={save} disabled={busy || Boolean(itemProblem)}><Save size={15} /> {busy ? 'Saving…' : 'Save item'}</button>
     </>}>
       <div className="cs-form">
         <label className="cs-field wide">Category<select value={f.category} onChange={(e) => set('category', e.target.value)}>{categories.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}</select></label>
@@ -140,7 +144,8 @@ const ItemForm = ({ initial, categories, defaultCategory, onClose, onSaved }) =>
         {cat?.areaBased && <label className="cs-field">One {f.unit || cat.unit} covers<input type="number" min="0" step="0.01" value={f.coveragePerUnit} onChange={(e) => set('coveragePerUnit', e.target.value)} placeholder="e.g. 15.5 sq.ft" /><small>Lets a customer's floor area become the number of {f.unit || cat.unit}.</small></label>}
         <label className="cs-check wide cs-field"><input type="checkbox" checked={f.active} onChange={(e) => set('active', e.target.checked)} /> Available for quotations</label>
       </div>
-      {err && <p className="cs-err">{err}</p>}
+      {itemProblem && <p className="cs-hint">{itemProblem}</p>}
+      <QuoteError error={err} action="save the item" onDismiss={() => setErr(null)} />
     </Modal>
   );
 };
@@ -166,6 +171,7 @@ const ItemsTab = ({ categories, reload }) => {
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadErr, setLoadErr] = useState(null);
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [editing, setEditing] = useState(null);
@@ -174,9 +180,9 @@ const ItemsTab = ({ categories, reload }) => {
   const fileRef = useRef(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    try { setItems((await api.getCatalogItems()).data || []); } catch (e) { toast.error(e.message, 'Catalog'); } finally { setLoading(false); }
-  }, [toast]);
+    setLoading(true); setLoadErr(null);
+    try { setItems((await api.getCatalogItems()).data || []); } catch (e) { setLoadErr(e); } finally { setLoading(false); }
+  }, []);
   useEffect(() => { load(); }, [load]);
 
   const catById = useMemo(() => new Map(categories.map((c) => [c._id, c])), [categories]);
@@ -184,7 +190,7 @@ const ItemsTab = ({ categories, reload }) => {
 
   const del = async (it) => {
     if (!window.confirm(`Delete "${it.name}"? Old quotations keep their items.`)) return;
-    try { await api.deleteCatalogItem(it._id); load(); reload(); } catch (e) { toast.error(e.message, 'Catalog'); }
+    try { await api.deleteCatalogItem(it._id); load(); reload(); } catch (e) { notifyError(toast, e, 'update the catalog'); }
   };
 
   const downloadTemplate = () => {
@@ -197,10 +203,12 @@ const ItemsTab = ({ categories, reload }) => {
   const onFile = async (e) => {
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
-    const table = parseCsv(await file.text());
-    if (table.length < 2) { toast.error('The file has no rows.', 'Import'); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error('Choose a CSV under 2 MB, or split it into smaller files.', 'File too large'); return; }
+    let table;
+    try { table = parseCsv(await file.text()); } catch (er) { toast.error('That file could not be read. Save the sheet as CSV and try again.', 'Import'); return; }
+    if (table.length < 2) { toast.error('The file is empty. Add a header row and at least one item.', 'Nothing to import'); return; }
     const keys = table[0].map((h) => HEADERS[h.trim().toLowerCase()] || null);
-    if (!keys.includes('category') || !keys.includes('name') || !keys.includes('price')) { toast.error('The first row needs the columns: category, name, price (size, unit, sku, tax % and coverage are optional).', 'Import'); return; }
+    if (!keys.includes('category') || !keys.includes('name') || !keys.includes('price')) { toast.error('The first row must name the columns: category, name and price. Size, unit, sku, tax % and coverage are optional. Use the Template button for an example.', 'Columns missing'); return; }
     setImportRows(table.slice(1).map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i]?.trim()]).filter(([k]) => k))));
   };
   const runImport = async () => {
@@ -210,7 +218,7 @@ const ItemsTab = ({ categories, reload }) => {
       const d = res.data;
       toast.success(`${d.created} added, ${d.updated} updated${d.skipped.length ? `, ${d.skipped.length} skipped` : ''}.`, 'Import');
       setImportRows(null); load(); reload();
-    } catch (e) { toast.error(e.message, 'Import'); } finally { setImporting(false); }
+    } catch (e) { notifyError(toast, e, 'import the items'); } finally { setImporting(false); }
   };
 
   return (
@@ -226,7 +234,7 @@ const ItemsTab = ({ categories, reload }) => {
         <button type="button" className="cs-primary" onClick={() => setEditing({})} disabled={categories.length === 0}><Plus size={15} /> Add item</button>
       </div>
       <div className="cs-itable-wrap">
-        {loading ? <div className="qp-empty">Loading…</div> : shown.length === 0 ? (
+        {loadErr ? <QuoteError variant="block" error={loadErr} action="load the items" onRetry={load} /> : loading ? <div className="qp-empty">Loading…</div> : shown.length === 0 ? (
           <div className="qp-empty"><PackageOpen size={22} /><b>{items.length === 0 ? 'No items yet' : 'No items match'}</b>{items.length === 0 && 'Add products one by one, or import a spreadsheet saved as CSV.'}</div>
         ) : (
           <table className="cs-itable">
@@ -278,16 +286,17 @@ const RulesTab = () => {
   const toast = useToast();
   const [s, setS] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  useEffect(() => { api.getQuotationSettings().then((r) => setS(r.data)).catch((e) => setErr(e.message)); }, []);
-  if (!s) return <p className="qb-muted">{err || 'Loading…'}</p>;
+  const [err, setErr] = useState(null);
+  const loadRules = useCallback(() => { setErr(null); api.getQuotationSettings().then((r) => setS(r.data)).catch((e) => setErr(e)); }, []);
+  useEffect(() => { loadRules(); }, [loadRules]);
+  if (!s) return err ? <QuoteError variant="block" error={err} action="load the quotation rules" onRetry={loadRules} /> : <p className="qb-muted">Loading…</p>;
   const set = (k, v) => setS((p) => ({ ...p, [k]: v }));
   const save = async () => {
-    setBusy(true); setErr('');
+    setBusy(true); setErr(null);
     try {
       const res = await api.updateQuotationSettings({ ...s, validityDays: Number(s.validityDays), defaultTaxPct: Number(s.defaultTaxPct), approvalThresholdPct: Number(s.approvalThresholdPct), defaultWastagePct: Number(s.defaultWastagePct) });
       setS(res.data); toast.success('Quotation settings saved. The mobile app uses them straight away.', 'Quotations');
-    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+    } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   return (
     <>
@@ -316,9 +325,10 @@ export const CatalogSettingsView = () => {
   const isOwner = user?.role === 'owner' || user?.role === 'admin';
   const [tab, setTab] = useState(isOwner ? 'categories' : 'quotes');
   const [categories, setCategories] = useState([]);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const load = useCallback(async () => {
-    try { setCategories((await api.getCatalogCategories(true)).data || []); } catch (e) { setError(e.message); }
+    setError(null);
+    try { setCategories((await api.getCatalogCategories(true)).data || []); } catch (e) { setError(e); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -337,7 +347,7 @@ export const CatalogSettingsView = () => {
           </div>
         </div>
         <div className="cs-sub" role="tablist">{tabs.map((t) => <button key={t.id} type="button" role="tab" className={tab === t.id ? 'is-on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>
-        {error && <p className="cs-err">{error}</p>}
+        {error && <QuoteError variant="block" error={error} action="load the catalog" onRetry={load} />}
         {tab === 'categories' && isOwner && <CategoriesTab categories={categories} reload={load} />}
         {tab === 'items' && isOwner && <ItemsTab categories={categories} reload={load} />}
         {tab === 'rules' && isOwner && <RulesTab />}
