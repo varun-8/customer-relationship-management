@@ -31,6 +31,7 @@ import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { useToneDown } from '../../context/ToneDownContext';
 import { useToast } from '../../context/ToastContext';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
+import './kpi.css';
 
 export const DailyKpiView = () => {
   const { isToneDown } = useToneDown();
@@ -351,210 +352,42 @@ export const DailyKpiView = () => {
     handleDateChange(yest);
   };
 
+  const money = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN')}`;
+  const visits = dayKpi.walkins?.visits ?? 0;
+  const quotes = dayKpi.walkins?.quotes ?? 0;
+  const won = dayKpi.ordersCount || 0;
+  const avgDealSize = won > 0 ? Math.round((dayKpi.salesValue || 0) / won) : 0;
+  const walkinToQuotePct = visits > 0 ? Math.round((quotes / visits) * 100) : 0;
+  const quoteToClosePct = quotes > 0 ? Math.round((won / quotes) * 100) : 0;
+  const funnelMax = Math.max(visits, quotes, won, 1);
+  const bestMonthSales = Math.max(...dailyTrends.map((t) => Number(t.salesValue) || 0), 1);
+  const topStaffSales = Math.max(...todayStaffPerformance.map((s) => s.salesValue), 1);
+
   return (
-    <div className="daily-kpi-root" style={{ display: 'flex', flexDirection: 'column', gap: isToneDown ? '12px' : '16px' }}>
-      {/* 1. Clean Single-Bar Command & Date Controls */}
-      <div
-        className="kpi-toolbar-card"
-        style={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: isToneDown ? '8px' : '16px',
-          border: '1px solid #E2E8F0',
-          padding: isToneDown ? '10px 14px' : '12px 16px',
-          boxShadow: isToneDown ? 'none' : '0 2px 10px rgba(15, 23, 42, 0.03)',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-        }}
-      >
-        {/* Left: Date Stepper & Quick Presets */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              backgroundColor: '#F8FAFC',
-              border: '1px solid #CBD5E1',
-              borderRadius: isToneDown ? '6px' : '10px',
-              padding: '3px 6px',
-            }}
-          >
-            <button
-              type="button"
-              onClick={handlePrevDay}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#475569',
-                cursor: 'pointer',
-                padding: '4px',
-                display: 'flex',
-                borderRadius: '6px',
-              }}
-              title="Previous Day"
-            >
-              <ChevronLeft size={16} />
-            </button>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '0 6px' }}>
-              <CalendarDays size={15} color={isToneDown ? '#0F172A' : '#2563EB'} />
-              <input
-                type="date"
-                value={selectedDay}
-                onChange={(e) => handleDateChange(e.target.value)}
-                style={{
-                  border: 'none',
-                  backgroundColor: 'transparent',
-                  fontSize: '13px',
-                  fontWeight: '700',
-                  color: '#0F172A',
-                  outline: 'none',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                }}
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleNextDay}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#475569',
-                cursor: 'pointer',
-                padding: '4px',
-                display: 'flex',
-                borderRadius: '6px',
-              }}
-              title="Next Day"
-            >
-              <ChevronRight size={16} />
-            </button>
+    <div className="kpi daily-kpi-root">
+      {/* Header: which day, and how to move around */}
+      <div className="kpi-card kpi-head">
+        <div className="kpi-date-block">
+          <span className="kpi-date-icon"><CalendarDays size={22} /></span>
+          <div>
+            <h2>{isToday ? 'Today' : formattedDayTitle.split(',')[0]} · {new Date(selectedDay).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</h2>
+            <p><span className="kpi-live" title="Refreshes by itself every 12 seconds">Live</span>Daily showroom performance{staffFilter !== 'all' ? ` · ${staffFilter}` : ' · all sales executives'}</p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => handleDateChange(todayStr)}
-            style={{
-              backgroundColor: isToday ? (isToneDown ? '#0F172A' : '#2563EB') : '#FFFFFF',
-              color: isToday ? '#FFFFFF' : '#475569',
-              border: isToday ? '1px solid transparent' : '1px solid #CBD5E1',
-              borderRadius: isToneDown ? '6px' : '9px',
-              padding: '6px 12px',
-              fontSize: '12px',
-              fontWeight: '700',
-              cursor: 'pointer',
-            }}
-          >
-            Today
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSetYesterday}
-            style={{
-              backgroundColor: '#FFFFFF',
-              color: '#475569',
-              border: '1px solid #CBD5E1',
-              borderRadius: isToneDown ? '6px' : '9px',
-              padding: '6px 12px',
-              fontSize: '12px',
-              fontWeight: '700',
-              cursor: 'pointer',
-            }}
-          >
-            Yesterday
-          </button>
-
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              fontSize: '11.5px',
-              fontWeight: '700',
-              color: '#15803D',
-              backgroundColor: '#F0FDF4',
-              border: '1px solid #BBF7D0',
-              padding: '4px 9px',
-              borderRadius: '20px',
-            }}
-            title="Auto-syncs every 12 seconds"
-          >
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
-            Live
-          </span>
         </div>
-
-        {/* Right: Staff Filter, Export CSV & Refresh */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <select
-            className="form-select"
-            value={staffFilter}
-            onChange={(e) => setStaffFilter(e.target.value)}
-            style={{
-              minWidth: '175px',
-              height: '34px',
-              fontSize: '12.5px',
-              fontWeight: '700',
-              padding: '4px 10px',
-            }}
-            title="Filter performance by Sales Executive"
-          >
-            <option value="all">All Sales Executives</option>
-            {staffList.map((name, nameIdx) => (
-              <option key={`${name}-${nameIdx}`} value={name}>
-                {name}
-              </option>
-            ))}
+        <div className="kpi-controls">
+          <div className="kpi-stepper">
+            <button type="button" onClick={handlePrevDay} title="Previous day"><ChevronLeft size={16} /></button>
+            <input type="date" value={selectedDay} onChange={(e) => handleDateChange(e.target.value)} />
+            <button type="button" onClick={handleNextDay} title="Next day"><ChevronRight size={16} /></button>
+          </div>
+          <button type="button" className={`kpi-btn ${isToday ? 'is-on' : ''}`} onClick={() => handleDateChange(todayStr)}>Today</button>
+          <button type="button" className="kpi-btn" onClick={handleSetYesterday}>Yesterday</button>
+          <select className="kpi-select" value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)} title="Filter by sales executive">
+            <option value="all">All sales executives</option>
+            {staffList.map((name, i) => <option key={`${name}-${i}`} value={name}>{name}</option>)}
           </select>
-
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #CBD5E1',
-              borderRadius: isToneDown ? '6px' : '9px',
-              padding: '7px 12px',
-              fontSize: '12px',
-              fontWeight: '700',
-              color: '#334155',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-            title="Download Monthly Performance CSV"
-          >
-            <Download size={13} color="#475569" />
-            <span>Export CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => { fetchKpiData(); fetchDayPerformance(selectedDay); }}
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #CBD5E1',
-              borderRadius: isToneDown ? '6px' : '9px',
-              padding: '7px 12px',
-              cursor: 'pointer',
-              color: '#0F172A',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '12px',
-              fontWeight: '700',
-            }}
-            title="Force Refresh Data"
-          >
-            <RefreshCw size={13} className={loading || dayLoading ? 'spin' : ''} />
-            <span>Refresh</span>
-          </button>
+          <button type="button" className="kpi-btn" onClick={handleExportCSV} title="Download this month as CSV"><Download size={14} /> Export</button>
+          <button type="button" className="kpi-btn" onClick={() => { fetchKpiData(); fetchDayPerformance(selectedDay); }} title="Refresh now"><RefreshCw size={14} className={loading || dayLoading ? 'spin' : ''} /> Refresh</button>
         </div>
       </div>
 
@@ -567,536 +400,156 @@ export const DailyKpiView = () => {
         />
       ) : (
         <>
-          {/* 2. Consolidated 4 Primary KPI Cards (Clean & Uncluttered) */}
-          {(() => {
-            const avgDealSize = dayKpi.ordersCount > 0 ? Math.round(dayKpi.salesValue / dayKpi.ordersCount) : 0;
-            const walkinToQuotePct = dayKpi.walkins?.visits > 0
-              ? Math.round(((dayKpi.walkins?.quotes || 0) / dayKpi.walkins.visits) * 100)
-              : 0;
-            const quoteToClosePct = (dayKpi.walkins?.quotes || 0) > 0
-              ? Math.round(((dayKpi.ordersCount || 0) / dayKpi.walkins.quotes) * 100)
-              : 0;
-
-            return (
-              <div className="stat-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: isToneDown ? '10px' : '14px' }}>
-                {/* Footfall */}
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: isToneDown ? '8px' : '16px', border: '1px solid #E2E8F0', padding: '16px 18px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Showroom Footfall
-                    </span>
-                    <div style={{ width: '32px', height: '32px', borderRadius: '9px', backgroundColor: '#EFF6FF', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Users size={16} />
-                    </div>
-                  </div>
-                  <div style={{ fontSize: '24px', fontWeight: '900', color: '#0F172A', lineHeight: 1.15 }}>
-                    {dayKpi.walkins?.visits ?? 0}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#64748B', marginTop: '6px', fontWeight: '600' }}>
-                    Walk-in → Quote: <strong style={{ color: '#0F172A' }}>{walkinToQuotePct}%</strong>
-                  </div>
-                </div>
-
-                {/* Quotations */}
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: isToneDown ? '8px' : '16px', border: '1px solid #E2E8F0', padding: '16px 18px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Quotations Shared
-                    </span>
-                    <div style={{ width: '32px', height: '32px', borderRadius: '9px', backgroundColor: '#F5F3FF', color: '#7C3AED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Receipt size={16} />
-                    </div>
-                  </div>
-                  <div style={{ fontSize: '24px', fontWeight: '900', color: '#0F172A', lineHeight: 1.15 }}>
-                    {dayKpi.walkins?.quotes ?? 0}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#64748B', marginTop: '6px', fontWeight: '600' }}>
-                    Quote → Won: <strong style={{ color: '#0F172A' }}>{quoteToClosePct}%</strong>
-                  </div>
-                </div>
-
-                {/* Closed Revenue */}
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: isToneDown ? '8px' : '16px', border: '1px solid #BBF7D0', padding: '16px 18px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: '800', color: '#047857', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Closed Revenue
-                    </span>
-                    <div style={{ width: '32px', height: '32px', borderRadius: '9px', backgroundColor: '#ECFDF5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <IndianRupee size={16} />
-                    </div>
-                  </div>
-                  <div style={{ fontSize: '24px', fontWeight: '900', color: '#059669', lineHeight: 1.15 }}>
-                    ₹{(dayKpi.salesValue || 0).toLocaleString('en-IN')}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#475569', marginTop: '6px', fontWeight: '600' }}>
-                    {dayKpi.ordersCount || 0} won · Avg ₹{avgDealSize.toLocaleString('en-IN')}
-                  </div>
-                </div>
-
-                {/* Follow-ups */}
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: isToneDown ? '8px' : '16px', border: '1px solid #E2E8F0', padding: '16px 18px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Follow-ups & Floor
-                    </span>
-                    <div style={{ width: '32px', height: '32px', borderRadius: '9px', backgroundColor: '#FFFBEB', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <PhoneCall size={16} />
-                    </div>
-                  </div>
-                  <div style={{ fontSize: '24px', fontWeight: '900', color: '#0F172A', lineHeight: 1.15 }}>
-                    {dayKpi.followUpsCount || 0}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#64748B', marginTop: '6px', fontWeight: '600' }}>
-                    {todayStaffPerformance.length} staff active · {dayKpi.conversionRate || 0}% overall conv.
-                  </div>
-                </div>
+          {/* The day at a glance */}
+          <div className="kpi-section-title"><h3>The day at a glance</h3><span>{formattedDayTitle}</span></div>
+          <div className="kpi-day">
+            <div className="kpi-stats">
+              <div className="kpi-card kpi-stat" style={{ '--tone': '#2563EB' }}>
+                <div className="kpi-stat-top"><span className="kpi-stat-label">Showroom footfall</span><span className="kpi-stat-icon"><Users size={17} /></span></div>
+                <div className="kpi-stat-value">{visits}</div>
+                <div className="kpi-stat-note">Visitors who became quotes: <b>{walkinToQuotePct}%</b></div>
               </div>
-            );
-          })()}
-
-          {/* 3. Streamlined Monthly Trend Strip */}
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: isToneDown ? '8px' : '16px',
-              border: '1px solid #E2E8F0',
-              padding: isToneDown ? '14px' : '16px 20px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px',
-            }}
-          >
-            {/* Header Row */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <h2 style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
-                  Monthly Trend
-                </h2>
-
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    backgroundColor: '#F8FAFC',
-                    border: '1px solid #CBD5E1',
-                    borderRadius: '9px',
-                    padding: '2px 6px',
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => navigateMonth(-1)}
-                    style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer', padding: '4px', display: 'flex' }}
-                    title="Previous Month"
-                  >
-                    <ChevronLeft size={15} />
-                  </button>
-                  <span style={{ padding: '0 8px', fontSize: '12.5px', fontWeight: '800', color: '#0F172A', whiteSpace: 'nowrap' }}>
-                    {formattedMonthTitle}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => navigateMonth(1)}
-                    style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer', padding: '4px', display: 'flex' }}
-                    title="Next Month"
-                  >
-                    <ChevronRight size={15} />
-                  </button>
-                </div>
-
-                {selectedMonth !== todayStr.substring(0, 7) && (
-                  <button
-                    type="button"
-                    onClick={() => handleMonthChange(todayStr.substring(0, 7))}
-                    style={{
-                      backgroundColor: '#EFF6FF',
-                      border: '1px solid #BFDBFE',
-                      borderRadius: '8px',
-                      padding: '4px 10px',
-                      fontSize: '11.5px',
-                      fontWeight: '700',
-                      color: '#2563EB',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    This Month
-                  </button>
-                )}
+              <div className="kpi-card kpi-stat" style={{ '--tone': '#7C3AED' }}>
+                <div className="kpi-stat-top"><span className="kpi-stat-label">Quotations shared</span><span className="kpi-stat-icon"><Receipt size={17} /></span></div>
+                <div className="kpi-stat-value">{quotes}</div>
+                <div className="kpi-stat-note">Quotes that were won: <b>{quoteToClosePct}%</b></div>
               </div>
-
-              {/* Concise Monthly Summary Pills + Scroll Buttons */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', padding: '4px 10px', borderRadius: '8px' }}>
-                  Total: <strong style={{ color: '#059669' }}>₹{monthlyMetrics.totalRevenue.toLocaleString('en-IN')}</strong>
-                </span>
-                <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', padding: '4px 10px', borderRadius: '8px' }}>
-                  Won: <strong style={{ color: '#0F172A' }}>{monthlyMetrics.totalOrders}</strong>
-                </span>
-                {monthlyMetrics.bestDay && (
-                  <span style={{ fontSize: '12px', fontWeight: '700', color: '#475569', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', padding: '4px 10px', borderRadius: '8px' }}>
-                    Peak: <strong style={{ color: '#0F172A' }}>Day {monthlyMetrics.bestDay.dayNumber} (₹{Math.round(monthlyMetrics.bestDay.salesValue / 1000)}k)</strong>
-                  </span>
-                )}
-                <div style={{ display: 'inline-flex', gap: '4px' }}>
-                  <button
-                    type="button"
-                    onClick={() => scrollCalendar('left')}
-                    style={{ width: '28px', height: '28px', borderRadius: '7px', backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#334155' }}
-                    title="Scroll Days Left"
-                  >
-                    <ChevronLeft size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollCalendar('right')}
-                    style={{ width: '28px', height: '28px', borderRadius: '7px', backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#334155' }}
-                    title="Scroll Days Right"
-                  >
-                    <ChevronRight size={15} />
-                  </button>
-                </div>
+              <div className="kpi-card kpi-stat" style={{ '--tone': '#059669' }}>
+                <div className="kpi-stat-top"><span className="kpi-stat-label">Closed revenue</span><span className="kpi-stat-icon"><IndianRupee size={17} /></span></div>
+                <div className="kpi-stat-value" style={{ color: '#047857' }}>{money(dayKpi.salesValue)}</div>
+                <div className="kpi-stat-note"><b>{won}</b> won · average <b>{money(avgDealSize)}</b></div>
+              </div>
+              <div className="kpi-card kpi-stat" style={{ '--tone': '#D97706' }}>
+                <div className="kpi-stat-top"><span className="kpi-stat-label">Follow-ups done</span><span className="kpi-stat-icon"><PhoneCall size={17} /></span></div>
+                <div className="kpi-stat-value">{dayKpi.followUpsCount || 0}</div>
+                <div className="kpi-stat-note"><b>{todayStaffPerformance.length}</b> staff · <b>{dayKpi.conversionRate || 0}%</b> overall conversion</div>
               </div>
             </div>
 
-            {/* Clean Horizontal Days Ribbon */}
-            <div
-              ref={calendarScrollRef}
-              style={{
-                display: 'flex',
-                gap: '8px',
-                overflowX: 'auto',
-                padding: '4px 2px 8px',
-                scrollBehavior: 'smooth',
-                scrollbarWidth: 'thin',
-                scrollbarColor: '#cbd5e1 transparent',
-              }}
-            >
-              {dailyTrends.map((t) => {
-                const isSelected = t.date === selectedDay;
-                const isCurrentDay = t.date === todayStr;
-                const hasSales = Number(t.salesValue) > 0;
-
-                return (
-                  <button
-                    key={t.date}
-                    type="button"
-                    data-selected={isSelected ? 'true' : 'false'}
-                    onClick={() => handleDateChange(t.date)}
-                    style={{
-                      flex: '0 0 68px',
-                      minWidth: '68px',
-                      height: '82px',
-                      borderRadius: '11px',
-                      border: isSelected ? '2px solid #2563EB' : hasSales ? '1px solid #BBF7D0' : '1px solid #E2E8F0',
-                      backgroundColor: isSelected ? '#0F172A' : isCurrentDay ? '#EFF6FF' : '#FFFFFF',
-                      color: isSelected ? '#FFFFFF' : '#0F172A',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '8px 4px',
-                    }}
-                    title={`${t.date}: ₹${(t.salesValue || 0).toLocaleString('en-IN')} (${t.ordersCount || 0} won, ${t.visits || 0} visits)`}
-                  >
-                    <span style={{ fontSize: '9.5px', fontWeight: '700', color: isSelected ? '#94A3B8' : '#64748B', textTransform: 'uppercase' }}>
-                      {t.dayOfWeek}
-                    </span>
-                    <span style={{ fontSize: '16px', fontWeight: '900', color: isSelected ? '#FFFFFF' : '#0F172A', lineHeight: 1 }}>
-                      {t.dayNumber}
-                    </span>
-                    {hasSales ? (
-                      <span
-                        style={{
-                          fontSize: '9.5px',
-                          fontWeight: '800',
-                          color: isSelected ? '#34D399' : '#059669',
-                        }}
-                      >
-                        ₹{Math.round(t.salesValue / 1000)}k
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: '10px', color: isSelected ? '#64748B' : '#CBD5E1' }}>—</span>
-                    )}
-                  </button>
-                );
-              })}
+            <div className="kpi-card kpi-funnel">
+              <h4>Sales funnel</h4>
+              <div className="kpi-funnel-row" style={{ '--tone': '#2563EB' }}>
+                <div className="meta"><span>Walk-in visits</span><b>{visits}</b></div>
+                <div className="kpi-bar"><i style={{ width: `${(visits / funnelMax) * 100}%` }} /></div>
+              </div>
+              <div className="kpi-funnel-step">↓ <b>{walkinToQuotePct}%</b> were given a quote</div>
+              <div className="kpi-funnel-row" style={{ '--tone': '#7C3AED' }}>
+                <div className="meta"><span>Quotations given</span><b>{quotes}</b></div>
+                <div className="kpi-bar"><i style={{ width: `${(quotes / funnelMax) * 100}%` }} /></div>
+              </div>
+              <div className="kpi-funnel-step">↓ <b>{quoteToClosePct}%</b> were closed</div>
+              <div className="kpi-funnel-row" style={{ '--tone': '#059669' }}>
+                <div className="meta"><span>Orders won</span><b>{won}</b></div>
+                <div className="kpi-bar"><i style={{ width: `${(won / funnelMax) * 100}%` }} /></div>
+              </div>
             </div>
           </div>
 
-          {/* 4. Structured 2-Column Deep-Dive: Leaderboard & Transactions */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))',
-              gap: isToneDown ? '12px' : '16px',
-              alignItems: 'start',
-            }}
-          >
-            {/* Left: Sales Executive Performance */}
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: isToneDown ? '8px' : '16px',
-                border: '1px solid #E2E8F0',
-                padding: '18px 20px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', gap: '8px', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Award size={18} color="#D97706" />
-                  <h3 style={{ fontSize: '14.5px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
-                    Sales Executive Performance
-                  </h3>
+          {/* The month */}
+          <div className="kpi-section-title"><h3>This month</h3><span>Pick a day to see its details below</span></div>
+          <div className="kpi-card kpi-month">
+            <div className="kpi-month-top">
+              <div className="kpi-controls">
+                <div className="kpi-stepper">
+                  <button type="button" onClick={() => navigateMonth(-1)} title="Previous month"><ChevronLeft size={16} /></button>
+                  <span style={{ padding: '0 10px', fontSize: 13, fontWeight: 800 }}>{formattedMonthTitle}</span>
+                  <button type="button" onClick={() => navigateMonth(1)} title="Next month"><ChevronRight size={16} /></button>
                 </div>
-                <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748B' }}>
-                  {formattedDayTitle}
-                </span>
+                {selectedMonth !== todayStr.substring(0, 7) && <button type="button" className="kpi-btn" onClick={() => handleMonthChange(todayStr.substring(0, 7))}>This month</button>}
               </div>
-
-              {todayStaffPerformance.length === 0 ? (
-                <div style={{ padding: '32px 16px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
-                  No staff activity recorded for this date.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {todayStaffPerformance.map((s, idx) => (
-                    <div
-                      key={s.staffName}
-                      style={{
-                        backgroundColor: idx === 0 && s.salesValue > 0 ? '#F8FAFC' : '#FFFFFF',
-                        borderRadius: '10px',
-                        padding: '10px 14px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '10px',
-                        border: '1px solid #E2E8F0',
-                      }}
+            </div>
+            <div className="kpi-month-tiles">
+              <div className="kpi-tile"><span>Month revenue</span><b style={{ color: '#047857' }}>{money(monthlyMetrics.totalRevenue)}</b></div>
+              <div className="kpi-tile"><span>Orders won</span><b>{monthlyMetrics.totalOrders}</b></div>
+              <div className="kpi-tile"><span>Days with sales</span><b>{monthlyMetrics.activeDaysCount}</b></div>
+              <div className="kpi-tile"><span>Best day</span><b>{monthlyMetrics.bestDay ? `Day ${monthlyMetrics.bestDay.dayNumber} · ${money(monthlyMetrics.bestDay.salesValue)}` : '—'}</b></div>
+            </div>
+            <div className="kpi-ribbon-wrap">
+              <button type="button" className="kpi-round" onClick={() => scrollCalendar('left')} title="Earlier days"><ChevronLeft size={16} /></button>
+              <div className="kpi-ribbon" ref={calendarScrollRef}>
+                {dailyTrends.map((t) => {
+                  const sales = Number(t.salesValue) || 0;
+                  return (
+                    <button
+                      key={t.date}
+                      type="button"
+                      data-selected={t.date === selectedDay ? 'true' : 'false'}
+                      className={`kpi-day-tile ${t.date === selectedDay ? 'is-selected' : ''} ${t.date === todayStr ? 'is-today' : ''}`}
+                      onClick={() => handleDateChange(t.date)}
+                      title={`${t.date}: ${money(sales)} (${t.ordersCount || 0} won, ${t.visits || 0} visits)`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                        <span
-                          style={{
-                            width: '26px',
-                            height: '26px',
-                            borderRadius: '7px',
-                            backgroundColor: idx === 0 && s.salesValue > 0 ? '#FEF3C7' : '#F1F5F9',
-                            color: idx === 0 && s.salesValue > 0 ? '#B45309' : '#475569',
-                            fontWeight: '800',
-                            fontSize: '12px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {idx + 1}
-                        </span>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {s.staffName}
-                          </div>
-                          <div style={{ fontSize: '11.5px', color: '#64748B' }}>
-                            {s.visits} visits · {s.quotes} quotes · {s.ordersCount} won
-                          </div>
-                        </div>
-                      </div>
+                      <span className="dow">{t.dayOfWeek}</span>
+                      <span className="num">{t.dayNumber}</span>
+                      <span className="mini"><i style={{ width: `${(sales / bestMonthSales) * 100}%` }} /></span>
+                      <span className={`amt ${sales > 0 ? '' : 'none'}`}>{sales > 0 ? `₹${Math.round(sales / 1000)}k` : '—'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button type="button" className="kpi-round" onClick={() => scrollCalendar('right')} title="Later days"><ChevronRight size={16} /></button>
+            </div>
+          </div>
 
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: '14px', fontWeight: '900', color: s.salesValue > 0 ? '#059669' : '#0F172A' }}>
-                          ₹{(s.salesValue || 0).toLocaleString('en-IN')}
-                        </div>
-                        <div style={{ fontSize: '11px', fontWeight: '600', color: '#64748B' }}>
-                          {s.conversionRate}% conv.
-                        </div>
+          {/* Who and what */}
+          <div className="kpi-section-title"><h3>Team and transactions</h3><span>{formattedDayTitle}</span></div>
+          <div className="kpi-detail">
+            <div className="kpi-card">
+              <div className="kpi-panel-head"><h3><Award size={18} color="#D97706" /> Sales executive performance</h3></div>
+              {todayStaffPerformance.length === 0 ? (
+                <div className="kpi-empty"><b>No staff activity</b>Nothing was recorded for this date.</div>
+              ) : (
+                <ul className="kpi-staff">
+                  {todayStaffPerformance.map((s, idx) => (
+                    <li key={s.staffName}>
+                      <span className={`kpi-rank ${idx === 0 && s.salesValue > 0 ? 'gold' : ''}`}>{idx + 1}</span>
+                      <div className="who">
+                        <b>{s.staffName}</b>
+                        <small>{s.visits} visits · {s.quotes} quotes · {s.ordersCount} won</small>
+                        <div className="kpi-bar" style={{ '--tone': '#10B981' }}><i style={{ width: `${(s.salesValue / topStaffSales) * 100}%` }} /></div>
                       </div>
-                    </div>
+                      <div className="amt"><b style={{ color: s.salesValue > 0 ? '#047857' : undefined }}>{money(s.salesValue)}</b><small>{s.conversionRate}% conversion</small></div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </div>
 
-            {/* Right: Clean Showroom Transactions */}
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: isToneDown ? '8px' : '16px',
-                border: '1px solid #E2E8F0',
-                overflow: 'hidden',
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              {/* Header Bar */}
-              <div
-                style={{
-                  padding: '14px 18px',
-                  backgroundColor: '#F8FAFC',
-                  borderBottom: '1px solid #E2E8F0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '10px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Receipt size={17} color="#059669" />
-                  <h3 style={{ fontSize: '14.5px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
-                    Showroom Transactions
-                  </h3>
-                  <span style={{ fontSize: '11px', fontWeight: '800', backgroundColor: '#EFF6FF', color: '#2563EB', padding: '2px 7px', borderRadius: '6px' }}>
-                    {filteredDayCustomers.length}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  {totalDayBilled > 0 && (
-                    <span style={{ fontSize: '11.5px', fontWeight: '800', backgroundColor: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0', padding: '3px 9px', borderRadius: '7px' }}>
-                      Billed: ₹{totalDayBilled.toLocaleString('en-IN')}
-                    </span>
-                  )}
-
-                  <div style={{ display: 'inline-flex', backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '2px' }}>
-                    {[
-                      { id: 'all', label: `All (${dayCustomers.length})` },
-                      { id: 'confirmed', label: `Won (${closedCount})` },
-                      { id: 'quote', label: `Quotes (${quoteCount})` },
-                    ].map((tab) => {
-                      const active = txFilter === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setTxFilter(tab.id)}
-                          style={{
-                            background: active ? '#EFF6FF' : 'transparent',
-                            color: active ? '#1D4ED8' : '#64748B',
-                            fontWeight: active ? '800' : '600',
-                            border: 'none',
-                            borderRadius: '6px',
-                            padding: '4px 8px',
-                            fontSize: '11.5px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {tab.label}
-                        </button>
-                      );
-                    })}
+            <div className="kpi-card" style={{ overflow: 'hidden' }}>
+              <div className="kpi-panel-head">
+                <h3><Receipt size={18} color="#059669" /> Showroom transactions <span className="kpi-count">{filteredDayCustomers.length}</span></h3>
+                <div className="kpi-controls">
+                  {totalDayBilled > 0 && <span className="kpi-billed">Billed {money(totalDayBilled)}</span>}
+                  <div className="kpi-seg">
+                    {[{ id: 'all', label: `All ${dayCustomers.length}` }, { id: 'confirmed', label: `Won ${closedCount}` }, { id: 'quote', label: `Quotes ${quoteCount}` }].map((tab) => (
+                      <button key={tab.id} type="button" className={txFilter === tab.id ? 'is-on' : ''} onClick={() => setTxFilter(tab.id)}>{tab.label}</button>
+                    ))}
                   </div>
                 </div>
               </div>
-
-              {/* Clean Scannable Transactions List */}
               {dayCustomers.length === 0 ? (
-                <div style={{ padding: '42px 20px', textAlign: 'center', color: '#64748B' }}>
-                  <div style={{ fontSize: '14px', fontWeight: '700', color: '#0F172A' }}>
-                    No transactions recorded for this date
-                  </div>
-                  <p style={{ fontSize: '12px', color: '#64748B', maxWidth: '340px', margin: '4px auto 0' }}>
-                    Client visits, quotations, and billed orders logged for {formattedDayTitle} will appear here.
-                  </p>
-                </div>
+                <div className="kpi-empty"><b>No transactions on this date</b>Visits, quotations and billed orders for {formattedDayTitle} will appear here.</div>
               ) : filteredDayCustomers.length === 0 ? (
-                <div style={{ padding: '32px 20px', textAlign: 'center', color: '#64748B' }}>
-                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
-                    No matching "{txFilter === 'confirmed' ? 'Won' : 'Quotes'}" records.
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTxFilter('all')}
-                    style={{ marginTop: '6px', background: 'none', border: 'none', color: '#2563EB', fontSize: '12px', fontWeight: '700', cursor: 'pointer', textDecoration: 'underline' }}
-                  >
-                    Show All {dayCustomers.length}
-                  </button>
-                </div>
+                <div className="kpi-empty"><b>Nothing matches this filter</b><button type="button" onClick={() => setTxFilter('all')}>Show all {dayCustomers.length}</button></div>
               ) : (
-                <div style={{ maxHeight: '420px', overflowY: 'auto', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div className="kpi-tx">
                   {filteredDayCustomers.map((c) => {
                     const isClosed = c.status === 'Order Confirmed';
                     const isQuote = c.status === 'Quotation' || c.status === 'Negotiation';
+                    const tone = isClosed ? 'won' : isQuote ? 'quote' : '';
                     const val = Number(c.orderValue || c.quotationValue || 0);
-                    const initial = (c.customerName || c.name || 'C').charAt(0).toUpperCase();
-                    const metaParts = [
-                      c.salesperson || 'Showroom Staff',
-                      c.requirement || c.houseStage,
-                      c.approxQuantity ? `${c.approxQuantity} sq.ft` : null,
-                      c.customerType,
-                      c.phone,
-                    ].filter(Boolean);
-
+                    const meta = [c.salesperson || 'Showroom Staff', c.requirement || c.houseStage, c.approxQuantity ? `${c.approxQuantity} sq.ft` : null, c.customerType, c.phone].filter(Boolean).join(' · ');
                     return (
-                      <div
-                        key={c._id || c.customerId}
-                        style={{
-                          backgroundColor: '#FFFFFF',
-                          borderRadius: '10px',
-                          border: '1px solid #E2E8F0',
-                          borderLeft: `3.5px solid ${isClosed ? '#059669' : isQuote ? '#2563EB' : '#CBD5E1'}`,
-                          padding: '10px 14px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '4px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                            <div
-                              style={{
-                                width: '28px',
-                                height: '28px',
-                                borderRadius: '50%',
-                                backgroundColor: isClosed ? '#ECFDF5' : '#F1F5F9',
-                                color: isClosed ? '#059669' : '#334155',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '12px',
-                                fontWeight: '800',
-                                flexShrink: 0,
-                              }}
-                            >
-                              {initial}
-                            </div>
-                            <span style={{ fontSize: '13.5px', fontWeight: '800', color: '#0F172A' }}>
-                              {c.customerName || c.name || 'Unnamed Client'}
-                            </span>
-                            {c.customerId && (
-                              <span style={{ fontFamily: 'monospace', fontSize: '11px', color: '#64748B', backgroundColor: '#F1F5F9', padding: '1px 6px', borderRadius: '4px' }}>
-                                #{c.customerId}
-                              </span>
-                            )}
-                            <span
-                              style={{
-                                fontSize: '10.5px',
-                                fontWeight: '700',
-                                padding: '1.5px 7px',
-                                borderRadius: '6px',
-                                backgroundColor: isClosed ? '#ECFDF5' : isQuote ? '#EFF6FF' : '#F8FAFC',
-                                color: isClosed ? '#047857' : isQuote ? '#1D4ED8' : '#475569',
-                              }}
-                            >
-                              {c.status || 'Active'}
-                            </span>
+                      <div key={c._id || c.customerId} className={`kpi-tx-row ${tone}`}>
+                        <span className="kpi-avatar">{(c.customerName || c.name || 'C').charAt(0).toUpperCase()}</span>
+                        <div>
+                          <div className="kpi-tx-name">
+                            <b>{c.customerName || c.name || 'Unnamed client'}</b>
+                            {c.customerId && <span className="kpi-id">{c.customerId}</span>}
+                            <span className={`kpi-pill ${tone}`}>{c.status || 'Active'}</span>
                           </div>
-
-                          <span style={{ fontSize: '14.5px', fontWeight: '900', color: isClosed ? '#059669' : '#0F172A', flexShrink: 0 }}>
-                            ₹{val.toLocaleString('en-IN')}
-                          </span>
+                          <div className="kpi-tx-meta">{meta}</div>
                         </div>
-
-                        <div style={{ fontSize: '11.5px', color: '#64748B', paddingLeft: '36px', lineHeight: 1.4 }}>
-                          {metaParts.join(' · ')}
-                        </div>
+                        <span className="kpi-tx-amt">{money(val)}</span>
                       </div>
                     );
                   })}
