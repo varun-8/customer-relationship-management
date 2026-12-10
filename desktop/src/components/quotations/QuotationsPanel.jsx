@@ -1,4 +1,6 @@
 import { QuoteError } from './QuoteError';
+import { createPortal } from 'react-dom';
+import { useCustomer } from '../../context/CustomerContext';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, FileText } from 'lucide-react';
 import { api } from '../../services/api';
@@ -17,6 +19,41 @@ const FILTERS = [
 ];
 
 /** List of quotations. With a customer it shows that customer's quotes and can start a new one. */
+const asData = (c) => (c?.data instanceof Map ? Object.fromEntries(c.data) : (c?.data || {}));
+
+/** Pick who the quotation is for (used on the main Quotations page, where no customer is open yet). */
+const CustomerPicker = ({ onPick, onClose }) => {
+  const { customers } = useCustomer();
+  const [q, setQ] = useState('');
+  const list = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return (customers || []).filter((c) => {
+      const d = asData(c);
+      return !needle || `${d.customerName || ''} ${d.phone || ''} ${c.customerId || ''}`.toLowerCase().includes(needle);
+    }).slice(0, 40);
+  }, [customers, q]);
+  return createPortal(
+    <div className="cs-modal-backdrop" onClick={onClose} role="presentation">
+      <div className="cs-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <header><h3>Who is this quotation for?</h3><button type="button" className="qb-x" onClick={onClose} aria-label="Close">×</button></header>
+        <div className="cs-body">
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone or customer ID" style={{ padding: '10px 12px', border: '1px solid #CBD5E1', borderRadius: 10, fontSize: 14 }} />
+          {list.length === 0 ? <p className="qb-muted">{(customers || []).length === 0 ? 'No customers yet. Add a customer first from Customers & Leads.' : 'No customer matches that search.'}</p> : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 360, overflowY: 'auto' }}>
+              {list.map((c) => { const d = asData(c); return (
+                <button type="button" key={c._id || c.customerId} className="cs-secondary" style={{ justifyContent: 'space-between', textAlign: 'left' }} onClick={() => onPick(c)}>
+                  <span><b>{d.customerName || 'Unnamed'}</b></span><span className="qp-sub" style={{ margin: 0 }}>{[d.phone, c.customerId].filter(Boolean).join(' · ')}</span>
+                </button>
+              ); })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};
+
 export const QuotationsPanel = ({ customer = null }) => {
   const { user } = useAuth();
   const isOwner = user?.role === 'owner' || user?.role === 'admin';
@@ -24,7 +61,8 @@ export const QuotationsPanel = ({ customer = null }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState('all');
-  const [builder, setBuilder] = useState(null); // { quote?, seed? } | {}
+  const [builder, setBuilder] = useState(null); // { quote?, seed?, customer? } | {}
+  const [picking, setPicking] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -58,13 +96,13 @@ export const QuotationsPanel = ({ customer = null }) => {
             </button>
           ))}
         </div>
-        {customer && <button type="button" className="cs-primary" onClick={() => setBuilder({})}><Plus size={15} /> New quotation</button>}
+        <button type="button" className="cs-primary" onClick={() => (customer ? setBuilder({}) : setPicking(true))}><Plus size={15} /> New quotation</button>
       </div>
 
       <div className="qp-table-wrap">
         {error ? <QuoteError variant="block" error={error} action="load the quotations" onRetry={load} /> : loading ? <div className="qp-empty">Loading…</div> : shown.length === 0 ? (
           <div className="qp-empty"><FileText size={22} /><b>{rows.length === 0 ? 'No quotations yet' : 'Nothing matches this filter'}</b>
-            {rows.length === 0 && (customer ? 'Create the first quotation for this customer.' : 'Open a customer and choose “Quotation” to create one.')}
+            {rows.length === 0 && (customer ? 'Create the first quotation for this customer.' : 'Press New quotation and choose a customer.')}
           </div>
         ) : (
           <table className="qp-table">
@@ -89,9 +127,10 @@ export const QuotationsPanel = ({ customer = null }) => {
         )}
       </div>
 
+      {picking && <CustomerPicker onClose={() => setPicking(false)} onPick={(c) => { setPicking(false); setBuilder({ customer: c }); }} />}
       {builder && (
         <QuotationBuilderModal
-          customer={customer}
+          customer={customer || builder.customer}
           quote={builder.quote}
           seed={builder.seed}
           onClose={() => { setBuilder(null); load(); }}

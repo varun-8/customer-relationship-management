@@ -17,6 +17,7 @@ import { api } from './services/api';
 import { getEffectiveAllowedMenus, canUserAccessTab } from './constants/menuPermissions';
 
 // Code-split heavy views so they are only parsed/loaded when first opened (lower RAM + faster startup)
+const QuotationsPanel = lazy(() => import('./components/quotations/QuotationsPanel').then((m) => ({ default: m.QuotationsPanel })));
 const SettingsView = lazy(() => import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView })));
 const SequenceConfigModal = lazy(() => import('./components/settings/SequenceConfigModal').then((m) => ({ default: m.SequenceConfigModal })));
 const FormVersionHistoryModal = lazy(() => import('./components/settings/FormVersionHistoryModal').then((m) => ({ default: m.FormVersionHistoryModal })));
@@ -269,6 +270,8 @@ const MainAppContent = () => {
         return { title: 'Executive Dashboard', subtitle: 'Real-time sales revenue, conversion funnel, and team performance metrics' };
       case 'customers':
         return { title: 'Customer CRM & Leads', subtitle: 'Search, filter, and manage showroom customer profiles' };
+      case 'quotations':
+        return { title: 'Quotations', subtitle: 'Itemized quotes with area and wastage, discount approval, PDF and WhatsApp' };
       case 'reports':
         return { title: 'Reports & Export Center', subtitle: 'Generate, filter, preview, and export executive PDF reports' };
       case 'kpi':
@@ -418,6 +421,7 @@ const MainAppContent = () => {
                     />
                   )}
 
+                  {activeTab === 'quotations' && canAccess('quotations') && <QuotationsPanel />}
                   {activeTab === 'reports' && canAccess('reports') && <ReportsView />}
                   {activeTab === 'kpi' && canAccess('kpi') && <DailyKpiView />}
                   {activeTab === 'followups' && canAccess('followups') && (

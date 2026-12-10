@@ -15,6 +15,7 @@ import {
   QrCode,
   FileText,
   Handshake,
+  Receipt,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useBranding } from '../../context/BrandingContext';
@@ -58,6 +59,12 @@ export const Sidebar = ({
           icon: Users,
           badge: totalCustomers > 0 ? totalCustomers : null,
           badgeColor: isToneDown ? '#000000' : '#2563EB',
+        },
+        {
+          id: 'quotations',
+          label: 'Quotations',
+          shortLabel: 'Quotes',
+          icon: Receipt,
         },
         {
           id: 'reports',

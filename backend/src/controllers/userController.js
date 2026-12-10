@@ -14,6 +14,7 @@ const PUBLISHED_PASSWORD_MESSAGE = 'That password is built into the app and publ
 const VALID_MENU_IDS = new Set([
   'dashboard',
   'customers',
+  'quotations',
   'reports',
   'kpi',
   'followups',

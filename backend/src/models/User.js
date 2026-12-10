@@ -39,7 +39,7 @@ const userSchema = new mongoose.Schema({
   },
   allowedMenus: {
     type: [String],
-    default: ['customers', 'followups', 'mobile-pairing', 'lost'],
+    default: ['customers', 'quotations', 'followups', 'mobile-pairing', 'lost'],
   },
   createdAt: {
     type: Date,

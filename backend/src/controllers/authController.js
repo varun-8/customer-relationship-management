@@ -4,7 +4,7 @@ const { getJwtSecret, isPublishedPassword } = require('../utils/secrets');
 const { escapeRegex } = require('../utils/text');
 const limiter = require('../utils/loginLimiter');
 
-const DEFAULT_MENUS = ['customers', 'followups', 'mobile-pairing', 'lost'];
+const DEFAULT_MENUS = ['customers', 'quotations', 'followups', 'mobile-pairing', 'lost'];
 
 // pv ties the token to the current password: changing the password signs every device out
 const generateToken = (user) =>
