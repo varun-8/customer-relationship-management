@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Modal, View, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Linking, Platform } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, TextInput } from '../../ui/Text';
 import { Button } from '../../ui/Button';
 import { CloseButton } from '../../ui/IconButton';
@@ -17,7 +18,7 @@ const STATUS_LOOK = {
 
 // Plain-words version of whatever the server or the network said
 const explain = (message = '', action = 'do that') => {
-  if (/server error|network|failed to fetch|abort|timed out|connection/i.test(message)) {
+  if (/server error|network|failed to fetch|abort|timed out|connection|can't reach|cannot reach/i.test(message)) {
     return { icon: 'cloud-offline-outline', title: 'Cannot reach the CRM', text: `Check that the phone is on the showroom Wi-Fi and the desktop CRM is running, then try to ${action} again.`, retry: true, warn: true };
   }
   return { icon: 'alert-circle-outline', title: `Could not ${action}`, text: message || 'Something went wrong. Please try again.', retry: false };
@@ -53,12 +54,13 @@ const newLine = (item, cat, settings) => ({
   coveragePerUnit: item.coveragePerUnit || 0,
   wastagePct: String(cat.areaBased ? (cat.defaultWastagePct ?? settings.defaultWastagePct ?? 0) : 0),
   area: '',
-  qty: '1',
+  qty: cat.areaBased ? '0' : '1',
   discountPct: '',
   taxPct: String(item.taxPct ?? settings.defaultTaxPct ?? 0),
 });
 
 export function MobileQuotationModal({ visible, customer, onClose }) {
+  const insets = useSafeAreaInsets();
   const data = customer?.data instanceof Map ? Object.fromEntries(customer.data) : (customer?.data || {});
   const phone = data.mobilePhone || data.phone || '';
   const [loading, setLoading] = useState(true);
@@ -97,6 +99,14 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
   const shownItems = catalog.items.filter((i) => i.category === activeCat && (!search.trim() || `${i.name} ${i.size}`.toLowerCase().includes(search.trim().toLowerCase())));
   const totals = useMemo(() => computeTotals(lines, discountType, discountValue), [lines, discountType, discountValue]);
   const approvalNeeded = catalog.settings?.requireApproval && totals.discountPct > (catalog.settings?.approvalThresholdPct ?? 100);
+
+  // Tapping a product again adds one more of it instead of a duplicate line (area-based products just stay as they are)
+  const addItem = (it) => setLines((p) => {
+    const at = p.findIndex((l) => l.item === it._id);
+    if (at === -1) return [...p, newLine(it, catById.get(it.category), catalog.settings)];
+    if (p[at].areaBased) return p;
+    return p.map((l, k) => (k === at ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l));
+  });
 
   const setLine = (i, patch) => setLines((p) => p.map((l, k) => (k === i ? { ...l, ...patch } : l)));
 
@@ -147,24 +157,30 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
     Linking.openURL(url).catch(() => setActionError({ message: 'No browser could open the quotation link.', action: 'open the PDF' }));
   };
 
-  const canSave = lines.length > 0 && lines.every((l) => lineQty(l) > 0 && Number(l.rate) >= 0);
+  const canSave = lines.length > 0 && lines.every((l) => (l.areaBased ? Number(l.area) > 0 : lineQty(l) > 0) && Number(l.rate) >= 0);
 
   const renderList = () => (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
       <ErrorPanel error={actionError.message} action={actionError.action} onRetry={load} onDismiss={() => setActionError({ message: '', action: '' })} />
       <Button title="New quotation" icon="add" onPress={() => { setMode('build'); setSaved(null); setLines([]); }} fullWidth disabled={catalog.categories.length === 0} />
       {catalog.categories.length === 0 && <Text style={s.muted}>No product categories yet. The owner can set them up in the desktop Settings → Catalog & Quotes.</Text>}
-      {quotes.length === 0 && catalog.categories.length > 0 && <Text style={s.muted}>No quotations for this customer yet.</Text>}
+      {quotes.length === 0 && catalog.categories.length > 0 && (
+        <View style={s.empty}>
+          <View style={s.emptyIcon}><Ionicons name="document-text-outline" size={26} color="#2563EB" /></View>
+          <Text style={s.emptyTitle}>No quotations yet</Text>
+          <Text style={s.emptyText}>Pick products from your catalog, set area and wastage, and send a branded quote to {customer?.data?.customerName || data.customerName || 'the customer'} on WhatsApp.</Text>
+        </View>
+      )}
       {quotes.map((q) => {
         const look = STATUS_LOOK[q.status] || STATUS_LOOK.draft;
         return (
-          <View key={q._id} style={s.card}>
+          <View key={q._id} style={[s.card, { borderLeftWidth: 4, borderLeftColor: look.fg }]}>
             <View style={s.row}>
               <Text style={s.cardTitle}>{q.number}</Text>
               <View style={[s.pill, { backgroundColor: look.bg }]}><Text style={[s.pillText, { color: look.fg }]}>{look.label}</Text></View>
             </View>
             <Text style={s.total}>{inr(q.total, sym)}</Text>
-            <Text style={s.muted}>{q.lines?.length || 0} item(s){q.validUntil ? ` · valid until ${dmy(q.validUntil)}` : ''}</Text>
+            <Text style={s.muted}>{dmy(String(q.createdAt || '').slice(0, 10))} · {q.lines?.length || 0} item(s){q.validUntil ? ` · valid until ${dmy(q.validUntil)}` : ''}</Text>
             {q.approval?.status === 'pending' && <Text style={[s.muted, { color: '#B45309' }]}>Waiting for owner approval</Text>}
             {q.approval?.status === 'rejected' && <Text style={[s.muted, { color: '#B91C1C' }]}>Discount not approved</Text>}
             <View style={[s.row, { marginTop: 8, gap: 8 }]}>
@@ -205,12 +221,12 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
           <View style={{ gap: 6 }}>
             {shownItems.length === 0 && <Text style={s.muted}>No items in this category.</Text>}
             {shownItems.slice(0, 40).map((it) => (
-              <TouchableOpacity key={it._id} style={s.itemRow} onPress={() => setLines((p) => [...p, newLine(it, catById.get(it.category), catalog.settings)])}>
+              <TouchableOpacity key={it._id} style={s.itemRow} onPress={() => addItem(it)}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.itemName}>{it.name}</Text>
                   <Text style={s.muted}>{[it.size, `${inr(it.price, sym)} / ${it.unit || catById.get(it.category)?.unit || 'nos'}`].filter(Boolean).join(' · ')}</Text>
                 </View>
-                <Ionicons name="add-circle" size={26} color="#2563EB" />
+                {lines.some((l) => l.item === it._id) ? <Ionicons name="checkmark-circle" size={26} color="#16A34A" /> : <Ionicons name="add-circle" size={26} color="#2563EB" />}
               </TouchableOpacity>
             ))}
           </View>
@@ -253,8 +269,8 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
               {approvalNeeded && <Text style={[s.muted, { color: '#B45309', marginTop: 6 }]}>This discount needs the owner's approval before it can be sent.</Text>}
             </View>
           )}
-          {lines.length > 0 && !canSave && <Text style={[s.muted, { color: '#B45309' }]}>Every line needs an area or quantity above 0 and a price.</Text>}
-          <Button title={busy ? 'Saving…' : 'Save quotation'} icon="save-outline" onPress={save} disabled={!canSave || busy} fullWidth />
+          {lines.length > 0 && !canSave && <Text style={[s.muted, { color: '#B45309' }]}>Enter the area for each area-based product and a quantity above 0 for the others.</Text>}
+          {lines.length === 0 && <Text style={s.hint}>Tap the + on a product to add it to this quotation.</Text>}
         </>
       )}
     </ScrollView>
@@ -262,7 +278,7 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={s.root}>
+      <View style={[s.root, { paddingTop: Math.max(insets.top, 16) }]}>
         <View style={s.header}>
           <View style={{ flex: 1 }}>
             <Text style={s.title}>{mode === 'build' ? 'New quotation' : 'Quotations'}</Text>
@@ -274,6 +290,15 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
         {loading ? <ActivityIndicator style={{ marginTop: 40 }} color="#2563EB" />
           : error ? <View style={{ padding: 16 }}><ErrorPanel big error={error} action="load the product catalog" onRetry={load} /></View>
           : mode === 'build' ? renderBuild() : renderList()}
+        {!loading && !error && mode === 'build' && !saved && (
+          <View style={[s.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.footLabel}>{lines.length === 0 ? 'No items yet' : `${lines.length} item${lines.length === 1 ? '' : 's'}`}</Text>
+              <Text style={s.footTotal}>{inr(totals.total, sym)}</Text>
+            </View>
+            <Button title={busy ? 'Saving…' : 'Save quotation'} icon="save-outline" onPress={save} disabled={!canSave || busy} />
+          </View>
+        )}
       </View>
     </Modal>
   );
@@ -310,5 +335,13 @@ const s = StyleSheet.create({
   fieldLabel: { fontSize: 11, fontWeight: '700', color: '#64748B', marginBottom: 3 },
   itemRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', padding: 12 },
   itemName: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+  empty: { alignItems: 'center', backgroundColor: '#FFF', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', paddingVertical: 28, paddingHorizontal: 22, gap: 6 },
+  emptyIcon: { width: 54, height: 54, borderRadius: 16, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  emptyTitle: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
+  emptyText: { fontSize: 12.5, lineHeight: 19, color: '#64748B', textAlign: 'center' },
+  hint: { fontSize: 12.5, color: '#64748B', textAlign: 'center', paddingVertical: 14 },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 12, backgroundColor: '#FFF', borderTopWidth: 1, borderTopColor: '#E2E8F0' },
+  footLabel: { fontSize: 11.5, fontWeight: '600', color: '#64748B' },
+  footTotal: { fontSize: 20, fontWeight: '800', color: '#0F172A', letterSpacing: -0.4 },
   toggle: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: '#CBD5E1', marginTop: 14 },
 });
