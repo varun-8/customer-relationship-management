@@ -1080,6 +1080,21 @@ export const ReportsView = () => {
         </div>
       </div>
 
+      {/* Summary tiles for the report on screen */}
+      {(() => {
+        const active = REPORT_TYPES.find((r) => r.id === activeReportId);
+        const periodLabel = datePreset === 'all' ? 'All time' : datePreset.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+        const foot = reportConfig.footRow;
+        const total = foot ? [...foot].reverse().find((c) => c !== '' && c != null && c !== '-') : null;
+        return (
+          <div className="rpt-tiles">
+            <div className="rpt-tile" style={{ '--accent': active?.color || '#2563EB' }}><span>Report</span><b>{active?.shortLabel}</b></div>
+            <div className="rpt-tile"><span>Period</span><b>{periodLabel}</b></div>
+            {total != null && <div className="rpt-tile rpt-tile-total"><span>Total</span><b>{loading ? '…' : String(total)}</b></div>}
+          </div>
+        );
+      })()}
+
       {/* 3. Compact Export Action Bar */}
       <div className="reports-action-bar">
         <div className="action-bar-left">
