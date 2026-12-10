@@ -1,0 +1,277 @@
+const jwt = require('jsonwebtoken');
+const Quotation = require('../models/Quotation');
+const Customer = require('../models/Customer');
+const SystemSetting = require('../models/SystemSetting');
+const Branding = require('../models/Branding');
+const { generateNextId } = require('../utils/idGenerator');
+const { getJwtSecret } = require('../utils/secrets');
+const { toDateString } = require('../utils/date');
+const { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, computeQuotation } = require('../utils/quotation');
+const { renderQuotationHtml } = require('../utils/quotationHtml');
+
+const fail = (res, message, code = 400) => res.status(code).json({ success: false, message });
+const isPrivileged = (u) => u && (u.role === 'owner' || u.role === 'admin');
+const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const asData = (c) => (c?.data instanceof Map ? Object.fromEntries(c.data) : (c?.data || {}));
+const EARLY_STAGES = ['New Lead', 'Newly Contacted', 'Follow-up', 'Requirement Collected'];
+
+const canSee = (user, q) => isPrivileged(user) || String(q.createdBy?.userId || '') === String(user._id);
+
+const addDays = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return toDateString(d);
+};
+
+/** Does this quote need the owner to approve the discount? */
+const approvalFor = (settings, totals, user, previous) => {
+  const needs = settings.requireApproval && totals.discountPct > Number(settings.approvalThresholdPct || 0);
+  if (!needs) return { status: 'not_required', requestedBy: '', decidedBy: '', note: '' };
+  if (isPrivileged(user)) return { status: 'approved', requestedBy: user.name || '', decidedBy: user.name || '', decidedAt: new Date(), note: 'Approved by owner' };
+  // an unchanged, already approved discount stays approved
+  if (previous?.approval?.status === 'approved' && previous.discountTotal >= totals.discountTotal) return previous.approval.toObject ? previous.approval.toObject() : previous.approval;
+  return { status: 'pending', requestedBy: user.name || '', decidedBy: '', note: '' };
+};
+
+// ---------- settings ----------
+exports.getQuotationSettings = async (req, res) => {
+  try {
+    res.json({ success: true, data: await getSettings() });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+exports.updateQuotationSettings = async (req, res) => {
+  try {
+    const b = req.body || {};
+    const next = {};
+    const text = (key, max) => { if (b[key] !== undefined) { if (typeof b[key] !== 'string' || b[key].length > max) return `${key} is too long.`; next[key] = b[key].trim(); } return null; };
+    const pct = (key) => { if (b[key] !== undefined) { const v = Number(b[key]); if (!Number.isFinite(v) || v < 0 || v > 100) return `${key} must be between 0 and 100.`; next[key] = v; } return null; };
+    const errors = [text('prefix', 10), text('currencySymbol', 4), text('taxLabel', 20), text('terms', 2000), text('footerNote', 300), pct('defaultTaxPct'), pct('approvalThresholdPct'), pct('defaultWastagePct')].filter(Boolean);
+    if (errors.length) return fail(res, errors[0]);
+    if (b.prefix !== undefined && !/^[A-Za-z0-9-]{0,10}$/.test(next.prefix)) return fail(res, 'The quotation prefix can use letters, numbers and dashes only.');
+    if (b.validityDays !== undefined) {
+      const v = Number(b.validityDays);
+      if (!Number.isInteger(v) || v < 1 || v > 365) return fail(res, 'Validity must be a whole number of days from 1 to 365.');
+      next.validityDays = v;
+    }
+    if (b.requireApproval !== undefined) next.requireApproval = Boolean(b.requireApproval);
+    const merged = { ...(await getSettings()), ...next };
+    await SystemSetting.updateOne({ key: SETTINGS_KEY }, { $set: { value: merged } }, { upsert: true });
+    res.json({ success: true, data: merged });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+// ---------- list / read ----------
+exports.listQuotations = async (req, res) => {
+  try {
+    const { status, approval, customerRef, customerId, search } = req.query;
+    const query = {};
+    if (!isPrivileged(req.user)) query['createdBy.userId'] = req.user._id;
+    if (typeof status === 'string' && ['draft', 'sent', 'accepted', 'declined'].includes(status)) query.status = status;
+    if (typeof approval === 'string' && ['pending', 'approved', 'rejected', 'not_required'].includes(approval)) query['approval.status'] = approval;
+    if (typeof customerRef === 'string' && /^[0-9a-fA-F]{24}$/.test(customerRef)) query.customerRef = customerRef;
+    if (typeof customerId === 'string' && customerId.trim()) query.customerId = customerId.trim().slice(0, 40);
+    if (typeof search === 'string' && search.trim()) {
+      const rx = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 60), 'i');
+      query.$or = [{ customerName: rx }, { number: rx }, { phone: rx }];
+    }
+    const rows = await Quotation.find(query).sort({ createdAt: -1 }).limit(300).lean();
+    res.json({ success: true, data: rows });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+exports.getQuotation = async (req, res) => {
+  try {
+    const q = await Quotation.findById(req.params.id).lean();
+    if (!q || !canSee(req.user, q)) return fail(res, 'Quotation not found', 404);
+    res.json({ success: true, data: q });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+// ---------- create / update ----------
+const resolveCustomer = async (body) => {
+  let customer = null;
+  if (typeof body.customerRef === 'string' && /^[0-9a-fA-F]{24}$/.test(body.customerRef)) customer = await Customer.findById(body.customerRef);
+  if (!customer && typeof body.customerId === 'string' && body.customerId.trim()) customer = await Customer.findOne({ customerId: body.customerId.trim() });
+  return customer;
+};
+
+exports.createQuotation = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const settings = await getSettings();
+    const calc = computeQuotation(body.lines, { discountType: body.discountType === 'amount' ? 'amount' : 'percent', discountValue: body.discountValue });
+    if (calc.error) return fail(res, calc.error);
+
+    const customer = await resolveCustomer(body);
+    const d = customer ? asData(customer) : {};
+    const customerName = clean(d.customerName || body.customerName, 120);
+    if (!customerName) return fail(res, 'Choose the customer for this quotation.');
+
+    const seq = await generateNextId('quotation_no');
+    const number = `${settings.prefix || ''}${String(seq.number).padStart(5, '0')}`;
+    const validUntil = typeof body.validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.validUntil) ? body.validUntil : addDays(settings.validityDays);
+
+    const doc = new Quotation({
+      number,
+      customerRef: customer?._id,
+      customerId: customer?.customerId || clean(body.customerId, 40),
+      customerName,
+      phone: clean(d.phone || body.phone, 30),
+      siteLocation: clean(d.location || body.siteLocation, 160),
+      salesperson: clean(d.salesperson, 80) || req.user.name || '',
+      lines: calc.lines,
+      discountType: body.discountType === 'amount' ? 'amount' : 'percent',
+      discountValue: Math.max(Number(body.discountValue) || 0, 0),
+      ...calc.totals,
+      validUntil,
+      notes: clean(body.notes, 1000),
+      terms: typeof body.terms === 'string' ? clean(body.terms, 2000) : settings.terms,
+      createdBy: { userId: req.user._id, name: req.user.name || 'Staff', role: req.user.role || 'employee' },
+    });
+    doc.approval = approvalFor(settings, calc.totals, req.user, null);
+    await doc.save();
+    res.status(201).json({ success: true, data: doc });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+exports.updateQuotation = async (req, res) => {
+  try {
+    const q = await Quotation.findById(req.params.id);
+    if (!q || !canSee(req.user, q)) return fail(res, 'Quotation not found', 404);
+    if (q.status !== 'draft') return fail(res, 'Only a draft quotation can be edited. Duplicate it to make changes.', 409);
+    const body = req.body || {};
+    const settings = await getSettings();
+    const calc = computeQuotation(body.lines ?? q.lines.map((l) => l.toObject()), {
+      discountType: (body.discountType ?? q.discountType) === 'amount' ? 'amount' : 'percent',
+      discountValue: body.discountValue ?? q.discountValue,
+    });
+    if (calc.error) return fail(res, calc.error);
+
+    q.lines = calc.lines;
+    q.discountType = (body.discountType ?? q.discountType) === 'amount' ? 'amount' : 'percent';
+    q.discountValue = Math.max(Number(body.discountValue ?? q.discountValue) || 0, 0);
+    Object.assign(q, calc.totals);
+    if (body.notes !== undefined) q.notes = clean(body.notes, 1000);
+    if (body.terms !== undefined) q.terms = clean(body.terms, 2000);
+    if (typeof body.validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.validUntil)) q.validUntil = body.validUntil;
+    q.approval = approvalFor(settings, calc.totals, req.user, q);
+    await q.save();
+    res.json({ success: true, data: q });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+exports.deleteQuotation = async (req, res) => {
+  try {
+    const q = await Quotation.findById(req.params.id);
+    if (!q || !canSee(req.user, q)) return fail(res, 'Quotation not found', 404);
+    if (!isPrivileged(req.user) && q.status !== 'draft') return fail(res, 'Only a draft quotation can be deleted.', 403);
+    await q.deleteOne();
+    res.json({ success: true });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+// ---------- approval + status ----------
+exports.decideApproval = async (req, res) => {
+  try {
+    const decision = req.body?.decision;
+    if (!['approved', 'rejected'].includes(decision)) return fail(res, 'Choose approve or reject.');
+    const q = await Quotation.findById(req.params.id);
+    if (!q) return fail(res, 'Quotation not found', 404);
+    if (q.approval.status !== 'pending') return fail(res, 'This quotation is not waiting for approval.', 409);
+    q.approval.status = decision;
+    q.approval.decidedBy = req.user.name || '';
+    q.approval.decidedAt = new Date();
+    q.approval.note = clean(req.body?.note, 300);
+    await q.save();
+    res.json({ success: true, data: q });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+/** The customer's record shows the quotation amount, and an early-stage lead moves to the Quotation stage. */
+const syncCustomer = async (q) => {
+  if (!q.customerRef) return;
+  try {
+    const c = await Customer.findById(q.customerRef);
+    if (!c) return;
+    const d = asData(c);
+    d.quotationValue = q.total;
+    d.quotationNumber = q.number;
+    const stage = d.status || c.status;
+    if (EARLY_STAGES.includes(stage)) { d.status = 'Quotation'; c.status = 'Quotation'; }
+    c.data = d;
+    c.markModified('data');
+    await c.save();
+  } catch (err) {
+    console.warn('Could not update the customer from a quotation:', err.message);
+  }
+};
+
+exports.setStatus = async (req, res) => {
+  try {
+    const next = req.body?.status;
+    if (!['draft', 'sent', 'accepted', 'declined'].includes(next)) return fail(res, 'Unknown status.');
+    const q = await Quotation.findById(req.params.id);
+    if (!q || !canSee(req.user, q)) return fail(res, 'Quotation not found', 404);
+    if (next === 'sent' || next === 'accepted') {
+      if (q.approval.status === 'pending') return fail(res, 'The discount on this quotation is waiting for the owner to approve it.', 409);
+      if (q.approval.status === 'rejected') return fail(res, 'The owner did not approve this discount. Reduce the discount and save again.', 409);
+    }
+    if (next === 'draft' && q.status !== 'draft') return fail(res, 'A quotation that was sent cannot go back to draft. Duplicate it instead.', 409);
+    q.status = next;
+    if (next === 'sent' && !q.sentAt) q.sentAt = new Date();
+    await q.save();
+    if (next === 'sent' || next === 'accepted') await syncCustomer(q);
+    res.json({ success: true, data: q });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+// ---------- printable page (opened from the phone or shared as a link) ----------
+exports.getPrintLink = async (req, res) => {
+  try {
+    const q = await Quotation.findById(req.params.id).lean();
+    if (!q || !canSee(req.user, q)) return fail(res, 'Quotation not found', 404);
+    const token = jwt.sign({ q: String(q._id), p: 'qprint' }, getJwtSecret(), { algorithm: 'HS256', expiresIn: '14d' });
+    res.json({ success: true, data: { path: `/api/quotations/public/${q._id}/print?t=${encodeURIComponent(token)}` } });
+  } catch (e) {
+    fail(res, e.message, 500);
+  }
+};
+
+exports.printPage = async (req, res) => {
+  try {
+    let ok = false;
+    try {
+      const decoded = jwt.verify(String(req.query.t || ''), getJwtSecret(), { algorithms: ['HS256'] });
+      ok = decoded.p === 'qprint' && decoded.q === req.params.id;
+    } catch (e) { ok = false; }
+    if (!ok) return res.status(403).type('text/plain').send('This quotation link has expired. Ask for a new one.');
+    const q = await Quotation.findById(req.params.id).lean();
+    if (!q) return res.status(404).type('text/plain').send('Quotation not found.');
+    const [branding, settings] = await Promise.all([Branding.findOne().lean(), getSettings()]);
+    res.set('Cache-Control', 'no-store');
+    res.type('html').send(renderQuotationHtml(q, branding || {}, settings));
+  } catch (e) {
+    res.status(500).type('text/plain').send('Could not open the quotation.');
+  }
+};
+
+exports.DEFAULT_SETTINGS = DEFAULT_SETTINGS;

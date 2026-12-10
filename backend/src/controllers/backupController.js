@@ -18,6 +18,10 @@ const Referrer = require('../models/Referrer');
 const Commission = require('../models/Commission');
 const Payout = require('../models/Payout');
 const SystemSetting = require('../models/SystemSetting');
+const CatalogCategory = require('../models/CatalogCategory');
+const CatalogItem = require('../models/CatalogItem');
+const Quotation = require('../models/Quotation');
+const { SETTINGS_KEY: QUOTATION_SETTINGS_KEY } = require('../utils/quotation');
 const { SETTINGS_KEY: COMMISSION_SETTINGS_KEY } = require('../utils/commission');
 
 // Default Backup Directory (Configurable by User)
@@ -101,7 +105,7 @@ const enforceRetentionPolicy = (targetDir, maxRetained = MAX_BACKUPS_RETAINED) =
 
 /** Everything needed to rebuild the CRM. Passwords are deliberately left out of backup files. */
 const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())) => {
-  const [rawCustomers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, users, salesTargets, referrers, commissions, payouts, commissionSetting] = await Promise.all([
+  const [rawCustomers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, users, salesTargets, referrers, commissions, payouts, commissionSetting, catalogCategories, catalogItems, quotations, quotationSetting] = await Promise.all([
     Customer.find({}).lean(),
     LostSale.find({}).lean(),
     DailyKPI.find({}).lean(),
@@ -114,6 +118,10 @@ const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())
     Commission.find({}).lean(),
     Payout.find({}).lean(),
     SystemSetting.findOne({ key: COMMISSION_SETTINGS_KEY }).lean(),
+    CatalogCategory.find({}).lean(),
+    CatalogItem.find({}).lean(),
+    Quotation.find({}).lean(),
+    SystemSetting.findOne({ key: QUOTATION_SETTINGS_KEY }).lean(),
   ]);
 
   const customers = rawCustomers.map((c) => ({ ...c, data: c.data instanceof Map ? Object.fromEntries(c.data) : c.data || {} }));
@@ -134,8 +142,11 @@ const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())
       referrers: referrers.length,
       commissions: commissions.length,
       payouts: payouts.length,
+      catalogCategories: catalogCategories.length,
+      catalogItems: catalogItems.length,
+      quotations: quotations.length,
     },
-    data: { customers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, salesTargets, users, referrers, commissions, payouts, commissionSettings: commissionSetting?.value || null },
+    data: { customers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, salesTargets, users, referrers, commissions, payouts, commissionSettings: commissionSetting?.value || null, catalogCategories, catalogItems, quotations, quotationSettings: quotationSetting?.value || null },
   };
 };
 
@@ -463,6 +474,47 @@ exports.restoreBackup = async (req, res) => {
         await LostSale.bulkWrite(lsOps, { ordered: false });
         restoredLostSales = lsOps.length;
       }
+    }
+
+    // 5b. Restore the product catalog, quotation settings and quotations
+    const restoredQuotes = { categories: 0, items: 0, quotations: 0 };
+    try {
+      const idMap = new Map();
+      for (const cat of Array.isArray(sourceData.catalogCategories) ? sourceData.catalogCategories : []) {
+        const copy = { ...cat };
+        const oldId = String(copy._id || '');
+        delete copy._id;
+        delete copy.__v;
+        if (!copy.name) continue;
+        copy.nameKey = String(copy.nameKey || copy.name).toLowerCase();
+        const saved = await CatalogCategory.findOneAndUpdate({ nameKey: copy.nameKey }, { $set: copy }, { upsert: true, new: true });
+        if (oldId) idMap.set(oldId, saved._id);
+        restoredQuotes.categories += 1;
+      }
+      for (const it of Array.isArray(sourceData.catalogItems) ? sourceData.catalogItems : []) {
+        const copy = { ...it };
+        delete copy._id;
+        delete copy.__v;
+        const catId = idMap.get(String(copy.category));
+        if (!catId || !copy.name) continue;
+        copy.category = catId;
+        await CatalogItem.findOneAndUpdate({ category: catId, name: copy.name, size: copy.size || '' }, { $set: copy }, { upsert: true });
+        restoredQuotes.items += 1;
+      }
+      if (sourceData.quotationSettings && typeof sourceData.quotationSettings === 'object') {
+        await SystemSetting.updateOne({ key: QUOTATION_SETTINGS_KEY }, { $set: { value: sourceData.quotationSettings } }, { upsert: true });
+      }
+      if (restoredQuotes.categories > 0) await SystemSetting.updateOne({ key: 'catalog_seeded' }, { $set: { value: true } }, { upsert: true });
+      for (const q of Array.isArray(sourceData.quotations) ? sourceData.quotations : []) {
+        const copy = { ...q };
+        delete copy._id;
+        delete copy.__v;
+        if (!copy.number) continue;
+        await Quotation.findOneAndUpdate({ number: copy.number }, { $set: copy }, { upsert: true });
+        restoredQuotes.quotations += 1;
+      }
+    } catch (quoteErr) {
+      console.warn('[Restore] Catalog / quotation restore notice:', quoteErr.message);
     }
 
     // 6. Restore Customer Forms if provided

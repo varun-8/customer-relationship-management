@@ -30,6 +30,9 @@ const brandingSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  address: { type: String, default: '', trim: true },
+  phone: { type: String, default: '', trim: true },
+  gstin: { type: String, default: '', trim: true },
   primaryColor: {
     type: String,
     default: '#2563EB',

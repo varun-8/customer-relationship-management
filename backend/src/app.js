@@ -107,6 +107,8 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/backup', backupRoutes);
 app.use('/api/ai-reports', aiReportRoutes);
 app.use('/api/referrers', referrerRoutes);
+app.use('/api/catalog', require('./routes/catalogRoutes'));
+app.use('/api/quotations', require('./routes/quotationRoutes'));
 
 // 404 Handler
 app.use((req, res) => {

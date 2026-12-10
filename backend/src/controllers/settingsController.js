@@ -6,6 +6,7 @@ const Payout = require('../models/Payout');
 const Sequence = require('../models/Sequence');
 const ConnectedDevice = require('../models/ConnectedDevice');
 const SystemSetting = require('../models/SystemSetting');
+const Quotation = require('../models/Quotation');
 const aiService = require('../services/aiService');
 
 /**
@@ -49,6 +50,9 @@ exports.wipeDatabase = async (req, res) => {
     // 3b. Commission and payments belong to the deleted customers (the referrers themselves are kept)
     await Commission.deleteMany({});
     await Payout.deleteMany({});
+    // quotations belong to the deleted customers (the product catalog and quotation settings are kept)
+    await Quotation.deleteMany({});
+    await Sequence.updateOne({ key: 'quotation_no' }, { $set: { currentValue: 0 } });
 
     // 4. Reset Customer ID Sequence generator to 0 and record wipe timestamp
     await Sequence.findOneAndUpdate(
