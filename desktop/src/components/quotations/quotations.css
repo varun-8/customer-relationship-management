@@ -252,3 +252,15 @@
 
 /* inputs and buttons inside quotation screens use the app typeface */
 .qp button, .qp input, .cs button, .cs input, .cs select, .cs textarea, .cs-modal button, .cs-modal input, .cs-modal select, .cs-modal textarea { font-family: var(--font-sans); }
+
+/* summary strip and friendlier empty state on the Quotations page */
+.qp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1000px) { .qp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.qp-stat { position: relative; padding: 15px 18px 14px; background: #fff; border: 1px solid #E6EBF2; border-radius: 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -8px rgba(15, 23, 42, 0.08); overflow: hidden; }
+.qp-stat::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--tone, #2563EB); }
+.qp-stat span { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #64748B; }
+.qp-stat b { display: block; margin-top: 5px; font-family: var(--font-heading); font-size: 24px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.qp-stat small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: #64748B; }
+.qp-empty { display: flex; flex-direction: column; align-items: center; padding: 56px 20px; font-size: 13px; line-height: 1.6; max-width: 460px; margin: 0 auto; }
+.qp-empty b { font-size: 15px; margin-bottom: 4px; }
+.qp-empty-icon { width: 54px; height: 54px; margin-bottom: 14px; border-radius: 16px; display: grid; place-items: center; background: #EFF6FF; color: #2563EB; }

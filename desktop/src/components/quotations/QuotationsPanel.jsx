@@ -103,8 +103,21 @@ export const QuotationsPanel = ({ customer = null }) => {
     load();
   };
 
+  const sentValue = rows.filter((r) => r.status === 'sent').reduce((t, r) => t + (Number(r.total) || 0), 0);
+  const wonValue = rows.filter((r) => r.status === 'accepted').reduce((t, r) => t + (Number(r.total) || 0), 0);
+  const decided = rows.filter((r) => r.status === 'accepted' || r.status === 'declined').length;
+  const acceptRate = decided > 0 ? Math.round((rows.filter((r) => r.status === 'accepted').length / decided) * 100) : 0;
+
   return (
     <div className="qp">
+      {!customer && !error && !loading && rows.length > 0 && (
+        <div className="qp-stats">
+          <div className="qp-stat" style={{ '--tone': '#2563EB' }}><span>Quotations</span><b>{rows.length}</b><small>{rows.filter((r) => r.status === 'draft').length === 1 ? '1 draft' : `${rows.filter((r) => r.status === 'draft').length} drafts`}</small></div>
+          <div className="qp-stat" style={{ '--tone': '#D97706' }}><span>Awaiting approval</span><b>{pending}</b><small>{pending === 1 ? 'discount needs' : 'discounts need'} the owner</small></div>
+          <div className="qp-stat" style={{ '--tone': '#7C3AED' }}><span>Out with customers</span><b>{inr(sentValue)}</b><small>{rows.filter((r) => r.status === 'sent').length} sent</small></div>
+          <div className="qp-stat" style={{ '--tone': '#059669' }}><span>Accepted</span><b>{inr(wonValue)}</b><small>{acceptRate}% of decided quotes</small></div>
+        </div>
+      )}
       <div className="qp-bar">
         <div className="qp-filters">
           {FILTERS.map((f) => (
@@ -118,8 +131,11 @@ export const QuotationsPanel = ({ customer = null }) => {
 
       <div className="qp-table-wrap">
         {error ? <QuoteError variant="block" error={error} action="load the quotations" onRetry={load} /> : loading ? <div className="qp-empty">Loading…</div> : shown.length === 0 ? (
-          <div className="qp-empty"><FileText size={22} /><b>{rows.length === 0 ? 'No quotations yet' : 'Nothing matches this filter'}</b>
-            {rows.length === 0 && (customer ? 'Create the first quotation for this customer.' : 'Press New quotation and choose a customer.')}
+          <div className="qp-empty">
+            <span className="qp-empty-icon"><FileText size={26} /></span>
+            <b>{rows.length === 0 ? 'No quotations yet' : 'Nothing matches this filter'}</b>
+            {rows.length === 0 ? (customer ? 'Create the first quotation for this customer.' : 'Pick a customer, add products from your catalog, and send a branded quote on WhatsApp.') : 'Try another filter.'}
+            {rows.length === 0 && <button type="button" className="cs-primary" style={{ marginTop: 14 }} onClick={() => (customer ? setBuilder({}) : setPicking(true))}><Plus size={15} /> New quotation</button>}
           </div>
         ) : (
           <table className="qp-table">

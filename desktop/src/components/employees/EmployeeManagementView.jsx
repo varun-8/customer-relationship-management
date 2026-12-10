@@ -362,7 +362,7 @@ export const EmployeeManagementView = () => {
           }}
         >
           <div className="table-responsive">
-            <table className="kpi-table" style={{ width: '100%', margin: 0 }}>
+            <table className="kpi-table staff-table" style={{ width: '100%', margin: 0 }}>
               <thead>
                 <tr>
                   <th style={{ paddingLeft: '18px' }}>Staff Name</th>
@@ -408,14 +408,12 @@ export const EmployeeManagementView = () => {
 
                       {/* Email */}
                       <td>
-                        <span style={{ fontSize: '12.5px', color: '#334155', fontFamily: 'monospace' }}>{u.email}</span>
+                        <span className="staff-email">{u.email}</span>
                       </td>
 
                       {/* Role */}
                       <td>
-                        <span style={{ fontSize: '12px', fontWeight: '700', color: isOwner ? '#7C3AED' : '#2563EB' }}>
-                          {isOwner ? 'Owner' : 'Sales Exec'}
-                        </span>
+                        <span className={`staff-role ${isOwner ? 'owner' : 'exec'}`}>{isOwner ? 'Owner' : 'Sales executive'}</span>
                       </td>
 
                       {/* Phone */}
@@ -449,14 +447,14 @@ export const EmployeeManagementView = () => {
 
                       {/* Actions */}
                       <td style={{ textAlign: 'right', paddingRight: '18px' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                           <button
                             type="button"
                             onClick={() => {
                               setEditingEmployee(u);
                               setShowModal(true);
                             }}
-                            style={{ background: 'none', border: 'none', color: '#2563EB', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer' }}
+                            className="staff-act"
                           >
                             Edit
                           </button>
@@ -465,7 +463,7 @@ export const EmployeeManagementView = () => {
                             <button
                               type="button"
                               onClick={() => handleDeleteUser(u)}
-                              style={{ background: 'none', border: 'none', color: '#DC2626', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer' }}
+                              className="staff-act danger"
                             >
                               Remove
                             </button>
