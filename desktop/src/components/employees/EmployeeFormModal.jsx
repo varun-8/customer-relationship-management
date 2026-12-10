@@ -153,8 +153,6 @@ export const EmployeeFormModal = ({ employee, onClose, onSuccess }) => {
         height: '100vh',
         zIndex: 9999,
         backgroundColor: 'rgba(15, 23, 42, 0.75)',
-        backdropFilter: 'blur(6px)',
-        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

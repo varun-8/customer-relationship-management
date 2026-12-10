@@ -35,8 +35,6 @@ export const LogoutConfirmationModal = ({ isOpen, onClose, onConfirm }) => {
         inset: 0,
         zIndex: 99999,
         backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(6px)',
-        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

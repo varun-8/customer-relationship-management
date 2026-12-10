@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { CheckCircle2, AlertTriangle, XCircle, Info, X, Database } from 'lucide-react';
 
 const ToastContext = createContext(null);
@@ -25,14 +25,15 @@ export const ToastProvider = ({ children }) => {
     return id;
   }, [removeToast]);
 
-  const toast = {
+  // one stable object: a new one on every toast would re-render every screen and restart effects that depend on it
+  const toast = useMemo(() => ({
     success: (message, title = 'Success') => addToast('success', message, title),
     error: (message, title = 'Error') => addToast('error', message, title, 6000),
     warning: (message, title = 'Warning') => addToast('warning', message, title, 5000),
     info: (message, title = 'Notice') => addToast('info', message, title),
     backup: (message, title = 'Database Backup') => addToast('backup', message, title, 5500),
     remove: removeToast,
-  };
+  }), [addToast, removeToast]);
 
   return (
     <ToastContext.Provider value={toast}>

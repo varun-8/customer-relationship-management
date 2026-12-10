@@ -106,7 +106,30 @@ const getCustomers = async (req, res) => {
     sort[sortField] = direction;
     sort._id = direction; // a stable order, so pages never repeat or skip a record
 
-    const [total, customers, summaryDocs] = await Promise.all([
+    // The totals on the dashboard cards are worked out inside the database, in one pass, instead of loading every
+    // matching customer into the server on each refresh (the desktop refreshes every few seconds).
+    const num = (field) => ({ $convert: { input: field, to: 'double', onError: 0, onNull: 0 } });
+    const summaryPipeline = [
+      { $match: query },
+      {
+        $project: {
+          customerType: '$data.customerType',
+          value: { $cond: [{ $gt: [num('$data.quotationValue'), 0] }, num('$data.quotationValue'), num('$data.tileBudget')] },
+          stage: { $cond: [{ $gt: [{ $strLenCP: { $convert: { input: '$data.status', to: 'string', onError: '', onNull: '' } } }, 0] }, '$data.status', { $ifNull: ['$status', ''] }] },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          buildingOwnersCount: { $sum: { $cond: [{ $eq: ['$customerType', 'Building Owner'] }, 1, 0] } },
+          totalQuotationsValue: { $sum: { $cond: [{ $gt: ['$value', 0] }, '$value', 0] } },
+          activeFollowupsCount: { $sum: { $cond: [{ $in: ['$stage', ['Follow-up', 'In Progress']] }, 1, 0] } },
+          confirmedOrdersCount: { $sum: { $cond: [{ $eq: ['$stage', 'Order Confirmed'] }, 1, 0] } },
+        },
+      },
+    ];
+
+    const [total, customers, summaryRows] = await Promise.all([
       Customer.countDocuments(query),
       Customer.find(query)
         .sort(sort)
@@ -114,30 +137,14 @@ const getCustomers = async (req, res) => {
         .limit(limitNum)
         .populate('createdBy.userId', 'name email role')
         .lean(),
-      wantSummary ? Customer.find(query).select('data status').lean() : [],
+      wantSummary ? Customer.aggregate(summaryPipeline) : [],
     ]);
 
-    let buildingOwnersCount = 0;
-    let totalQuotationsValue = 0;
-    let activeFollowupsCount = 0;
-    let confirmedOrdersCount = 0;
-
-    for (const doc of summaryDocs) {
-      const d = doc.data instanceof Map ? Object.fromEntries(doc.data) : (doc.data || {});
-      if (d.customerType === 'Building Owner') {
-        buildingOwnersCount += 1;
-      }
-      const val = Number(d.quotationValue || d.tileBudget || 0);
-      if (Number.isFinite(val) && val > 0) {
-        totalQuotationsValue += val;
-      }
-      const st = d.status || doc.status || '';
-      if (st === 'Follow-up' || st === 'In Progress') {
-        activeFollowupsCount += 1;
-      } else if (st === 'Order Confirmed') {
-        confirmedOrdersCount += 1;
-      }
-    }
+    const totals = summaryRows[0] || {};
+    const buildingOwnersCount = totals.buildingOwnersCount || 0;
+    const totalQuotationsValue = totals.totalQuotationsValue || 0;
+    const activeFollowupsCount = totals.activeFollowupsCount || 0;
+    const confirmedOrdersCount = totals.confirmedOrdersCount || 0;
 
     res.json({
       success: true,

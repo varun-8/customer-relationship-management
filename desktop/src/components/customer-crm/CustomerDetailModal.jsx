@@ -218,8 +218,6 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
         width: '100vw',
         height: '100vh',
         backgroundColor: 'rgba(15, 23, 42, 0.72)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

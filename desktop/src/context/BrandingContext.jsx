@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Box,
   Building2,
@@ -121,26 +121,26 @@ export const BrandingProvider = ({ children }) => {
     return <IconComponent size={size} color={color} strokeWidth={2.5} />;
   };
 
+  const value = useMemo(() => ({
+    branding,
+    updateBranding,
+    fetchBranding,
+    loading,
+    appName: branding.appName || 'Vasantham Tiles & Sanitary Wares',
+    appShortName: branding.appShortName || 'Vasantham CRM',
+    tagline: branding.tagline || 'Tiles & Sanitary Wares CRM',
+    address: branding.address || '124, Bypass Road, Near Bus Stand, Madurai, Tamil Nadu - 625001',
+    phone: branding.phone || '+91 98401 23456',
+    gstin: branding.gstin || '33AAAAA0000A1Z5',
+    logoType: branding.logoType || 'image',
+    logoIcon: branding.logoIcon || 'Box',
+    logoImage: branding.logoImage || '',
+    primaryColor: branding.primaryColor || '#2563EB',
+    renderLogo,
+  }), [branding, loading, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <BrandingContext.Provider
-      value={{
-        branding,
-        updateBranding,
-        fetchBranding,
-        loading,
-        appName: branding.appName || 'Vasantham Tiles & Sanitary Wares',
-        appShortName: branding.appShortName || 'Vasantham CRM',
-        tagline: branding.tagline || 'Tiles & Sanitary Wares CRM',
-        address: branding.address || '124, Bypass Road, Near Bus Stand, Madurai, Tamil Nadu - 625001',
-        phone: branding.phone || '+91 98401 23456',
-        gstin: branding.gstin || '33AAAAA0000A1Z5',
-        logoType: branding.logoType || 'image',
-        logoIcon: branding.logoIcon || 'Box',
-        logoImage: branding.logoImage || '',
-        primaryColor: branding.primaryColor || '#2563EB',
-        renderLogo,
-      }}
-    >
+    <BrandingContext.Provider value={value}>
       {children}
     </BrandingContext.Provider>
   );

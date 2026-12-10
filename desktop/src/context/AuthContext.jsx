@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { api } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -51,17 +51,17 @@ export const AuthProvider = ({ children }) => {
   const isOwner = user?.role === 'owner' || user?.role === 'admin';
   const isEmployee = user?.role === 'employee';
 
+  const value = useMemo(() => ({
+    user,
+    loading,
+    login,
+    logout,
+    isOwner,
+    isEmployee,
+  }), [user, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        loading,
-        login,
-        logout,
-        isOwner,
-        isEmployee,
-      }}
-    >
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

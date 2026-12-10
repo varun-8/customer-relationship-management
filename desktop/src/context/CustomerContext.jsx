@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { api } from '../services/api';
 import { useToast } from './ToastContext';
 import { useAuth } from './AuthContext';
@@ -243,46 +243,47 @@ export const CustomerProvider = ({ children }) => {
     }
   };
 
+  // memoised so the customer list refreshing in the background does not re-render screens that did not change
+  const value = useMemo(() => ({
+    activeForm,
+    customers,
+    pagination,
+    setPagination,
+    customerSummary,
+    search,
+    setSearch,
+    customerType,
+    setCustomerType,
+    status,
+    setStatus,
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
+    sortBy,
+    setSortBy,
+    sortOrder,
+    setSortOrder,
+    loading,
+    fetchError,
+    selectedCustomer,
+    setSelectedCustomer,
+    sequenceConfig,
+    followupCounts,
+    fetchFollowupCounts,
+    fetchCustomers,
+    fetchActiveForm,
+    refreshAll,
+    isRefreshing,
+    lastSyncTime,
+    createCustomer,
+    updateCustomer,
+    deleteCustomer,
+    updateSequence,
+  }), [activeForm, customers, pagination, setPagination, customerSummary, search, setSearch, customerType, setCustomerType, status, setStatus, startDate, setStartDate, endDate, setEndDate, sortBy, setSortBy, sortOrder, setSortOrder, loading, fetchError, selectedCustomer, setSelectedCustomer, sequenceConfig, followupCounts, fetchFollowupCounts, fetchCustomers, fetchActiveForm, refreshAll, isRefreshing, lastSyncTime, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <CustomerContext.Provider
-      value={{
-        activeForm,
-        customers,
-        pagination,
-        setPagination,
-        customerSummary,
-        search,
-        setSearch,
-        customerType,
-        setCustomerType,
-        status,
-        setStatus,
-        startDate,
-        setStartDate,
-        endDate,
-        setEndDate,
-        sortBy,
-        setSortBy,
-        sortOrder,
-        setSortOrder,
-        loading,
-        fetchError,
-        selectedCustomer,
-        setSelectedCustomer,
-        sequenceConfig,
-        followupCounts,
-        fetchFollowupCounts,
-        fetchCustomers,
-        fetchActiveForm,
-        refreshAll,
-        isRefreshing,
-        lastSyncTime,
-        createCustomer,
-        updateCustomer,
-        deleteCustomer,
-        updateSequence,
-      }}
-    >
+    <CustomerContext.Provider value={value}>
       {children}
     </CustomerContext.Provider>
   );

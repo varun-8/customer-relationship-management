@@ -154,8 +154,6 @@ export const ColumnSettingsModal = ({ allFields = [], visibleColumnKeys = [], se
         width: '100vw',
         height: '100vh',
         backgroundColor: 'rgba(15, 23, 42, 0.75)',
-        backdropFilter: 'blur(6px)',
-        WebkitBackdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

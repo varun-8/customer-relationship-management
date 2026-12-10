@@ -723,7 +723,6 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
               inset: 0,
               zIndex: 9999,
               backgroundColor: 'rgba(15, 23, 42, 0.75)',
-              backdropFilter: 'blur(8px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

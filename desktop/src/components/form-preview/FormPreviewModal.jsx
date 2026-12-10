@@ -78,8 +78,6 @@ export const FormPreviewModal = ({ onClose, onPublishClick }) => {
         width: '100vw',
         height: '100vh',
         backgroundColor: 'rgba(15, 23, 42, 0.75)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

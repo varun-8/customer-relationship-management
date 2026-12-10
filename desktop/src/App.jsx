@@ -143,7 +143,8 @@ const MainAppContent = () => {
   }, [authLoading]);
 
   const verifyServerConnection = useCallback(async (isManualRetry = false) => {
-    setIsCheckingServer(true);
+    // the quiet 30-second check must not re-render the whole app twice each time: only show "checking" for a manual retry
+    if (isManualRetry === true) setIsCheckingServer(true);
     try {
       const res = await api.checkHealth();
       if (res && (res.online || res.status === 'ok' || res.data?.online || res.data?.status === 'online')) {
@@ -157,7 +158,7 @@ const MainAppContent = () => {
     } catch (e) {
       setIsOnline(false);
     } finally {
-      setIsCheckingServer(false);
+      if (isManualRetry === true) setIsCheckingServer(false);
     }
   }, [toast]);
 

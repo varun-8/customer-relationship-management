@@ -7,7 +7,7 @@
   inset: 0;
   z-index: 1000;
   background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(6px);
+  
   display: flex;
   align-items: center;
   justify-content: center;
@@ -378,7 +378,7 @@
 /* ==========================================================================
    Detail dialog v2: light theme, smooth open / close / section switch
    ========================================================================== */
-.dd-backdrop { background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(8px); animation: ddFade 0.22s ease-out both; }
+.dd-backdrop { background: rgba(15, 23, 42, 0.42); animation: ddFade 0.22s ease-out both; }
 .dd-backdrop.is-closing { animation: ddFadeOut 0.18s ease-in both; }
 .dd-backdrop.is-closing .dd-modal { animation: ddSink 0.18s ease-in both; }
 @keyframes ddFadeOut { to { opacity: 0; } }
