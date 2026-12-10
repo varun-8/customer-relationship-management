@@ -156,7 +156,7 @@ export const CustomerProvider = ({ children }) => {
   // Real-time automatic synchronization: poll every 5 seconds so mobile phone additions/updates and follow-up counts appear instantly on desktop
   useVisiblePolling(
     () => (userId ? Promise.allSettled([fetchCustomers(true, true), fetchFollowupCounts()]) : null),
-    12000,
+    20000,
     [userId, fetchCustomers, fetchFollowupCounts]
   );
 

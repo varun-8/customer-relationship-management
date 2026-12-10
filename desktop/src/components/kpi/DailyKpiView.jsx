@@ -117,10 +117,10 @@ export const DailyKpiView = () => {
     fetchDayPerformance(selectedDay);
   }, [selectedDay, staffFilter]);
 
-  // Live Auto-Sync with Mobile CRM entries (polls silently every 6 seconds when tab is visible)
+  // Live Auto-Sync with Mobile CRM entries (polls silently every 30 seconds when tab is visible)
   useVisiblePolling(
     () => Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]),
-    12000,
+    30000,
     [selectedDay, staffFilter, selectedMonth]
   );
 
@@ -360,6 +360,13 @@ export const DailyKpiView = () => {
   const walkinToQuotePct = visits > 0 ? Math.round((quotes / visits) * 100) : 0;
   const quoteToClosePct = quotes > 0 ? Math.round((won / quotes) * 100) : 0;
   const funnelMax = Math.max(visits, quotes, won, 1);
+  // Only days that have something to show: activity, plus today and the selected day. No empty or future days.
+  const ribbonDays = dailyTrends.filter((t) =>
+    t.date <= todayStr && (
+      t.date === selectedDay || t.date === todayStr ||
+      (Number(t.salesValue) || 0) > 0 || (Number(t.ordersCount) || 0) > 0 ||
+      (Number(t.visits) || 0) > 0 || (Number(t.quotes) || 0) > 0 || (Number(t.followUps) || 0) > 0
+    ));
   const bestMonthSales = Math.max(...dailyTrends.map((t) => Number(t.salesValue) || 0), 1);
   const topStaffSales = Math.max(...todayStaffPerformance.map((s) => s.salesValue), 1);
 
@@ -446,7 +453,7 @@ export const DailyKpiView = () => {
           </div>
 
           {/* The month */}
-          <div className="kpi-section-title"><h3>This month</h3><span>Pick a day to see its details below</span></div>
+          <div className="kpi-section-title"><h3>This month</h3><span>{ribbonDays.length} {ribbonDays.length === 1 ? 'day' : 'days'} with activity · pick one to see its details</span></div>
           <div className="kpi-card kpi-month">
             <div className="kpi-month-top">
               <div className="kpi-controls">
@@ -467,7 +474,9 @@ export const DailyKpiView = () => {
             <div className="kpi-ribbon-wrap">
               <button type="button" className="kpi-round" onClick={() => scrollCalendar('left')} title="Earlier days"><ChevronLeft size={16} /></button>
               <div className="kpi-ribbon" ref={calendarScrollRef}>
-                {dailyTrends.map((t) => {
+                {ribbonDays.length === 0 ? (
+                  <div className="kpi-ribbon-empty">No activity recorded this month yet.</div>
+                ) : ribbonDays.map((t) => {
                   const sales = Number(t.salesValue) || 0;
                   return (
                     <button
@@ -476,12 +485,16 @@ export const DailyKpiView = () => {
                       data-selected={t.date === selectedDay ? 'true' : 'false'}
                       className={`kpi-day-tile ${t.date === selectedDay ? 'is-selected' : ''} ${t.date === todayStr ? 'is-today' : ''}`}
                       onClick={() => handleDateChange(t.date)}
-                      title={`${t.date}: ${money(sales)} (${t.ordersCount || 0} won, ${t.visits || 0} visits)`}
+                      title={`${t.date}: ${money(sales)} (${t.ordersCount || 0} won, ${t.quotes || 0} quotes, ${t.visits || 0} visits)`}
                     >
-                      <span className="dow">{t.dayOfWeek}</span>
-                      <span className="num">{t.dayNumber}</span>
+                      <span className="head"><span className="dow">{t.dayOfWeek}</span><span className="num">{t.dayNumber}</span></span>
+                      <span className="stats">
+                        <span><b>{t.visits || 0}</b> visits</span>
+                        <span><b>{t.quotes || 0}</b> quotes</span>
+                        <span><b>{t.ordersCount || 0}</b> won</span>
+                      </span>
                       <span className="mini"><i style={{ width: `${(sales / bestMonthSales) * 100}%` }} /></span>
-                      <span className={`amt ${sales > 0 ? '' : 'none'}`}>{sales > 0 ? `₹${Math.round(sales / 1000)}k` : '—'}</span>
+                      <span className={`amt ${sales > 0 ? '' : 'none'}`}>{sales > 0 ? money(sales) : 'No sales'}</span>
                     </button>
                   );
                 })}

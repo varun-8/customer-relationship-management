@@ -59,7 +59,7 @@
 .kpi-tile b { display: block; margin-top: 3px; font-family: var(--font-heading); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
 .kpi-ribbon-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
 .kpi-ribbon { flex: 1; display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: #CBD5E1 transparent; }
-.kpi-day-tile { flex: 0 0 66px; height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 4px; border: 1px solid #E6EBF2; border-radius: 13px; background: #fff; color: #0F172A; cursor: pointer; transition: border-color 0.15s, transform 0.15s; }
+.kpi-day-tile { flex: 0 0 104px; display: flex; flex-direction: column; align-items: stretch; gap: 7px; padding: 9px 10px; text-align: left; border: 1px solid #E6EBF2; border-radius: 13px; background: #fff; color: #0F172A; cursor: pointer; transition: border-color 0.15s, transform 0.15s; }
 .kpi-day-tile:hover { border-color: #93C5FD; transform: translateY(-1px); }
 .kpi-day-tile .dow { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #64748B; }
 .kpi-day-tile .num { font-family: var(--font-heading); font-size: 17px; font-weight: 800; line-height: 1; }
@@ -114,3 +114,11 @@
 .kpi-tx-amt { font-size: 14.5px; font-weight: 800; text-align: right; white-space: nowrap; }
 .kpi-tx-row.won .kpi-tx-amt { color: #047857; }
 .kpi-billed { padding: 3px 10px; border-radius: 999px; background: #ECFDF5; color: #047857; font-size: 11.5px; font-weight: 700; }
+
+.kpi-day-tile .head { display: flex; align-items: baseline; justify-content: space-between; }
+.kpi-day-tile .stats { display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; color: #64748B; }
+.kpi-day-tile .stats b { color: #0F172A; font-weight: 800; margin-right: 3px; }
+.kpi-day-tile .mini { width: 100%; }
+.kpi-day-tile .amt { font-size: 11px; }
+.kpi-day-tile.is-selected .stats { color: #94A3B8; } .kpi-day-tile.is-selected .stats b { color: #fff; }
+.kpi-ribbon-empty { flex: 1; padding: 22px 8px; text-align: center; font-size: 13px; color: #64748B; }
