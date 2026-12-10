@@ -25,7 +25,9 @@ import {
   RotateCcw,
   Terminal,
   FolderOpen,
+  FileText,
 } from 'lucide-react';
+import { CatalogSettingsView } from '../quotations/CatalogSettingsView';
 import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
 import { useCustomer } from '../../context/CustomerContext';
@@ -505,6 +507,7 @@ export const SettingsView = ({
   const tabs = [
     { id: 'branding', label: 'Showroom Branding', icon: Palette },
     { id: 'builder', label: 'Form Builder', icon: Layers },
+    { id: 'catalog', label: 'Catalog & Quotes', icon: FileText },
     { id: 'sequence', label: 'ID Sequence', icon: Hash },
     { id: 'business', label: 'Business & WhatsApp', icon: Building2 },
     { id: 'backup', label: 'Data Backup & System', icon: Database },
@@ -808,6 +811,12 @@ export const SettingsView = ({
       {activeSettingsTab === 'builder' && (
         <div role="tabpanel" id="panel-builder" aria-labelledby="tab-builder">
           <FormBuilderView />
+        </div>
+      )}
+
+      {activeSettingsTab === 'catalog' && (
+        <div role="tabpanel" id="panel-catalog" aria-labelledby="tab-catalog">
+          <CatalogSettingsView />
         </div>
       )}
 

@@ -36,6 +36,7 @@ import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { copyText } from '../../utils/clipboard';
+import { CustomerQuotesModal } from '../quotations/CustomerQuotesModal';
 
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit, onDelete }) => {
   const { activeForm, updateCustomer } = useCustomer();
@@ -46,6 +47,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
   const [copiedId, setCopiedId] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showQuotes, setShowQuotes] = useState(false);
 
   const data = customer?.data instanceof Map
     ? Object.fromEntries(customer.data)
@@ -1207,6 +1209,26 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <button
               type="button"
+              onClick={() => setShowQuotes(true)}
+              style={{
+                padding: '9px 18px',
+                borderRadius: '9px',
+                backgroundColor: '#F0FDF4',
+                color: '#15803D',
+                border: '1px solid #BBF7D0',
+                fontSize: '12.5px',
+                fontWeight: '800',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <FileText size={14} />
+              <span>Quotations</span>
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 onClose();
                 if (onEdit) onEdit(customer);
@@ -1247,6 +1269,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
           </div>
         </div>
       </div>
+      {showQuotes && <CustomerQuotesModal customer={customer} onClose={() => setShowQuotes(false)} />}
     </div>
   );
 };

@@ -248,6 +248,28 @@ export const api = {
   },
 
   // Branding
+  // Catalog & quotations
+  async getCatalog() { return request('/catalog'); },
+  async getCatalogCategories(includeInactive = true) { return request(`/catalog/categories?includeInactive=${includeInactive}`); },
+  async createCatalogCategory(body) { return request('/catalog/categories', { method: 'POST', body: JSON.stringify(body) }); },
+  async updateCatalogCategory(id, body) { return request(`/catalog/categories/${id}`, { method: 'PUT', body: JSON.stringify(body) }); },
+  async reorderCatalogCategories(ids) { return request('/catalog/categories/reorder', { method: 'PUT', body: JSON.stringify({ ids }) }); },
+  async deleteCatalogCategory(id) { return request(`/catalog/categories/${id}`, { method: 'DELETE' }); },
+  async getCatalogItems(params = {}) { const q = new URLSearchParams({ includeInactive: 'true', ...params }).toString(); return request(`/catalog/items?${q}`); },
+  async createCatalogItem(body) { return request('/catalog/items', { method: 'POST', body: JSON.stringify(body) }); },
+  async updateCatalogItem(id, body) { return request(`/catalog/items/${id}`, { method: 'PUT', body: JSON.stringify(body) }); },
+  async deleteCatalogItem(id) { return request(`/catalog/items/${id}`, { method: 'DELETE' }); },
+  async importCatalogItems(rows) { return request('/catalog/items/import', { method: 'POST', body: JSON.stringify({ rows }) }); },
+  async getQuotationSettings() { return request('/quotations/settings'); },
+  async updateQuotationSettings(body) { return request('/quotations/settings', { method: 'PUT', body: JSON.stringify(body) }); },
+  async getQuotations(params = {}) { const q = new URLSearchParams(params).toString(); return request(`/quotations${q ? `?${q}` : ''}`); },
+  async getQuotation(id) { return request(`/quotations/${id}`); },
+  async createQuotation(body) { return request('/quotations', { method: 'POST', body: JSON.stringify(body) }); },
+  async updateQuotation(id, body) { return request(`/quotations/${id}`, { method: 'PUT', body: JSON.stringify(body) }); },
+  async deleteQuotation(id) { return request(`/quotations/${id}`, { method: 'DELETE' }); },
+  async decideQuotationApproval(id, decision, note = '') { return request(`/quotations/${id}/approval`, { method: 'POST', body: JSON.stringify({ decision, note }) }); },
+  async setQuotationStatus(id, status) { return request(`/quotations/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }); },
+
   async getBranding() {
     return request('/branding');
   },

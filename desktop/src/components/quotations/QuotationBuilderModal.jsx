@@ -1,0 +1,376 @@
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  X, FileText, Search, Plus, Trash2, Ruler, Download, MessageCircle, CheckCircle2, XCircle,
+  ShieldAlert, ShieldCheck, Copy, PackageOpen, Save, Clock,
+} from 'lucide-react';
+import { api } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { useBranding } from '../../context/BrandingContext';
+import { useToast } from '../../context/ToastContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { computeTotals, lineQty, inr, dmy, quotationMessage, whatsappLink } from './quoteMath';
+import { downloadQuotationPdf } from './quotationPdf';
+import './quotations.css';
+
+const asData = (c) => (c?.data instanceof Map ? Object.fromEntries(c.data) : (c?.data || {}));
+let keySeed = 0;
+const newKey = () => { keySeed += 1; return `ln${Date.now()}${keySeed}`; };
+
+const fromQuoteLine = (l, categories) => {
+  const cat = categories.find((c) => c.name === l.category);
+  return {
+    key: newKey(), item: l.item, category: l.category || '', areaBased: Boolean(cat?.areaBased) || l.area > 0,
+    useArea: l.area > 0, name: l.name, size: l.size || '', unit: l.unit || 'nos', area: l.area || '', wastagePct: l.wastagePct ?? 0,
+    coveragePerUnit: l.coveragePerUnit || 0, qty: l.qty, rate: l.rate, discountPct: l.discountPct || 0, taxPct: l.taxPct || 0,
+  };
+};
+
+export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onClose, onSaved }) => {
+  useEscapeKey(true, onClose);
+  const toast = useToast();
+  const { user } = useAuth();
+  const { branding } = useBranding();
+  const isOwner = user?.role === 'owner' || user?.role === 'admin';
+
+  const [catalog, setCatalog] = useState(null); // { categories, items, settings }
+  const [loadError, setLoadError] = useState('');
+  const [quote, setQuote] = useState(initialQuote || null);
+  const readOnly = Boolean(quote && quote.status !== 'draft');
+
+  const cData = asData(customer);
+  const customerName = quote?.customerName || cData.customerName || seed?.customerName || '';
+  const customerPhone = quote?.phone || cData.phone || seed?.phone || '';
+
+  const [lines, setLines] = useState([]);
+  const [discountType, setDiscountType] = useState('percent');
+  const [discountValue, setDiscountValue] = useState('');
+  const [validUntil, setValidUntil] = useState('');
+  const [notes, setNotes] = useState('');
+  const [terms, setTerms] = useState('');
+  const [activeCat, setActiveCat] = useState('all');
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    api.getCatalog().then((res) => {
+      if (!live) return;
+      const data = res?.data;
+      if (!data) { setLoadError('Could not load the product catalog.'); return; }
+      setCatalog(data);
+      const src = initialQuote || seed;
+      if (src) {
+        setLines((src.lines || []).map((l) => fromQuoteLine(l, data.categories)));
+        setDiscountType(src.discountType || 'percent');
+        setDiscountValue(src.discountValue ? String(src.discountValue) : '');
+        setNotes(src.notes || '');
+        setTerms(src.terms ?? data.settings.terms ?? '');
+        setValidUntil(initialQuote?.validUntil || '');
+      } else {
+        setTerms(data.settings.terms || '');
+        const d = new Date();
+        d.setDate(d.getDate() + (data.settings.validityDays || 15));
+        setValidUntil(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+      }
+    }).catch((e) => live && setLoadError(e.message || 'Could not load the product catalog.'));
+    return () => { live = false; };
+  }, [initialQuote, seed]);
+
+  const settings = catalog?.settings || {};
+  const sym = settings.currencySymbol || '₹';
+  const categories = catalog?.categories || [];
+  const catById = useMemo(() => new Map(categories.map((c) => [String(c._id), c])), [categories]);
+
+  const visibleItems = useMemo(() => {
+    if (!catalog) return [];
+    const q = search.trim().toLowerCase();
+    return catalog.items.filter((it) => (activeCat === 'all' || String(it.category) === activeCat)
+      && (!q || `${it.name} ${it.size} ${it.sku}`.toLowerCase().includes(q))).slice(0, 60);
+  }, [catalog, activeCat, search]);
+
+  const addItem = (it) => {
+    const cat = catById.get(String(it.category));
+    setLines((prev) => {
+      const hit = prev.find((l) => l.item === it._id && !l.useArea);
+      if (hit && !cat?.areaBased) return prev.map((l) => (l.key === hit.key ? { ...l, qty: Number(l.qty || 0) + 1 } : l));
+      const areaBased = Boolean(cat?.areaBased);
+      return [...prev, {
+        key: newKey(), item: it._id, category: cat?.name || '', areaBased, useArea: areaBased,
+        name: it.name, size: it.size || '', unit: it.unit || cat?.unit || 'nos', area: '', wastagePct: cat?.defaultWastagePct ?? settings.defaultWastagePct ?? 0,
+        coveragePerUnit: it.coveragePerUnit || 0, qty: 1, rate: it.price,
+        discountPct: 0, taxPct: it.taxPct ?? settings.defaultTaxPct ?? 0,
+      }];
+    });
+  };
+  const addCustom = () => setLines((p) => [...p, { key: newKey(), category: '', areaBased: false, useArea: false, name: '', size: '', unit: 'nos', area: '', wastagePct: 0, coveragePerUnit: 0, qty: 1, rate: '', discountPct: 0, taxPct: settings.defaultTaxPct ?? 0 }]);
+  const patch = (key, p) => setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)));
+  const remove = (key) => setLines((prev) => prev.filter((l) => l.key !== key));
+
+  const live = useMemo(() => computeTotals(lines.map((l) => ({ ...l, area: l.useArea ? l.area : 0 })), discountType, discountValue), [lines, discountType, discountValue]);
+  const view = readOnly ? quote : { ...live, lines: live.lines };
+  const needsApproval = settings.requireApproval && live.discountPct > Number(settings.approvalThresholdPct || 0);
+  const approval = quote?.approval?.status;
+
+  const payload = () => ({
+    customerRef: customer?._id || quote?.customerRef,
+    customerId: customer?.customerId || quote?.customerId,
+    lines: lines.map((l) => ({
+      item: l.item, category: l.category, name: l.name, size: l.size, unit: l.unit, area: l.useArea ? Number(l.area) || 0 : 0,
+      wastagePct: Number(l.wastagePct) || 0, coveragePerUnit: Number(l.coveragePerUnit) || 0, qty: Number(l.qty) || 0,
+      rate: Number(l.rate), discountPct: Number(l.discountPct) || 0, taxPct: Number(l.taxPct) || 0,
+    })),
+    discountType, discountValue: Number(discountValue) || 0, validUntil, notes, terms,
+  });
+
+  const save = useCallback(async () => {
+    setError('');
+    const res = quote?._id ? await api.updateQuotation(quote._id, payload()) : await api.createQuotation(payload());
+    setQuote(res.data);
+    onSaved && onSaved(res.data);
+    return res.data;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quote, lines, discountType, discountValue, validUntil, notes, terms, customer]);
+
+  const run = async (name, fn) => {
+    setBusy(name); setError('');
+    try { await fn(); } catch (e) { setError(e.message || 'Something went wrong.'); } finally { setBusy(''); }
+  };
+
+  const onSaveDraft = () => run('save', async () => {
+    const q = await save();
+    toast.success(q.approval?.status === 'pending' ? `${q.number} saved. The discount is waiting for the owner to approve it.` : `${q.number} saved as a draft.`, 'Quotation');
+  });
+  const onPdf = () => run('pdf', async () => {
+    const q = readOnly ? quote : await save();
+    downloadQuotationPdf(q, branding, settings);
+  });
+  const onWhatsApp = () => run('wa', async () => {
+    let q = readOnly ? quote : await save();
+    if (q.status === 'draft') {
+      if (q.approval?.status === 'pending') throw new Error('The discount on this quotation is waiting for the owner to approve it. You can send it once it is approved.');
+      if (q.approval?.status === 'rejected') throw new Error('The owner did not approve this discount. Reduce the discount and save again.');
+      q = (await api.setQuotationStatus(q._id, 'sent')).data;
+      setQuote(q); onSaved && onSaved(q);
+    }
+    downloadQuotationPdf(q, branding, settings);
+    const text = quotationMessage(q, { appName: branding.appName, phone: branding.phone, sym });
+    window.open(whatsappLink(customerPhone, text), '_blank', 'noopener');
+    toast.info('The quotation PDF was downloaded. Attach it in the WhatsApp chat that opened.', 'WhatsApp');
+  });
+  const onStatus = (status) => run(status, async () => {
+    const q = (await api.setQuotationStatus(quote._id, status)).data;
+    setQuote(q); onSaved && onSaved(q);
+    toast.success(`${q.number} marked ${status}.`, 'Quotation');
+  });
+  const onDecide = (decision) => run(decision, async () => {
+    const q = (await api.decideQuotationApproval(quote._id, decision)).data;
+    setQuote(q); onSaved && onSaved(q);
+    toast.success(decision === 'approved' ? 'Discount approved.' : 'Discount rejected.', 'Quotation');
+  });
+
+  const canSave = lines.length > 0 && lines.every((l) => l.name.trim() && Number(l.rate) >= 0 && l.rate !== '' && lineQty({ ...l, area: l.useArea ? l.area : 0 }) > 0);
+
+  return createPortal(
+    <div className="qb-backdrop" onClick={onClose} role="presentation">
+      <div className="qb-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <header className="qb-head">
+          <div className="qb-head-main">
+            <span className="qb-icon"><FileText size={20} /></span>
+            <div>
+              <h3>{quote ? quote.number : 'New quotation'}{quote && <span className={`qb-status qb-status-${quote.status}`}>{quote.status}</span>}</h3>
+              <p>{customerName || 'Choose a customer'}{customerPhone ? ` · ${customerPhone}` : ''}{quote?.validUntil ? ` · valid until ${dmy(quote.validUntil)}` : ''}</p>
+            </div>
+          </div>
+          <button type="button" className="qb-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        </header>
+
+        {loadError ? (
+          <div className="qb-body"><p className="qb-error">{loadError}</p></div>
+        ) : !catalog ? (
+          <div className="qb-body"><p className="qb-muted">Loading the catalog…</p></div>
+        ) : (
+          <div className="qb-body">
+            <div className="qb-left">
+              {!readOnly && (
+                <section className="qb-card">
+                  <div className="qb-picker-head">
+                    <div className="qb-search"><Search size={15} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search items, size or code" /></div>
+                    <button type="button" className="qb-ghost" onClick={addCustom}><Plus size={14} /> Custom item</button>
+                  </div>
+                  <div className="qb-cats">
+                    <button type="button" className={`qb-cat ${activeCat === 'all' ? 'is-on' : ''}`} onClick={() => setActiveCat('all')}>All</button>
+                    {categories.map((c) => (
+                      <button type="button" key={c._id} className={`qb-cat ${activeCat === String(c._id) ? 'is-on' : ''}`} style={{ '--cat': c.color }} onClick={() => setActiveCat(String(c._id))}>
+                        <i />{c.name}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="qb-items">
+                    {visibleItems.length === 0 ? (
+                      <div className="qb-empty"><PackageOpen size={22} /><b>No items here yet</b><span>{catalog.items.length === 0 ? 'Add products in Settings → Catalog & Quotes, or use “Custom item”.' : 'Try another category or search.'}</span></div>
+                    ) : visibleItems.map((it) => {
+                      const cat = catById.get(String(it.category));
+                      return (
+                        <button type="button" key={it._id} className="qb-item" style={{ '--cat': cat?.color || '#2563EB' }} onClick={() => addItem(it)}>
+                          <span className="qb-item-name">{it.name}</span>
+                          <span className="qb-item-meta">{[cat?.name, it.size].filter(Boolean).join(' · ')}</span>
+                          <b>{inr(it.price, sym)}<small>/{it.unit || cat?.unit || 'nos'}</small></b>
+                          <Plus size={14} className="qb-item-add" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              <section className="qb-card">
+                <div className="qb-card-title">Items <span>{lines.length}</span></div>
+                {(readOnly ? quote.lines : lines).length === 0 ? (
+                  <div className="qb-empty"><FileText size={22} /><b>No items yet</b><span>Pick products above to build the quotation.</span></div>
+                ) : readOnly ? (
+                  <div className="qb-ro">
+                    {quote.lines.map((l, i) => (
+                      <div key={i} className="qb-ro-row">
+                        <div><b>{l.name}</b><span>{[l.category, l.size].filter(Boolean).join(' · ')}{l.area > 0 ? ` · ${l.area} area + ${l.wastagePct}% wastage` : ''}</span></div>
+                        <span>{l.qty} {l.unit} × {inr(l.rate, sym)}{l.discountPct > 0 ? ` (−${l.discountPct}%)` : ''}</span>
+                        <b>{inr(l.amount, sym)}</b>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="qb-lines">
+                    {lines.map((l) => {
+                      const resolved = lineQty({ ...l, area: l.useArea ? l.area : 0 });
+                      const amount = resolved * (Number(l.rate) || 0) * (1 - (Number(l.discountPct) || 0) / 100);
+                      return (
+                        <div key={l.key} className="qb-line">
+                          <div className="qb-line-top">
+                            {l.item ? (
+                              <div className="qb-line-name"><b>{l.name}</b><span>{[l.category, l.size].filter(Boolean).join(' · ')}</span></div>
+                            ) : (
+                              <div className="qb-line-custom">
+                                <input value={l.name} onChange={(e) => patch(l.key, { name: e.target.value })} placeholder="Item name" />
+                                <input value={l.size} onChange={(e) => patch(l.key, { size: e.target.value })} placeholder="Size" />
+                                <input value={l.unit} onChange={(e) => patch(l.key, { unit: e.target.value })} placeholder="Unit" className="qb-w70" />
+                              </div>
+                            )}
+                            <b className="qb-line-amt">{inr(amount, sym)}</b>
+                            <button type="button" className="qb-del" onClick={() => remove(l.key)} aria-label="Remove item"><Trash2 size={15} /></button>
+                          </div>
+                          <div className="qb-line-fields">
+                            {(l.areaBased || l.useArea) && (
+                              <label className="qb-toggle"><input type="checkbox" checked={l.useArea} onChange={(e) => patch(l.key, { useArea: e.target.checked })} /><Ruler size={13} /> By area</label>
+                            )}
+                            {l.useArea ? (
+                              <>
+                                <label>Area<input type="number" min="0" value={l.area} onChange={(e) => patch(l.key, { area: e.target.value })} placeholder="sq.ft" /></label>
+                                <label>Wastage %<input type="number" min="0" max="100" value={l.wastagePct} onChange={(e) => patch(l.key, { wastagePct: e.target.value })} /></label>
+                                {l.item && <label>Covers / {l.unit}<input type="number" min="0" step="0.01" value={l.coveragePerUnit} onChange={(e) => patch(l.key, { coveragePerUnit: e.target.value })} /></label>}
+                                <div className="qb-calc"><em>You need</em><b>{resolved || 0} {l.unit}</b></div>
+                              </>
+                            ) : (
+                              <label>Qty<input type="number" min="0" value={l.qty} onChange={(e) => patch(l.key, { qty: e.target.value })} /></label>
+                            )}
+                            <label>Rate ({sym})<input type="number" min="0" value={l.rate} onChange={(e) => patch(l.key, { rate: e.target.value })} /></label>
+                            <label>Disc %<input type="number" min="0" max="100" value={l.discountPct} onChange={(e) => patch(l.key, { discountPct: e.target.value })} /></label>
+                            <label>{settings.taxLabel || 'Tax'} %<input type="number" min="0" max="100" value={l.taxPct} onChange={(e) => patch(l.key, { taxPct: e.target.value })} /></label>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <aside className="qb-right">
+              <section className="qb-card qb-sum">
+                <div className="qb-card-title">Summary</div>
+                <div className="qb-row"><span>Subtotal</span><b>{inr(view.subtotal, sym)}</b></div>
+                {view.lineDiscountTotal > 0 && <div className="qb-row"><span>Item discounts</span><b>−{inr(view.lineDiscountTotal, sym)}</b></div>}
+                {!readOnly && (
+                  <div className="qb-disc">
+                    <span>Extra discount</span>
+                    <div className="qb-seg">
+                      <button type="button" className={discountType === 'percent' ? 'is-on' : ''} onClick={() => setDiscountType('percent')}>%</button>
+                      <button type="button" className={discountType === 'amount' ? 'is-on' : ''} onClick={() => setDiscountType('amount')}>{sym}</button>
+                    </div>
+                    <input type="number" min="0" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder="0" />
+                  </div>
+                )}
+                {view.overallDiscount > 0 && <div className="qb-row"><span>Extra discount</span><b>−{inr(view.overallDiscount, sym)}</b></div>}
+                {view.taxTotal > 0 && <div className="qb-row"><span>{settings.taxLabel || 'Tax'}</span><b>{inr(view.taxTotal, sym)}</b></div>}
+                <div className="qb-total"><span>Total</span><b>{inr(view.total, sym)}</b></div>
+                {view.discountTotal > 0 && <p className="qb-save-note">Customer saves {inr(view.discountTotal, sym)} ({view.discountPct}%)</p>}
+              </section>
+
+              {(needsApproval || (approval && approval !== 'not_required')) && (
+                <section className={`qb-approval is-${approval === 'pending' || (!quote && needsApproval && !isOwner) ? 'pending' : approval || 'approved'}`}>
+                  {approval === 'approved' ? <ShieldCheck size={18} /> : approval === 'rejected' ? <XCircle size={18} /> : <ShieldAlert size={18} />}
+                  <div>
+                    <b>
+                      {approval === 'approved' ? 'Discount approved' : approval === 'rejected' ? 'Discount rejected' : isOwner ? 'Large discount' : 'Owner approval needed'}
+                    </b>
+                    <span>
+                      {approval === 'approved' && `${quote.approval.decidedBy ? `By ${quote.approval.decidedBy}. ` : ''}You can send this quotation.`}
+                      {approval === 'rejected' && 'Reduce the discount and save again.'}
+                      {approval === 'pending' && (isOwner ? `${quote.approval.requestedBy || 'A salesperson'} asked for ${view.discountPct}% off (limit ${settings.approvalThresholdPct}%).` : 'You can send it after the owner approves it.')}
+                      {!approval && needsApproval && (isOwner ? `This is above the ${settings.approvalThresholdPct}% limit. As the owner it is approved automatically.` : `Above the ${settings.approvalThresholdPct}% limit. Save it and the owner will be asked to approve.`)}
+                      {approval === 'not_required' && needsApproval && `Above the ${settings.approvalThresholdPct}% limit. Save to ask for approval.`}
+                    </span>
+                    {isOwner && approval === 'pending' && (
+                      <div className="qb-approve">
+                        <button type="button" className="qb-ok" disabled={Boolean(busy)} onClick={() => onDecide('approved')}>Approve</button>
+                        <button type="button" className="qb-no" disabled={Boolean(busy)} onClick={() => onDecide('rejected')}>Reject</button>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              <section className="qb-card">
+                <label className="qb-field">Valid until
+                  <input type="date" value={validUntil} disabled={readOnly} onChange={(e) => setValidUntil(e.target.value)} />
+                </label>
+                <label className="qb-field">Notes for the customer
+                  <textarea rows={2} value={notes} disabled={readOnly} onChange={(e) => setNotes(e.target.value)} placeholder="Delivery timing, site details…" />
+                </label>
+                <label className="qb-field">Terms &amp; conditions
+                  <textarea rows={4} value={terms} disabled={readOnly} onChange={(e) => setTerms(e.target.value)} />
+                </label>
+              </section>
+            </aside>
+          </div>
+        )}
+
+        {error && <div className="qb-error-bar">{error}</div>}
+
+        <footer className="qb-foot">
+          <div className="qb-foot-left">
+            {readOnly && quote.status === 'sent' && (
+              <>
+                <button type="button" className="qb-btn qb-btn-ok" disabled={Boolean(busy)} onClick={() => onStatus('accepted')}><CheckCircle2 size={15} /> Accepted</button>
+                <button type="button" className="qb-btn qb-btn-no" disabled={Boolean(busy)} onClick={() => onStatus('declined')}><XCircle size={15} /> Declined</button>
+              </>
+            )}
+            {readOnly && (
+              <button type="button" className="qb-btn" onClick={() => onSaved && onSaved(null, { duplicate: quote })}><Copy size={15} /> Duplicate</button>
+            )}
+          </div>
+          <div className="qb-foot-right">
+            <button type="button" className="qb-btn" onClick={onPdf} disabled={Boolean(busy) || (!readOnly && !canSave)}><Download size={15} /> {busy === 'pdf' ? 'Preparing…' : 'PDF'}</button>
+            <button type="button" className="qb-btn qb-btn-wa" onClick={onWhatsApp} disabled={Boolean(busy) || (!readOnly && !canSave) || !customerPhone}><MessageCircle size={15} /> {busy === 'wa' ? 'Opening…' : readOnly ? 'WhatsApp' : 'Send on WhatsApp'}</button>
+            {!readOnly && (
+              <button type="button" className="qb-btn qb-btn-primary" onClick={onSaveDraft} disabled={Boolean(busy) || !canSave}>
+                {needsApproval && !isOwner ? <Clock size={15} /> : <Save size={15} />} {busy === 'save' ? 'Saving…' : needsApproval && !isOwner ? 'Save & ask approval' : 'Save draft'}
+              </button>
+            )}
+          </div>
+        </footer>
+      </div>
+    </div>,
+    document.body
+  );
+};
