@@ -148,6 +148,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   const onPdf = () => run('pdf', async () => {
     const q = readOnly ? quote : await save();
     downloadQuotationPdf(q, branding, settings);
+    toast.success(`${q.number} was downloaded as a PDF.`, 'Quotation');
   });
   const onWhatsApp = () => run('wa', async () => {
     let q = readOnly ? quote : await save();

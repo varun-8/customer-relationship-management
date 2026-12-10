@@ -2,7 +2,10 @@ import { QuoteError } from './QuoteError';
 import { createPortal } from 'react-dom';
 import { useCustomer } from '../../context/CustomerContext';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, FileText } from 'lucide-react';
+import { Plus, FileText, Download } from 'lucide-react';
+import { useBranding } from '../../context/BrandingContext';
+import { useToast } from '../../context/ToastContext';
+import { notifyError } from './quoteErrors';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { QuotationBuilderModal } from './QuotationBuilderModal';
@@ -63,6 +66,20 @@ export const QuotationsPanel = ({ customer = null }) => {
   const [filter, setFilter] = useState('all');
   const [builder, setBuilder] = useState(null); // { quote?, seed?, customer? } | {}
   const [picking, setPicking] = useState(false);
+  const [downloading, setDownloading] = useState('');
+  const branding = useBranding();
+  const toast = useToast();
+
+  // Downloads the branded PDF straight from the list (the PDF code loads only when it is first needed)
+  const download = async (e, r) => {
+    e.stopPropagation();
+    setDownloading(r._id);
+    try {
+      const [{ downloadQuotationPdf }, cat] = await Promise.all([import('./quotationPdf'), api.getCatalog()]);
+      downloadQuotationPdf(r, branding, cat.data?.settings || {});
+      toast.success(`${r.number} was downloaded as a PDF.`, 'Quotation');
+    } catch (err) { notifyError(toast, err, 'download the PDF'); } finally { setDownloading(''); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -106,7 +123,7 @@ export const QuotationsPanel = ({ customer = null }) => {
           </div>
         ) : (
           <table className="qp-table">
-            <thead><tr><th>Quotation</th>{!customer && <th>Customer</th>}<th>Prepared by</th><th>Valid until</th><th style={{ textAlign: 'right' }}>Total</th><th>Status</th></tr></thead>
+            <thead><tr><th>Quotation</th>{!customer && <th>Customer</th>}<th>Prepared by</th><th>Valid until</th><th style={{ textAlign: 'right' }}>Total</th><th>Status</th><th /></tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r._id} onClick={() => setBuilder({ quote: r })}>
@@ -119,6 +136,11 @@ export const QuotationsPanel = ({ customer = null }) => {
                     <span className={`qp-chip ${r.status}`}>{r.status}</span>{' '}
                     {r.approval?.status === 'pending' && <span className="qp-chip pending">{isOwner ? 'Approve?' : 'Awaiting approval'}</span>}
                     {r.approval?.status === 'rejected' && <span className="qp-chip rejected">Discount rejected</span>}
+                  </td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <button type="button" className="cs-secondary" title="Download PDF" disabled={downloading === r._id} onClick={(e) => download(e, r)}>
+                      <Download size={14} /> {downloading === r._id ? 'Preparing…' : 'PDF'}
+                    </button>
                   </td>
                 </tr>
               ))}
