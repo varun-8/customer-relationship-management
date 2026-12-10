@@ -347,6 +347,39 @@ export default function App() {
     }
     toast.success('Connected to the desktop CRM');
   };
+  // Shift reports saved while the desktop was unreachable are sent as soon as it is back
+  const flushingKpiRef = useRef(false);
+  useEffect(() => {
+    if (!isOnline || !authRoleState || flushingKpiRef.current) return undefined;
+    let cancelled = false;
+    (async () => {
+      flushingKpiRef.current = true;
+      try {
+        const raw = await AsyncStorage.getItem('@offline_kpi_reports');
+        const queue = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(queue) || queue.length === 0) return;
+        const keep = [];
+        let sent = 0;
+        for (const item of queue) {
+          if (cancelled) { keep.push(item); continue; }
+          const { timestamp, ...payload } = item;
+          const res = await apiClient.submitDailyKPI(payload);
+          if (res?.success) sent += 1;
+          else if (/can't reach/i.test(String(res?.message || ''))) keep.push(item); // still offline: try again later
+          // any other answer means the desktop refused it for good, so it is dropped instead of retried forever
+        }
+        if (keep.length) await AsyncStorage.setItem('@offline_kpi_reports', JSON.stringify(keep));
+        else await AsyncStorage.removeItem('@offline_kpi_reports');
+        if (sent > 0 && !cancelled) toast.success(sent === 1 ? 'Saved shift report sent to the desktop' : `${sent} saved shift reports sent to the desktop`);
+      } catch (e) {
+        console.warn('Could not send saved shift reports:', e.message);
+      } finally {
+        flushingKpiRef.current = false;
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isOnline, authRoleState]);
+
   const autoConnect = useAutoReconnect(isPairedState === false || (isPairedState === true && !isOnline), handleAutoConnected);
 
   // Network switched while connected: check the desktop at once, and start searching if it has moved
@@ -364,7 +397,7 @@ export default function App() {
     let fastTimer = null;
     let slowTimer = null;
     const startTimers = () => {
-      if (!fastTimer) fastTimer = setInterval(() => syncLiveRef.current(), 12000);
+      if (!fastTimer) fastTimer = setInterval(() => syncLiveRef.current(), 20000);
       // Branding, form schema and staff list rarely change: refresh them once a minute
       if (!slowTimer) {
         slowTimer = setInterval(() => {
