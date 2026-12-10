@@ -5,7 +5,8 @@ const { syncCustomerCommission, cancelCustomerCommission } = require('../utils/c
 const { containsRegex } = require('../utils/text');
 const { toDateString } = require('../utils/date');
 const { isSameStaff, staffNameRegex } = require('../utils/staff');
-const { isValidDay, isMonth } = require('../utils/input');
+const { isValidDay, isRealDay, isMonth } = require('../utils/input');
+const { buildWinBackSummary, monthRange, yearRange } = require('../utils/winBack');
 
 // the date and month filters are put into database searches: only real dates and months are accepted
 const badFilterInput = (query) => {
@@ -665,11 +666,15 @@ exports.deleteLostSale = async (req, res) => {
 
 /**
  * Reopen / Mark Deal as Win-Back Opportunity
+ * Keeps the lost-sale record (status 'win_back') so the win-back rate can be measured,
+ * moves the customer back into negotiation and schedules the follow-up task.
  */
 exports.reopenLostSale = async (req, res) => {
   try {
     const { id } = req.params;
-    const { winBackNotes } = req.body;
+    const body = req.body || {};
+    const winBackNotes = typeof body.winBackNotes === 'string' ? body.winBackNotes.trim() : '';
+    const strategy = ['match', 'halfway', 'hold', 'custom'].includes(body.strategy) ? body.strategy : null;
 
     const lostSale = await LostSale.findById(id);
     if (!lostSale) {
@@ -678,16 +683,54 @@ exports.reopenLostSale = async (req, res) => {
     if (req.user?.role === 'employee' && !isSameStaff(lostSale.salesperson, req.user.name)) {
       return res.status(403).json({ success: false, message: 'You can only reopen your own lost-sale records.' });
     }
+    if (lostSale.status === 'win_back') {
+      return res.status(409).json({ success: false, message: 'This deal has already been reopened as a win-back.' });
+    }
 
     const todayStr = toDateString(new Date());
+    const quote = Number(lostSale.quoteValue) || 0;
+
+    // follow-up task date: today unless a valid day is given
+    let followUpDate = todayStr;
+    if (body.followUpDate !== undefined && body.followUpDate !== null && body.followUpDate !== '') {
+      if (typeof body.followUpDate !== 'string' || !isRealDay(body.followUpDate)) {
+        return res.status(400).json({ success: false, message: 'Enter the follow-up date like 2026-09-01.' });
+      }
+      followUpDate = body.followUpDate;
+    }
+
+    // counter offer
+    let offer = null;
+    if (strategy) {
+      const raw = strategy === 'hold' && (body.counterValue === undefined || body.counterValue === '') ? quote : Number(body.counterValue);
+      if (!Number.isFinite(raw) || raw < 0 || raw > quote) {
+        return res.status(400).json({ success: false, message: 'The counter offer must be a number between 0 and the original quote.' });
+      }
+      const discountAmount = Math.max(quote - raw, 0);
+      offer = {
+        strategy,
+        counterValue: raw,
+        discountAmount,
+        discountPct: quote > 0 ? Math.round((discountAmount / quote) * 10000) / 100 : 0,
+      };
+    }
+
+    const offerLine = offer
+      ? (offer.discountAmount > 0
+        ? `Counter offer ₹${offer.counterValue.toLocaleString('en-IN')} (₹${offer.discountAmount.toLocaleString('en-IN')} / ${offer.discountPct}% off)`
+        : 'Holding the quoted price with added value')
+      : '';
+    const noteText = [offerLine, winBackNotes].filter(Boolean).join(' - ') || 'Reopened opportunity';
 
     lostSale.status = 'win_back';
     lostSale.winBackDate = new Date();
-    if (winBackNotes && winBackNotes.trim()) {
-      lostSale.winBackNotes = winBackNotes.trim();
+    lostSale.winBackFollowUp = followUpDate;
+    if (winBackNotes) {
+      lostSale.winBackNotes = winBackNotes;
       const dateTag = new Date().toLocaleDateString('en-IN');
-      lostSale.notes = `${lostSale.notes ? lostSale.notes + '\n' : ''}[Win-Back Reopened ${dateTag}]: ${winBackNotes.trim()}`;
+      lostSale.notes = `${lostSale.notes ? lostSale.notes + '\n' : ''}[Win-Back Reopened ${dateTag}]: ${winBackNotes}`;
     }
+    if (offer) lostSale.winBackOffer = offer;
 
     // Reopen in Customer collection if linked (match by customerRef, customerId, or phone)
     const cQuery = {
@@ -707,37 +750,43 @@ exports.reopenLostSale = async (req, res) => {
       }
     }
 
+    const winBackFields = {
+      status: 'Negotiation & Follow-up',
+      leadTemperature: 'Hot',
+      nextFollowUp: followUpDate,
+      lastReason: `Win-Back Reopened: ${noteText}`,
+      winBackNotes,
+    };
+    if (offer) winBackFields.quotationValue = offer.counterValue;
+
     if (linkedCustomer) {
       linkedCustomer.status = 'Negotiation & Follow-up';
       const currentData = linkedCustomer.data instanceof Map ? Object.fromEntries(linkedCustomer.data) : (linkedCustomer.data || {});
-      currentData.status = 'Negotiation & Follow-up';
-      currentData.lastReason = `Win-Back Reopened: ${winBackNotes ? winBackNotes.trim() : 'Customer re-engaged for negotiation'}`;
-      currentData.winBackNotes = winBackNotes ? winBackNotes.trim() : '';
-      currentData.nextFollowUp = todayStr;
-      currentData.discussionNotes = `${currentData.discussionNotes ? currentData.discussionNotes + '\n' : ''}[Win-Back ${todayStr}]: ${winBackNotes ? winBackNotes.trim() : 'Reopened opportunity'}`;
+      Object.assign(currentData, winBackFields);
+      currentData.discussionNotes = `${currentData.discussionNotes ? currentData.discussionNotes + '\n' : ''}[Win-Back ${todayStr}]: ${noteText}`;
 
       linkedCustomer.data = currentData;
       linkedCustomer.markModified('data');
       await linkedCustomer.save();
       await syncCustomerCommission(linkedCustomer, currentData, req.user);
+      lostSale.customerRef = linkedCustomer._id;
+      if (!lostSale.customerId) lostSale.customerId = linkedCustomer.customerId;
     } else {
       // If customer doesn't exist in Customer collection, create one so it appears in Leads and Follow-up sections
       try {
         const newCustomer = await createWithUniqueId((customerId) => Customer.create({
           customerId,
           status: 'Negotiation & Follow-up',
-          notes: winBackNotes ? `[Win-Back Reopened]: ${winBackNotes.trim()}` : 'Win-Back Reopened Opportunity',
+          notes: `[Win-Back Reopened]: ${noteText}`,
           data: {
             customerName: lostSale.customerName,
             phone: lostSale.phone || '',
             customerType: lostSale.customerType || 'Building Owner',
             requirement: lostSale.products || lostSale.requirements || ['Tiles'],
-            quotationValue: lostSale.quoteValue || 0,
+            quotationValue: quote,
             salesperson: lostSale.salesperson || 'Showroom Staff',
-            status: 'Negotiation & Follow-up',
-            nextFollowUp: todayStr,
-            lastReason: `Win-Back Reopened: ${winBackNotes ? winBackNotes.trim() : 'Customer re-engaged for negotiation'}`,
-            discussionNotes: `[Win-Back ${todayStr}]: ${winBackNotes ? winBackNotes.trim() : 'Reopened opportunity'}`,
+            ...winBackFields,
+            discussionNotes: `[Win-Back ${todayStr}]: ${noteText}`,
           },
           createdBy: {
             userId: req.user?._id,
@@ -752,17 +801,44 @@ exports.reopenLostSale = async (req, res) => {
       }
     }
 
-    // Remove from LostSale collection so it moves out of Lost Sales section and into Follow-up Sheet
-    await LostSale.findByIdAndDelete(id);
+    await lostSale.save();
 
     res.status(200).json({
       success: true,
       moved: true,
-      message: `Deal for ${lostSale.customerName} has been reopened & moved to the Follow-up Sheet!`,
-      data: { _id: id, customerName: lostSale.customerName, status: 'Negotiation & Follow-up' },
+      message: `Deal for ${lostSale.customerName} has been reopened & a follow-up is scheduled for ${followUpDate}.`,
+      data: {
+        _id: id,
+        customerName: lostSale.customerName,
+        status: 'Negotiation & Follow-up',
+        followUpDate,
+        offer,
+      },
     });
   } catch (error) {
     console.error('Error in reopenLostSale:', error);
     res.status(500).json({ success: false, message: error.message || 'Failed to reopen deal' });
+  }
+};
+
+/**
+ * Win-back performance: how many reopened deals turned into orders
+ */
+exports.getWinBackSummary = async (req, res) => {
+  try {
+    const { month, year } = req.query;
+    if (month !== undefined && month !== '' && !isMonth(month)) {
+      return res.status(400).json({ success: false, message: 'Enter the month like 2026-09.' });
+    }
+    if (year !== undefined && year !== '' && !/^\d{4}$/.test(String(year))) {
+      return res.status(400).json({ success: false, message: 'Enter the year like 2026.' });
+    }
+    const range = year ? yearRange(year) : monthRange(month || toDateString(new Date()).substring(0, 7));
+    const salesperson = req.user && req.user.role === 'employee' ? req.user.name : undefined;
+    const summary = await buildWinBackSummary({ ...range, salesperson });
+    res.status(200).json({ success: true, data: summary });
+  } catch (error) {
+    console.error('Error in getWinBackSummary:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to compute win-back summary' });
   }
 };

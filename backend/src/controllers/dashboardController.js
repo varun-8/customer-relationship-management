@@ -5,6 +5,7 @@ const SalesTarget = require('../models/SalesTarget');
 const YearlyTarget = require('../models/YearlyTarget');
 const User = require('../models/User');
 const { normalizeStaff } = require('../utils/staff');
+const { buildWinBackSummary, monthRange, yearRange } = require('../utils/winBack');
 
 // Helper to format Date to 'YYYY-MM-DD' in the server's LOCAL timezone.
 // (toISOString() is UTC and returns "yesterday" for the first hours of an IST day.)
@@ -548,6 +549,8 @@ exports.getDashboardMetrics = async (req, res) => {
       },
     };
 
+    const winBack = await buildWinBackSummary(monthRange(targetMonth));
+
     res.status(200).json({
       success: true,
       data: {
@@ -587,6 +590,7 @@ exports.getDashboardMetrics = async (req, res) => {
         salespersonPerformance,
         overdueFollowupsList: overdueFollowupList.slice(0, 5),
         recentDealWins: recentDealWins.slice(0, 5),
+        winBack,
         lostSalesSummary: {
           totalLostDeals: allLostSales.length,
           totalLostValue: allLostSales.reduce((acc, s) => acc + (Number(s.quoteValue) || 0), 0),
@@ -850,6 +854,8 @@ exports.getYearlyDashboard = async (req, res) => {
       (row, l) => { row.count += 1; row.value += Number(l.quoteValue) || 0; }
     ).sort((a, b) => b.value - a.value).slice(0, 6);
 
+    const winBack = await buildWinBackSummary(yearRange(year));
+
     res.status(200).json({
       success: true,
       data: {
@@ -893,6 +899,7 @@ exports.getYearlyDashboard = async (req, res) => {
         staff,
         lostReasons,
         competitors,
+        winBack,
       },
     });
   } catch (error) {

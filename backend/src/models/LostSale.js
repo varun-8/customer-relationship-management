@@ -84,6 +84,16 @@ const lostSaleSchema = new mongoose.Schema(
       default: 'lost',
       index: true,
     },
+    // Win-back workflow (set when a lost deal is reopened)
+    winBackDate: { type: Date, index: true },
+    winBackNotes: { type: String, trim: true },
+    winBackFollowUp: { type: String, trim: true }, // 'YYYY-MM-DD' follow-up task date
+    winBackOffer: {
+      strategy: { type: String, enum: ['match', 'halfway', 'hold', 'custom'] },
+      counterValue: { type: Number, min: 0 },
+      discountAmount: { type: Number, default: 0 },
+      discountPct: { type: Number, default: 0 },
+    },
     createdBy: {
       userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       name: { type: String, default: 'Showroom Staff' },

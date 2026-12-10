@@ -10,6 +10,7 @@ router.use(protect);
 router.post('/', lostSaleController.createLostSale);
 router.get('/', lostSaleController.getLostSalesList);
 router.get('/analytics', lostSaleController.getLostSalesAnalytics);
+router.get('/winback-summary', lostSaleController.getWinBackSummary);
 router.put('/:id', lostSaleController.updateLostSale);
 router.post('/:id/reopen', lostSaleController.reopenLostSale);
 router.delete('/:id', lostSaleController.deleteLostSale);
