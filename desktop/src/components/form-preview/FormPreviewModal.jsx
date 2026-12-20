@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Eye,
@@ -65,7 +66,7 @@ export const FormPreviewModal = ({ onClose, onPublishClick }) => {
     }
   };
 
-  return (
+  return createPortal(
     <div
       className="modal-backdrop"
       onClick={onClose}
@@ -212,6 +213,7 @@ export const FormPreviewModal = ({ onClose, onPublishClick }) => {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

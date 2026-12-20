@@ -300,3 +300,40 @@ button:disabled { cursor: not-allowed; }
   border-radius: 8px;
 }
 .password-warning .password-warning-close:hover { background: #fef3c7; }
+
+/* Smooth app flow polish: tabular numerals prevent jitter during live SSE updates */
+.kpi-stat-value,
+.kpi-tile b,
+.rf-stat-value,
+.rf-num,
+.rf-owed,
+.qp-amt,
+.staff-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp thin scrollbars inside primary scroll areas */
+.app-content,
+.modal-body,
+.qb-body,
+.rf-table-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+.app-content::-webkit-scrollbar,
+.modal-body::-webkit-scrollbar,
+.qb-body::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.app-content::-webkit-scrollbar-thumb,
+.modal-body::-webkit-scrollbar-thumb,
+.qb-body::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+}
+.app-content::-webkit-scrollbar-thumb:hover,
+.modal-body::-webkit-scrollbar-thumb:hover,
+.qb-body::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}

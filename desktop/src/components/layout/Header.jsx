@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, RefreshCw, WifiOff, QrCode, Smartphone, Target } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Plus, RefreshCw, WifiOff, QrCode, Smartphone, Target, UserPlus, FileText, Handshake, ChevronDown } from 'lucide-react';
 import { api } from '../../services/api';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
 
 export const Header = ({
   title,
@@ -18,9 +19,22 @@ export const Header = ({
   lastSyncTime,
   showTargetPill = false,
   onOpenDashboard,
+  onQuickNavigate,
 }) => {
   const [activeDeviceCount, setActiveDeviceCount] = useState(0);
   const [targetProgress, setTargetProgress] = useState(null);
+  const [showQuickMenu, setShowQuickMenu] = useState(false);
+  const quickMenuRef = useRef(null);
+
+  useEffect(() => {
+    const closeMenu = (e) => {
+      if (quickMenuRef.current && !quickMenuRef.current.contains(e.target)) {
+        setShowQuickMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', closeMenu);
+    return () => document.removeEventListener('mousedown', closeMenu);
+  }, []);
 
   const checkDevices = async () => {
     try {
@@ -51,7 +65,9 @@ export const Header = ({
     fetchTargetProgress();
   }, [showTargetPill]);
 
-  useVisiblePolling(checkDevices, 15000);
+  useLiveEvents(['devices'], checkDevices);
+  useLiveEvents(['customers', 'dashboard', 'quotations'], fetchTargetProgress);
+  useVisiblePolling(checkDevices, 30000);
   useVisiblePolling(fetchTargetProgress, 60000);
 
   return (
@@ -75,6 +91,82 @@ export const Header = ({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        {/* Compact Quick Create Menu */}
+        {(onAddCustomer || onQuickNavigate) && (
+          <div ref={quickMenuRef} style={{ position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setShowQuickMenu((v) => !v)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                backgroundColor: '#2563EB',
+                border: 'none',
+                color: '#FFFFFF',
+                padding: '7px 12px',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)',
+              }}
+              title="Quick create from any tab"
+            >
+              <Plus size={14} />
+              <span>New</span>
+              <ChevronDown size={12} />
+            </button>
+            {showQuickMenu && (
+              <div
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 6px)',
+                  minWidth: '176px',
+                  background: '#FFFFFF',
+                  border: '1px solid #E2E8F0',
+                  borderRadius: '10px',
+                  boxShadow: '0 14px 32px -10px rgba(15, 23, 42, 0.22)',
+                  padding: '5px',
+                  zIndex: 500,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                }}
+              >
+                {onAddCustomer && (
+                  <button
+                    type="button"
+                    onClick={() => { setShowQuickMenu(false); onAddCustomer(); }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#0F172A', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
+                  >
+                    <UserPlus size={14} color="#2563EB" /> Add Customer <span style={{ marginLeft: 'auto', fontSize: '10px', color: '#94A3B8' }}>Ctrl+N</span>
+                  </button>
+                )}
+                {onQuickNavigate && (
+                  <button
+                    type="button"
+                    onClick={() => { setShowQuickMenu(false); onQuickNavigate('quotations'); }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#0F172A', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
+                  >
+                    <FileText size={14} color="#4F46E5" /> Quotations
+                  </button>
+                )}
+                {onQuickNavigate && (
+                  <button
+                    type="button"
+                    onClick={() => { setShowQuickMenu(false); onQuickNavigate('referrers'); }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#0F172A', fontSize: '12.5px', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
+                  >
+                    <Handshake size={14} color="#0D9488" /> Referrers
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Owner Monthly Target Progress Pill */}
         {showTargetPill && targetProgress && onOpenDashboard && (
           <button

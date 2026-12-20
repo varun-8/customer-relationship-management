@@ -18,6 +18,7 @@ import {
   Receipt,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { preloadView } from '../../utils/viewPreloaders';
 import { useBranding } from '../../context/BrandingContext';
 import { useCustomer } from '../../context/CustomerContext';
 import { useToneDown } from '../../context/ToneDownContext';
@@ -234,6 +235,8 @@ export const Sidebar = ({
                     key={item.id}
                     type="button"
                     onClick={() => setActiveTab(item.id)}
+                    onMouseEnter={() => preloadView(item.id)}
+                    onFocus={() => preloadView(item.id)}
                     className={`sidebar-nav-item ${isActive ? 'sidebar-nav-item-active' : ''}`}
                     title={isCollapsed ? (item.badgeTitle ? `${item.label} — ${item.badgeTitle}` : item.label) : item.badgeTitle}
                   >

@@ -84,6 +84,10 @@ export const ReferrersView = () => {
 
   useLiveEvents(['referrers', 'customers', 'quotations'], loadAll);
   useVisiblePolling(loadAll, 60000);
+  useEffect(() => {
+    window.addEventListener('vasantham_manual_refresh', loadAll);
+    return () => window.removeEventListener('vasantham_manual_refresh', loadAll);
+  }, [loadAll]);
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();

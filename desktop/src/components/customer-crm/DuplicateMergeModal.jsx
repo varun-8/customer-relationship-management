@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Merge, Phone, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -13,7 +14,7 @@ export const DuplicateMergeModal = ({ onClose, onMerged }) => {
   const [mergingKey, setMergingKey] = useState('');
   const [primaryByGroup, setPrimaryByGroup] = useState({});
 
-  useEscapeKey(onClose);
+  useEscapeKey(true, onClose);
 
   const loadDuplicates = async () => {
     setLoading(true);
@@ -57,7 +58,7 @@ export const DuplicateMergeModal = ({ onClose, onMerged }) => {
     }
   };
 
-  return (
+  return createPortal(
     <div
       className="modal-backdrop"
       style={{
@@ -217,6 +218,7 @@ export const DuplicateMergeModal = ({ onClose, onMerged }) => {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

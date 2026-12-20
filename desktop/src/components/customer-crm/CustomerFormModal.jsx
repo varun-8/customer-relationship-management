@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   UserPlus,
@@ -507,7 +508,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
     </div>
   );
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card cf-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         {/* ---------- left rail: who / where am I / how far along ---------- */}
@@ -689,6 +690,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
           }}
         />
       )}
-    </div>
+    </div>,
+    document.body
   );
 };

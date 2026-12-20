@@ -24,6 +24,9 @@ export const BulkActionBar = ({
   return (
     <div
       style={{
+        position: 'sticky',
+        top: '8px',
+        zIndex: 12,
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
@@ -33,6 +36,7 @@ export const BulkActionBar = ({
         borderRadius: '10px',
         background: '#EFF6FF',
         border: '1px solid #BFDBFE',
+        boxShadow: '0 8px 20px -10px rgba(37, 99, 235, 0.25)',
         fontSize: '12.5px',
       }}
     >

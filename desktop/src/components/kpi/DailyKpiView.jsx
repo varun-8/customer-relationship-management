@@ -123,6 +123,11 @@ export const DailyKpiView = () => {
   useLiveEvents(['kpi', 'customers'], () => {
     Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]);
   });
+  useEffect(() => {
+    const onRefresh = () => Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]);
+    window.addEventListener('vasantham_manual_refresh', onRefresh);
+    return () => window.removeEventListener('vasantham_manual_refresh', onRefresh);
+  }, [selectedDay, staffFilter, selectedMonth]);
   useVisiblePolling(
     () => Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]),
     60000,

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Wifi,
@@ -109,7 +110,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
     }
   };
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal-card"
@@ -643,6 +644,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
           <div style={{ width: '90px', height: '4px', background: '#CBD5E1', borderRadius: '4px' }} />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

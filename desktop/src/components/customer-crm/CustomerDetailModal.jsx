@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Edit3,
@@ -217,7 +218,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
     (f) => f.active && !standardFieldKeys.includes(f.name)
   );
 
-  return (
+  return createPortal(
     <div
       className="modal-backdrop"
       onClick={onClose}
@@ -1297,6 +1298,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
         </div>
       </div>
       {showQuotes && <CustomerQuotesModal customer={customer} onClose={() => setShowQuotes(false)} />}
-    </div>
+    </div>,
+    document.body
   );
 };

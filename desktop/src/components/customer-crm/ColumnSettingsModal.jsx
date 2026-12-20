@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Columns, Check, Search, RotateCcw, CheckSquare, Square, AlertCircle } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 
@@ -141,7 +142,7 @@ export const ColumnSettingsModal = ({ allFields = [], visibleColumnKeys = [], se
     });
   }, [safeAllFields, systemKeysSet, searchTerm]);
 
-  return (
+  return createPortal(
     <div
       className="modal-backdrop"
       style={{
@@ -502,7 +503,8 @@ export const ColumnSettingsModal = ({ allFields = [], visibleColumnKeys = [], se
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

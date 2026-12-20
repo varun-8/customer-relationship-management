@@ -16,22 +16,23 @@ import { AppLoadingScreen } from './components/common/AppLoadingScreen';
 import { LoginPage } from './components/auth/LoginPage';
 import { api } from './services/api';
 import { saveStatusTemplates } from './utils/whatsappHelper';
+import { viewLoaders } from './utils/viewPreloaders';
 import { getEffectiveAllowedMenus, canUserAccessTab } from './constants/menuPermissions';
 
 // Code-split heavy views so they are only parsed/loaded when first opened (lower RAM + faster startup)
-const QuotationsPanel = lazy(() => import('./components/quotations/QuotationsPanel').then((m) => ({ default: m.QuotationsPanel })));
-const SettingsView = lazy(() => import('./components/settings/SettingsView').then((m) => ({ default: m.SettingsView })));
+const QuotationsPanel = lazy(() => viewLoaders.quotations().then((m) => ({ default: m.QuotationsPanel })));
+const SettingsView = lazy(() => viewLoaders.settings().then((m) => ({ default: m.SettingsView })));
 const SequenceConfigModal = lazy(() => import('./components/settings/SequenceConfigModal').then((m) => ({ default: m.SequenceConfigModal })));
 const FormVersionHistoryModal = lazy(() => import('./components/settings/FormVersionHistoryModal').then((m) => ({ default: m.FormVersionHistoryModal })));
 const MobileSimulatorModal = lazy(() => import('./components/mobile-simulator/MobileSimulatorModal').then((m) => ({ default: m.MobileSimulatorModal })));
-const DailyKpiView = lazy(() => import('./components/kpi/DailyKpiView').then((m) => ({ default: m.DailyKpiView })));
-const LostSalesView = lazy(() => import('./components/lost-sales/LostSalesView').then((m) => ({ default: m.LostSalesView })));
-const ExecutiveDashboardView = lazy(() => import('./components/dashboard/ExecutiveDashboardView').then((m) => ({ default: m.ExecutiveDashboardView })));
-const FollowupSheetView = lazy(() => import('./components/followups/FollowupSheetView').then((m) => ({ default: m.FollowupSheetView })));
-const EmployeeManagementView = lazy(() => import('./components/employees/EmployeeManagementView').then((m) => ({ default: m.EmployeeManagementView })));
-const MobilePairingView = lazy(() => import('./components/mobile-pairing/MobilePairingView').then((m) => ({ default: m.MobilePairingView })));
-const ReferrersView = lazy(() => import('./components/referrers/ReferrersView').then((m) => ({ default: m.ReferrersView })));
-const ReportsView = lazy(() => import('./components/reports/ReportsView').then((m) => ({ default: m.ReportsView })));
+const DailyKpiView = lazy(() => viewLoaders.kpi().then((m) => ({ default: m.DailyKpiView })));
+const LostSalesView = lazy(() => viewLoaders.lost().then((m) => ({ default: m.LostSalesView })));
+const ExecutiveDashboardView = lazy(() => viewLoaders.dashboard().then((m) => ({ default: m.ExecutiveDashboardView })));
+const FollowupSheetView = lazy(() => viewLoaders.followups().then((m) => ({ default: m.FollowupSheetView })));
+const EmployeeManagementView = lazy(() => viewLoaders.employees().then((m) => ({ default: m.EmployeeManagementView })));
+const MobilePairingView = lazy(() => viewLoaders['mobile-pairing']().then((m) => ({ default: m.MobilePairingView })));
+const ReferrersView = lazy(() => viewLoaders.referrers().then((m) => ({ default: m.ReferrersView })));
+const ReportsView = lazy(() => viewLoaders.reports().then((m) => ({ default: m.ReportsView })));
 // The "change your password" banner is switched off; set to true to show it again.
 const SHOW_DEFAULT_PASSWORD_WARNING = false;
 
@@ -46,8 +47,20 @@ const MainAppContent = () => {
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadTakingLong, setLoadTakingLong] = useState(false);
 
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      return sessionStorage.getItem('vasantham_active_tab') || 'dashboard';
+    } catch {
+      return 'dashboard';
+    }
+  });
   const [settingsInitialTab, setSettingsInitialTab] = useState('branding');
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('vasantham_active_tab', activeTab);
+    } catch { /* ignore */ }
+  }, [activeTab]);
   const [passwordWarningDismissed, setPasswordWarningDismissed] = useState(() => {
     try { return sessionStorage.getItem('passwordWarningDismissed') === '1'; } catch { return false; }
   });
@@ -78,8 +91,17 @@ const MainAppContent = () => {
           setShowAddCustomerModal(true);
         }
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        // Context-aware Ctrl+K: focus the active tab's own search input if present, else jump to Customers
+        const localSearch = contentRef.current?.querySelector(
+          '#crm-customer-search-input, input[type="search"], input[placeholder*="Search" i]'
+        );
+        if (localSearch) {
+          localSearch.focus();
+          if (typeof localSearch.select === 'function') localSearch.select();
+          return;
+        }
         if (canAccess('customers')) {
-          e.preventDefault();
           setActiveTab('customers');
           setTimeout(() => {
             const searchEl = document.getElementById('crm-customer-search-input');
@@ -87,7 +109,7 @@ const MainAppContent = () => {
               searchEl.focus();
               searchEl.select();
             }
-          }, 60);
+          }, 80);
         }
       } else if (e.key === 'Escape') {
         if (e.defaultPrevented || hasActiveEscapeHandler()) return;
@@ -127,12 +149,18 @@ const MainAppContent = () => {
   const [isCheckingServer, setIsCheckingServer] = useState(false);
   const { deleteCustomer, refreshAll, isRefreshing, lastSyncTime, setStatus } = useCustomer();
   const contentRef = useContentWidthRef(); // adds cw-lt… classes so layouts adapt to the real content width
-  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Reset scroll offset smoothly to the top whenever switching tabs
+  useEffect(() => {
+    if (contentRef.current) {
+      contentRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
 
   const handleManualRefresh = async () => {
     try {
       await refreshAll(false);
-      setRefreshKey((prev) => prev + 1);
+      window.dispatchEvent(new CustomEvent('vasantham_manual_refresh'));
       toast.info('Showroom database synchronized successfully.', 'Refreshed');
     } catch (e) {
       toast.error('Could not refresh data: ' + e.message, 'Sync Error');
@@ -366,6 +394,8 @@ const MainAppContent = () => {
           lastSyncTime={lastSyncTime}
           showTargetPill={isOwner}
           onOpenDashboard={() => setActiveTab('dashboard')}
+          onAddCustomer={canAccess('customers') ? () => setShowAddCustomerModal(true) : undefined}
+          onQuickNavigate={(tabId) => canAccess(tabId) && setActiveTab(tabId)}
         />
 
         {SHOW_DEFAULT_PASSWORD_WARNING && user.usesDefaultPassword && !passwordWarningDismissed && (
@@ -388,7 +418,7 @@ const MainAppContent = () => {
         )}
 
         <div className="app-content" ref={contentRef}>
-          <div key={`${activeTab}-${refreshKey}`} className="tab-view-transition workspace-section">
+          <div key={activeTab} className="tab-view-transition workspace-section">
           <ErrorBoundary>
             <Suspense
               fallback={

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Upload,
   FileSpreadsheet,
@@ -234,8 +235,8 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
     }
   };
 
-  return (
-    <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 9999 }}>
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 100018 }}>
       <div
         className="modal-card"
         style={{
@@ -479,6 +480,7 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Check,
@@ -96,7 +97,7 @@ export const FieldConfigModal = ({ field, onClose }) => {
     }));
   };
 
-  return (
+  return createPortal(
     <div
       className="modal-backdrop"
       onClick={onClose}
@@ -508,6 +509,7 @@ export const FieldConfigModal = ({ field, onClose }) => {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

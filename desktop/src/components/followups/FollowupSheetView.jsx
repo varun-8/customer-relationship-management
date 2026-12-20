@@ -170,6 +170,21 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
     fetchFollowups();
   }, [activeTab, temperatureFilter, salespersonFilter]);
 
+  // Smooth debounced search as staff types (skips initial empty mount)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (search.trim()) fetchFollowups(true);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // Listen to header manual refresh without remounting view state
+  useEffect(() => {
+    const onRefresh = () => fetchFollowups(true);
+    window.addEventListener('vasantham_manual_refresh', onRefresh);
+    return () => window.removeEventListener('vasantham_manual_refresh', onRefresh);
+  }, [activeTab, temperatureFilter, salespersonFilter, search]);
+
   // Live Auto-Sync: instant SSE updates + 45s safety-net poll
   useLiveEvents(['followups', 'customers'], () => fetchFollowups(true));
   useVisiblePolling(() => fetchFollowups(true), 45000, [activeTab, temperatureFilter, salespersonFilter, search]);

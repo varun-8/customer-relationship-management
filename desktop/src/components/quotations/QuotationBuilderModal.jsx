@@ -11,6 +11,7 @@ import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { SignaturePad } from '../common/SignaturePad';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { copyText } from '../../utils/clipboard';
 import { computeTotals, lineQty, inr, dmy, quotationMessage, whatsappLink } from './quoteMath';
 import { downloadQuotationPdf, printQuotationPdf } from './quotationPdf';
@@ -30,7 +31,6 @@ const fromQuoteLine = (l, categories) => {
 };
 
 export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onClose, onSaved }) => {
-  useEscapeKey(true, onClose);
   const toast = useToast();
   const { user } = useAuth();
   const { branding } = useBranding();
@@ -75,7 +75,37 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   const [orderErr, setOrderErr] = useState('');
   const [savingToCatalogKey, setSavingToCatalogKey] = useState('');
   const [saveCatByLine, setSaveCatByLine] = useState({});
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const [initialSnap, setInitialSnap] = useState(null);
   const customerPhone = quotePhone || quote?.phone || cData.phone || seed?.phone || '';
+
+  const currentSnap = useMemo(
+    () =>
+      JSON.stringify({
+        lines: lines.map((l) => [l.name, l.room, l.qty, l.area, l.rate, l.discountPct, l.taxPct]),
+        additionalCharges: additionalCharges.map((c) => [c.label, c.amount]),
+        discountType,
+        discountValue,
+        notes,
+        terms,
+        documentTitle,
+      }),
+    [lines, additionalCharges, discountType, discountValue, notes, terms, documentTitle]
+  );
+
+  useEffect(() => {
+    if (catalog && initialSnap === null) {
+      setInitialSnap(currentSnap);
+    }
+  }, [catalog, initialSnap, currentSnap]);
+
+  const isDirty = !readOnly && initialSnap !== null && initialSnap !== currentSnap;
+  const requestClose = useCallback(() => {
+    if (isDirty) setShowDiscardConfirm(true);
+    else onClose();
+  }, [isDirty, onClose]);
+
+  useEscapeKey(!showSignModal && !showOrderModal && !showDiscardConfirm, requestClose);
 
   useEscapeKey(showSignModal, () => !signing && setShowSignModal(false));
   useEscapeKey(showOrderModal, () => !confirmingOrder && setShowOrderModal(false));
@@ -414,7 +444,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
     : null;
 
   return createPortal(
-    <div className="qb-backdrop" onClick={onClose} role="presentation">
+    <div className="qb-backdrop" onClick={requestClose} role="presentation">
       <div className="qb-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
         <header className="qb-head">
           <div className="qb-head-main">
@@ -424,7 +454,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
               <p>{customerName || 'Choose a customer'}{customerPhone ? ` · ${customerPhone}` : ''}{quote?.validUntil ? ` · valid until ${dmy(quote.validUntil)}` : ''}</p>
             </div>
           </div>
-          <button type="button" className="qb-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button type="button" className="qb-x" onClick={requestClose} aria-label="Close"><X size={18} /></button>
         </header>
 
         {loadError ? (
@@ -862,6 +892,18 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
           </div>
         </div>
       )}
+      <ConfirmDialog
+        isOpen={showDiscardConfirm}
+        title="Discard Unsaved Changes?"
+        message="You have unsaved items or edits on this quotation. Close without saving?"
+        confirmLabel="Discard"
+        tone="warning"
+        onCancel={() => setShowDiscardConfirm(false)}
+        onConfirm={() => {
+          setShowDiscardConfirm(false);
+          onClose();
+        }}
+      />
     </div>,
     document.body
   );

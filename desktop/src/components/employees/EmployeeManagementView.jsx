@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Users,
   UserPlus,
@@ -21,6 +22,7 @@ import { exportToCSV } from '../../utils/reportPdfGenerator';
 import { EmployeeFormModal } from './EmployeeFormModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { copyText } from '../../utils/clipboard';
 
 export const EmployeeManagementView = () => {
@@ -39,6 +41,10 @@ export const EmployeeManagementView = () => {
   const [resetUser, setResetUser] = useState(null);
   const [resetPasswordVal, setResetPasswordVal] = useState('');
   const [resettingPw, setResettingPw] = useState(false);
+
+  useEscapeKey(Boolean(resetUser), () => {
+    if (!resettingPw) setResetUser(null);
+  });
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -599,7 +605,7 @@ export const EmployeeManagementView = () => {
         onConfirm={confirmDeleteUser}
       />
 
-      {resetUser && (
+      {resetUser && createPortal(
         <div
           className="modal-backdrop"
           style={{
@@ -654,7 +660,8 @@ export const EmployeeManagementView = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
