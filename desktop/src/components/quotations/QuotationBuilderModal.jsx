@@ -147,12 +147,12 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   });
   const onPdf = () => run('pdf', async () => {
     const q = readOnly ? quote : await save();
-    downloadQuotationPdf(q, branding, settings);
+    await downloadQuotationPdf(q, branding, settings);
     toast.success(`${q.number} was downloaded as a PDF.`, 'Quotation');
   });
   const onPrint = () => run('print', async () => {
     const q = readOnly ? quote : await save();
-    printQuotationPdf(q, branding, settings);
+    await printQuotationPdf(q, branding, settings);
   });
   const onWhatsApp = () => run('wa', async () => {
     let q = readOnly ? quote : await save();
@@ -162,7 +162,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
       q = (await api.setQuotationStatus(q._id, 'sent')).data;
       setQuote(q); onSaved && onSaved(q);
     }
-    downloadQuotationPdf(q, branding, settings);
+    await downloadQuotationPdf(q, branding, settings);
     const text = quotationMessage(q, { appName: branding.appName, phone: branding.phone, sym });
     const win = window.open(whatsappLink(customerPhone, text), '_blank', 'noopener');
     if (!win) { toast.warning?.('The PDF was downloaded, but the browser blocked WhatsApp from opening. Allow pop-ups for this app and press WhatsApp again.', 'WhatsApp blocked'); return; }

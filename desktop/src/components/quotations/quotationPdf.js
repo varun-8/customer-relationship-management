@@ -1,116 +1,394 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { dmy } from './quoteMath';
+import { amountInWords, dmy, mergeTemplate } from './quoteMath';
 
 const hexToRgb = (hex) => {
-  const h = String(hex || '#2563EB').replace('#', '');
-  const f = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.padEnd(6, '0');
+  const raw = String(hex || '').trim();
+  if (!/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(raw)) return [37, 99, 235];
+  const h = raw.slice(1);
+  const f = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
   return [parseInt(f.slice(0, 2), 16), parseInt(f.slice(2, 4), 16), parseInt(f.slice(4, 6), 16)];
 };
+
 // jsPDF's built-in fonts cannot draw the rupee sign, so the PDF writes amounts as "Rs."
 const money = (n, sym) => `${sym === '₹' ? 'Rs. ' : sym}${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
 
-/** Branded quotation PDF. Returns the jsPDF document (call .save or .output on it). */
+const STATUS_STYLE = {
+  draft: { label: 'DRAFT', fill: [241, 245, 249], text: [71, 85, 105] },
+  sent: { label: 'SENT', fill: [219, 234, 254], text: [29, 78, 216] },
+  accepted: { label: 'ACCEPTED', fill: [220, 252, 231], text: [21, 128, 61] },
+  declined: { label: 'DECLINED', fill: [254, 226, 226], text: [185, 28, 28] },
+};
+
+/** Branded, customizable quotation PDF. Returns the jsPDF document (call .save or .output on it). */
 export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
+  const tpl = mergeTemplate(settings);
   const sym = settings.currencySymbol || '₹';
-  const color = hexToRgb(branding.primaryColor);
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const color = hexToRgb(tpl.accentColor || branding.primaryColor);
+  const doc = new jsPDF({ unit: 'mm', format: tpl.paperSize === 'letter' ? 'letter' : 'a4' });
   const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
   const M = 14;
+  const bottomLimit = H - 18;
+  const isModern = tpl.layout === 'modern';
+  const isMinimal = tpl.layout === 'minimal';
 
-  doc.setFillColor(...color);
-  doc.rect(0, 0, W, 5, 'F');
+  // ---- Header ----
+  const logo = tpl.showLogo && typeof branding.logoImage === 'string' && /^data:image\/(png|jpe?g|webp)/i.test(branding.logoImage)
+    ? branding.logoImage
+    : null;
 
-  let x = M;
-  const logo = typeof branding.logoImage === 'string' && /^data:image\/(png|jpe?g)/.test(branding.logoImage) ? branding.logoImage : null;
-  if (logo) {
-    try { doc.addImage(logo, /png/.test(logo) ? 'PNG' : 'JPEG', M, 11, 16, 16); x = M + 20; } catch (e) { x = M; }
+  const infoLines = [];
+  if (tpl.showTagline && branding.tagline) infoLines.push(String(branding.tagline));
+  if (tpl.showAddress && branding.address) infoLines.push(String(branding.address));
+  const contactParts = [
+    tpl.showPhone && branding.phone ? `Phone: ${branding.phone}` : '',
+    tpl.showGstin && branding.gstin ? `${settings.taxLabel || 'GSTIN'}: ${branding.gstin}` : '',
+    tpl.headerEmail || '',
+    tpl.headerWebsite || '',
+  ].filter(Boolean);
+  if (contactParts.length) infoLines.push(contactParts.join('  |  '));
+
+  const brandX = logo ? M + 20 : M;
+  const brandMaxW = W - brandX - 66;
+  const wrappedInfo = infoLines.flatMap((line) => doc.splitTextToSize(line, brandMaxW));
+  const headerBottom = Math.max(logo ? 29 : 20, 17 + wrappedInfo.length * 4 + (tpl.documentSubtitle ? 4 : 0));
+
+  if (isModern) {
+    const bannerH = Math.max(34, headerBottom + 4);
+    doc.setFillColor(...color).rect(0, 0, W, bannerH, 'F');
+    if (logo) {
+      doc.setFillColor(255, 255, 255).roundedRect(M, 9, 17, 17, 2, 2, 'F');
+      try {
+        doc.addImage(logo, /jpe?g/i.test(logo) ? 'JPEG' : 'PNG', M + 1, 10, 15, 15);
+      } catch (e) {
+        // ignore bad image data
+      }
+    }
+    doc.setTextColor(255, 255, 255).setFont('helvetica', 'bold').setFontSize(14.5);
+    doc.text(String(branding.appName || 'Quotation'), brandX, 14.5);
+    doc.setFont('helvetica', 'normal').setFontSize(8.2).setTextColor(241, 245, 249);
+    if (wrappedInfo.length) doc.text(wrappedInfo, brandX, 19.5);
+
+    doc.setFont('helvetica', 'bold').setFontSize(16.5).setTextColor(255, 255, 255);
+    doc.text(String(tpl.documentTitle || 'QUOTATION').toUpperCase(), W - M, 14.5, { align: 'right' });
+    if (tpl.documentSubtitle) {
+      doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(241, 245, 249);
+      doc.text(String(tpl.documentSubtitle), W - M, 19.5, { align: 'right' });
+    }
+    if (tpl.showWatermarkStatus && q.status) {
+      const st = STATUS_STYLE[q.status] || STATUS_STYLE.draft;
+      const badgeY = tpl.documentSubtitle ? 22.5 : 18.5;
+      doc.setFillColor(255, 255, 255).roundedRect(W - M - 24, badgeY, 24, 5.5, 2.5, 2.5, 'F');
+      doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...color);
+      doc.text(st.label, W - M - 12, badgeY + 3.9, { align: 'center' });
+    }
+    var metaTop = bannerH + 6;
+  } else {
+    if (!isMinimal) {
+      doc.setFillColor(...color).rect(0, 0, W, 4.5, 'F');
+    }
+    if (logo) {
+      try {
+        doc.addImage(logo, /jpe?g/i.test(logo) ? 'JPEG' : 'PNG', M, 10, 16, 16);
+      } catch (e) {
+        // ignore bad image data
+      }
+    }
+    doc.setTextColor(15, 23, 42).setFont('helvetica', 'bold').setFontSize(15);
+    doc.text(String(branding.appName || 'Quotation'), brandX, 14.5);
+    doc.setFont('helvetica', 'normal').setFontSize(8.2).setTextColor(100, 116, 139);
+    if (wrappedInfo.length) doc.text(wrappedInfo, brandX, 19.5);
+
+    doc.setFont('helvetica', 'bold').setFontSize(17.5).setTextColor(...(isMinimal ? [15, 23, 42] : color));
+    doc.text(String(tpl.documentTitle || 'QUOTATION').toUpperCase(), W - M, 14.5, { align: 'right' });
+    let rightY = 19.5;
+    if (tpl.documentSubtitle) {
+      doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(100, 116, 139);
+      doc.text(String(tpl.documentSubtitle), W - M, rightY, { align: 'right' });
+      rightY += 4.5;
+    }
+    if (tpl.showWatermarkStatus && q.status) {
+      const st = STATUS_STYLE[q.status] || STATUS_STYLE.draft;
+      doc.setFillColor(...st.fill).roundedRect(W - M - 24, rightY - 1, 24, 5.5, 2.5, 2.5, 'F');
+      doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...st.text);
+      doc.text(st.label, W - M - 12, rightY + 2.9, { align: 'center' });
+    }
+
+    const dividerY = headerBottom + 2;
+    if (isMinimal) {
+      doc.setDrawColor(...color).setLineWidth(0.7).line(M, dividerY, W - M, dividerY);
+    } else {
+      doc.setDrawColor(226, 232, 240).setLineWidth(0.3).line(M, dividerY, W - M, dividerY);
+    }
+    var metaTop = dividerY + 5;
   }
-  doc.setTextColor(15, 23, 42);
-  doc.setFont('helvetica', 'bold').setFontSize(15).text(String(branding.appName || 'Quotation'), x, 17);
-  doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(100, 116, 139);
-  const sub = [branding.tagline, branding.address].filter(Boolean).join('  |  ');
-  if (sub) doc.text(doc.splitTextToSize(sub, W - x - 70), x, 22);
-  const contact = [branding.phone && `Phone: ${branding.phone}`, branding.gstin && `${settings.taxLabel || 'GSTIN'}: ${branding.gstin}`].filter(Boolean).join('   ');
-  if (contact) doc.text(contact, x, 29);
 
-  doc.setFont('helvetica', 'bold').setFontSize(18).setTextColor(...color).text('QUOTATION', W - M, 17, { align: 'right' });
-  doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(71, 85, 105);
-  doc.text(String(q.number), W - M, 23, { align: 'right' });
-  doc.text(`Date: ${dmy(q.createdAt ? new Date(q.createdAt).toISOString() : new Date().toISOString())}`, W - M, 28, { align: 'right' });
-  if (q.validUntil) doc.text(`Valid until: ${dmy(q.validUntil)}`, W - M, 33, { align: 'right' });
+  // ---- Two-column Prepared For & Quotation Details ----
+  const colGap = 5;
+  const leftW = (W - 2 * M - colGap) * 0.56;
+  const rightW = (W - 2 * M - colGap) * 0.44;
+  const rightX = M + leftW + colGap;
 
-  // customer
-  const top = 40;
+  const custLines = [];
+  if (tpl.showCustomerId && q.customerId) custLines.push(`Customer ID: ${q.customerId}`);
+  if (tpl.showPreparedForPhone && q.phone) custLines.push(`Phone: ${q.phone}`);
+  if (tpl.showSiteLocation && q.siteLocation) custLines.push(...doc.splitTextToSize(`Site: ${q.siteLocation}`, leftW - 10));
+
+  const issuedDate = dmy(q.createdAt ? new Date(q.createdAt).toISOString() : new Date().toISOString());
+  const detailPairs = [
+    ['Quotation No.', String(q.number || '')],
+    issuedDate ? ['Issue Date', issuedDate] : null,
+    tpl.showValidUntil && q.validUntil ? ['Valid Until', dmy(q.validUntil)] : null,
+    tpl.showSalesperson && (q.salesperson || q.createdBy?.name) ? ['Prepared By', String(q.salesperson || q.createdBy?.name)] : null,
+    ['Total Items', String((q.lines || []).length)],
+  ].filter(Boolean);
+
+  const cardH = Math.max(22, 13 + custLines.length * 4.3, 8 + detailPairs.length * 4.6);
+
+  doc.setDrawColor(226, 232, 240).setLineWidth(0.25).setFillColor(248, 250, 252);
+  doc.roundedRect(M, metaTop, leftW, cardH, 2, 2, 'FD');
+  doc.setFillColor(...color).rect(M, metaTop + 2.5, 1.2, cardH - 5, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(7.2).setTextColor(148, 163, 184);
+  doc.text('PREPARED FOR', M + 5, metaTop + 5.5);
+  doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(15, 23, 42);
+  doc.text(String(q.customerName || ''), M + 5, metaTop + 10.8);
+  if (custLines.length) {
+    doc.setFont('helvetica', 'normal').setFontSize(8.4).setTextColor(71, 85, 105);
+    doc.text(custLines, M + 5, metaTop + 15.4);
+  }
+
   doc.setDrawColor(226, 232, 240).setFillColor(248, 250, 252);
-  doc.roundedRect(M, top, W - 2 * M, 20, 2, 2, 'FD');
-  doc.setFillColor(...color).rect(M, top + 3, 1.2, 14, 'F');
-  doc.setFontSize(7.5).setTextColor(148, 163, 184).setFont('helvetica', 'bold');
-  doc.text('PREPARED FOR', M + 6, top + 6.5);
-  doc.setFontSize(11.5).setTextColor(15, 23, 42).text(String(q.customerName || ''), M + 6, top + 12.5);
-  doc.setFont('helvetica', 'normal').setFontSize(8.8).setTextColor(71, 85, 105);
-  const where = [q.phone, q.siteLocation].filter(Boolean).join('   |   ');
-  if (where) doc.text(where.slice(0, 110), M + 6, top + 17.5);
+  doc.roundedRect(rightX, metaTop, rightW, cardH, 2, 2, 'FD');
+  doc.setFont('helvetica', 'bold').setFontSize(7.2).setTextColor(148, 163, 184);
+  doc.text('QUOTATION DETAILS', rightX + 4.5, metaTop + 5.5);
+  let dy = metaTop + 10.8;
+  detailPairs.forEach(([k, v]) => {
+    doc.setFont('helvetica', 'normal').setFontSize(8.3).setTextColor(100, 116, 139);
+    doc.text(k, rightX + 4.5, dy);
+    doc.setFont('helvetica', 'bold').setTextColor(15, 23, 42);
+    doc.text(String(v).slice(0, 28), rightX + rightW - 4.5, dy, { align: 'right' });
+    dy += 4.5;
+  });
+
+  // ---- Line items table ----
+  const hasLineTax = (q.lines || []).some((l) => Number(l.taxPct) > 0);
+  const showTaxCol = tpl.showTaxCol === 'always' || (tpl.showTaxCol !== 'never' && (hasLineTax || (q.taxTotal || 0) > 0));
+  const showDiscCol = Boolean(tpl.showDiscountCol);
+
+  const headRow = ['#', 'Item & Specifications', 'Qty', 'Rate'];
+  if (showDiscCol) headRow.push('Disc.');
+  if (showTaxCol) headRow.push(settings.taxLabel || 'Tax');
+  headRow.push('Amount');
+
+  const bodyRows = (q.lines || []).map((l, i) => {
+    const descParts = [`${l.name}${tpl.showItemSize && l.size ? ` (${l.size})` : ''}`];
+    if (tpl.showItemCategory && l.category) descParts.push(l.category);
+    if (tpl.showAreaDetails && Number(l.area) > 0) descParts.push(`${l.area} sq.ft + ${l.wastagePct || 0}% wastage`);
+    if (tpl.showCoverageInfo && Number(l.coveragePerUnit) > 0) descParts.push(`Coverage: ${l.coveragePerUnit} sq.ft/${l.unit || 'unit'}`);
+
+    const row = [i + 1, descParts.join('\n'), `${l.qty} ${l.unit}`, money(l.rate, sym)];
+    if (showDiscCol) row.push(Number(l.discountPct) > 0 ? `${l.discountPct}%` : '-');
+    if (showTaxCol) row.push(Number(l.taxPct) > 0 ? `${l.taxPct}%` : '-');
+    row.push(money(l.amount, sym));
+    return row;
+  });
+
+  const columnStyles = { 0: { cellWidth: 9, halign: 'center' } };
+  let colIdx = 2;
+  columnStyles[colIdx++] = { halign: 'right', cellWidth: 22 }; // Qty
+  columnStyles[colIdx++] = { halign: 'right', cellWidth: 24 }; // Rate
+  if (showDiscCol) columnStyles[colIdx++] = { halign: 'right', cellWidth: 14 };
+  if (showTaxCol) columnStyles[colIdx++] = { halign: 'right', cellWidth: 15 };
+  columnStyles[colIdx] = { halign: 'right', cellWidth: 28, fontStyle: 'bold' };
 
   autoTable(doc, {
-    startY: top + 26,
-    margin: { left: M, right: M },
-    head: [['#', 'Item', 'Qty', 'Rate', 'Disc.', 'Amount']],
-    body: (q.lines || []).map((l, i) => [
-      i + 1,
-      `${l.name}${l.size ? `  (${l.size})` : ''}${l.category ? `\n${l.category}` : ''}${l.area > 0 ? `\n${l.area} area + ${l.wastagePct}% wastage` : ''}`,
-      `${l.qty} ${l.unit}`,
-      money(l.rate, sym),
-      l.discountPct > 0 ? `${l.discountPct}%` : '-',
-      money(l.amount, sym),
-    ]),
-    styles: { font: 'helvetica', fontSize: 9, cellPadding: 2.6, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.1 },
-    headStyles: { fillColor: color, textColor: 255, fontStyle: 'bold', fontSize: 8.5 },
-    columnStyles: { 0: { cellWidth: 9, halign: 'center' }, 2: { halign: 'right', cellWidth: 24 }, 3: { halign: 'right', cellWidth: 26 }, 4: { halign: 'right', cellWidth: 16 }, 5: { halign: 'right', cellWidth: 30, fontStyle: 'bold' } },
+    startY: metaTop + cardH + 5,
+    margin: { left: M, right: M, bottom: 20 },
+    head: [headRow],
+    body: bodyRows,
+    styles: {
+      font: 'helvetica',
+      fontSize: tpl.compactRows ? 8.3 : 8.9,
+      cellPadding: tpl.compactRows ? 1.9 : 2.6,
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.12,
+    },
+    headStyles: isMinimal
+      ? { fillColor: [248, 250, 252], textColor: [15, 23, 42], fontStyle: 'bold', fontSize: 8.2, lineColor: color, lineWidth: 0.35 }
+      : { fillColor: color, textColor: 255, fontStyle: 'bold', fontSize: 8.3 },
+    columnStyles,
     alternateRowStyles: { fillColor: [250, 251, 253] },
   });
 
+  // ---- Summary & Left Info Stack ----
   let y = doc.lastAutoTable.finalY + 6;
-  const rows = [['Subtotal', money(q.subtotal, sym)]];
-  if (q.discountTotal > 0) rows.push(['Discount', `- ${money(q.discountTotal, sym)}`]);
-  if (q.taxTotal > 0) rows.push([settings.taxLabel || 'Tax', money(q.taxTotal, sym)]);
-  if (y + rows.length * 6 + 24 > 285) { doc.addPage(); y = 20; }
-  doc.setFontSize(9.5).setFont('helvetica', 'normal').setTextColor(71, 85, 105);
-  rows.forEach(([k, v]) => { doc.text(k, W - M - 62, y); doc.text(v, W - M, y, { align: 'right' }); y += 6; });
-  doc.setDrawColor(...color).setLineWidth(0.5).line(W - M - 62, y - 2, W - M, y - 2);
-  doc.setFont('helvetica', 'bold').setFontSize(13).setTextColor(15, 23, 42);
-  doc.text('Total', W - M - 62, y + 5);
-  doc.setTextColor(...color).text(money(q.total, sym), W - M, y + 5, { align: 'right' });
-  y += 14;
+  const totalRows = [['Subtotal', money(q.subtotal, sym)]];
+  if (Number(q.lineDiscountTotal) > 0) totalRows.push(['Item Discounts', `- ${money(q.lineDiscountTotal, sym)}`]);
+  if (Number(q.overallDiscount) > 0) totalRows.push(['Extra Discount', `- ${money(q.overallDiscount, sym)}`]);
+  if (Number(q.lineDiscountTotal) === 0 && Number(q.overallDiscount) === 0 && Number(q.discountTotal) > 0) {
+    totalRows.push(['Discount', `- ${money(q.discountTotal, sym)}`]);
+  }
+  if ((q.taxTotal || 0) > 0 || tpl.showTaxCol === 'always') {
+    totalRows.push([settings.taxLabel || 'Tax', money(q.taxTotal, sym)]);
+  }
 
+  const leftInfoW = (W - 2 * M) * 0.54;
+  const totW = (W - 2 * M) * 0.42;
+  const totX = W - M - totW;
+
+  const wordsLines = tpl.showAmountInWords
+    ? doc.splitTextToSize(amountInWords(q.total, sym), leftInfoW - 8)
+    : [];
+  const paymentEntries = tpl.showPaymentDetails
+    ? [
+        tpl.bankName ? `Bank: ${tpl.bankName}` : '',
+        tpl.accountName ? `A/C Name: ${tpl.accountName}` : '',
+        tpl.accountNumber ? `A/C No.: ${tpl.accountNumber}` : '',
+        tpl.ifscCode ? `IFSC: ${tpl.ifscCode}` : '',
+        tpl.upiId ? `UPI: ${tpl.upiId}` : '',
+      ].filter(Boolean)
+    : [];
+
+  const leftH = (wordsLines.length ? 8 + wordsLines.length * 4 + 3 : 0)
+    + (tpl.showSavingsBadge && Number(q.discountTotal) > 0 ? 8 : 0)
+    + (paymentEntries.length ? 8 + paymentEntries.length * 4 : 0);
+  const totH = 10 + totalRows.length * 5.6 + 10;
+  const summaryH = Math.max(leftH, totH);
+
+  if (y + summaryH > bottomLimit) {
+    doc.addPage();
+    y = 18;
+  }
+
+  // Left stack
+  let ly = y;
+  if (wordsLines.length) {
+    const boxH = 7 + wordsLines.length * 4;
+    doc.setDrawColor(226, 232, 240).setFillColor(248, 250, 252).roundedRect(M, ly, leftInfoW, boxH, 1.8, 1.8, 'FD');
+    doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(148, 163, 184).text('AMOUNT IN WORDS', M + 4, ly + 4.5);
+    doc.setFont('helvetica', 'bold').setFontSize(8.4).setTextColor(30, 41, 59).text(wordsLines, M + 4, ly + 8.7);
+    ly += boxH + 3;
+  }
+  if (tpl.showSavingsBadge && Number(q.discountTotal) > 0) {
+    doc.setDrawColor(167, 243, 208).setFillColor(236, 253, 245).roundedRect(M, ly, leftInfoW, 7, 1.5, 1.5, 'FD');
+    doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(4, 120, 87);
+    doc.text(`Customer saves ${money(q.discountTotal, sym)} (${q.discountPct}%)`, M + 4, ly + 4.6);
+    ly += 9.5;
+  }
+  if (paymentEntries.length) {
+    const payH = 7 + paymentEntries.length * 4;
+    doc.setDrawColor(226, 232, 240).setFillColor(248, 250, 252).roundedRect(M, ly, leftInfoW, payH, 1.8, 1.8, 'FD');
+    doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(100, 116, 139).text('PAYMENT & BANK DETAILS', M + 4, ly + 4.5);
+    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(30, 41, 59);
+    doc.text(paymentEntries, M + 4, ly + 8.5);
+  }
+
+  // Right Totals card
+  doc.setDrawColor(226, 232, 240).setFillColor(255, 255, 255).roundedRect(totX, y, totW, totH - 2, 2, 2, 'FD');
+  let ty = y + 6;
+  doc.setFontSize(9).setFont('helvetica', 'normal').setTextColor(71, 85, 105);
+  totalRows.forEach(([k, v]) => {
+    doc.text(k, totX + 4, ty);
+    doc.text(v, totX + totW - 4, ty, { align: 'right' });
+    ty += 5.5;
+  });
+  doc.setDrawColor(...color).setLineWidth(0.5).line(totX + 4, ty - 1.5, totX + totW - 4, ty - 1.5);
+  doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(15, 23, 42);
+  doc.text('Grand Total', totX + 4, ty + 4.8);
+  doc.setTextColor(...color).text(money(q.total, sym), totX + totW - 4, ty + 4.8, { align: 'right' });
+
+  y += summaryH + 6;
+
+  // ---- Notes & Terms ----
   const block = (title, text) => {
     if (!text) return;
     const lines = doc.splitTextToSize(String(text), W - 2 * M);
-    if (y + 10 + lines.length * 4.4 > 285) { doc.addPage(); y = 20; }
-    doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(148, 163, 184).text(title, M, y);
-    doc.setFont('helvetica', 'normal').setFontSize(8.8).setTextColor(51, 65, 85).text(lines, M, y + 5);
-    y += 9 + lines.length * 4.4;
+    if (y + 9 + lines.length * 4.2 > bottomLimit) {
+      doc.addPage();
+      y = 18;
+    }
+    doc.setFont('helvetica', 'bold').setFontSize(7.8).setTextColor(148, 163, 184).text(title.toUpperCase(), M, y);
+    doc.setFont('helvetica', 'normal').setFontSize(8.6).setTextColor(51, 65, 85).text(lines, M, y + 4.5);
+    y += 8 + lines.length * 4.2;
   };
-  block('NOTES', q.notes);
-  block('TERMS & CONDITIONS', q.terms);
-  if (settings.footerNote) {
-    doc.setFontSize(9).setTextColor(100, 116, 139).text(String(settings.footerNote), M, 290);
+  if (tpl.showNotes) block('Notes', q.notes);
+  if (tpl.showTerms) block(tpl.termsHeading || 'Terms & Conditions', q.terms);
+
+  // ---- Signatures ----
+  if (tpl.showCustomerSignature || tpl.showSignatory) {
+    if (y + 22 > bottomLimit) {
+      doc.addPage();
+      y = 18;
+    }
+    y += 8;
+    doc.setDrawColor(203, 213, 225).setLineWidth(0.3);
+    if (tpl.showCustomerSignature) {
+      doc.line(M, y + 8, M + 58, y + 8);
+      doc.setFont('helvetica', 'bold').setFontSize(8.4).setTextColor(15, 23, 42);
+      doc.text(String(tpl.customerSignatureLabel || 'Customer Acceptance'), M, y + 12.5);
+      doc.setFont('helvetica', 'normal').setFontSize(7.6).setTextColor(100, 116, 139);
+      doc.text('Signature & Date', M, y + 16.2);
+    }
+    if (tpl.showSignatory) {
+      doc.line(W - M - 58, y + 8, W - M, y + 8);
+      doc.setFont('helvetica', 'bold').setFontSize(8.4).setTextColor(15, 23, 42);
+      doc.text(String(tpl.signatoryName || `For ${branding.appName || 'Showroom'}`), W - M, y + 12.5, { align: 'right' });
+      doc.setFont('helvetica', 'normal').setFontSize(7.6).setTextColor(100, 116, 139);
+      doc.text(String(tpl.signatoryLabel || 'Authorized Signatory'), W - M, y + 16.2, { align: 'right' });
+    }
   }
+
+  // ---- Footer across pages ----
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p += 1) {
     doc.setPage(p);
+    doc.setDrawColor(226, 232, 240).setLineWidth(0.2).line(M, H - 13, W - M, H - 13);
+    if (settings.footerNote) {
+      doc.setFont('helvetica', 'normal').setFontSize(8.2).setTextColor(100, 116, 139);
+      doc.text(String(settings.footerNote).slice(0, 90), M, H - 8.5);
+    }
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(148, 163, 184);
-    doc.text(`${q.number}  |  Page ${p} of ${pages}`, W - M, 290, { align: 'right' });
+    doc.text(`${q.number}  |  Page ${p} of ${pages}`, W - M, H - 8.5, { align: 'right' });
   }
   return doc;
 };
 
-export const downloadQuotationPdf = (q, branding, settings) => {
-  buildQuotationPdf(q, branding, settings).save(`${q.number}_${String(q.customerName || 'Quotation').replace(/[^A-Za-z0-9]+/g, '_')}.pdf`);
+const logoDataCache = new Map();
+
+const resolveLogoBranding = async (branding = {}) => {
+  const src = typeof branding?.logoImage === 'string' ? branding.logoImage.trim() : '';
+  if (!src || /^data:image\//i.test(src)) return branding;
+  if (logoDataCache.has(src)) return { ...branding, logoImage: logoDataCache.get(src) };
+  try {
+    const res = await fetch(src);
+    if (!res.ok) return branding;
+    const blob = await res.blob();
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('read failed'));
+      reader.readAsDataURL(blob);
+    });
+    if (/^data:image\/(png|jpe?g|webp)/i.test(dataUrl)) {
+      logoDataCache.set(src, dataUrl);
+      return { ...branding, logoImage: dataUrl };
+    }
+  } catch (e) {
+    // ignore fetch failures; PDF still generates cleanly without logo
+  }
+  return branding;
 };
 
-export const printQuotationPdf = (q, branding, settings) => {
-  const doc = buildQuotationPdf(q, branding, settings);
+export const downloadQuotationPdf = async (q, branding, settings) => {
+  const resolvedBranding = await resolveLogoBranding(branding);
+  buildQuotationPdf(q, resolvedBranding, settings).save(`${q.number}_${String(q.customerName || 'Quotation').replace(/[^A-Za-z0-9]+/g, '_')}.pdf`);
+};
+
+export const printQuotationPdf = async (q, branding, settings) => {
+  const resolvedBranding = await resolveLogoBranding(branding);
+  const doc = buildQuotationPdf(q, resolvedBranding, settings);
   doc.autoPrint();
   const url = doc.output('bloburl');
   window.open(url, '_blank');

@@ -3,6 +3,50 @@ const CatalogCategory = require('../models/CatalogCategory');
 
 const SETTINGS_KEY = 'quotation_settings';
 
+const DEFAULT_TEMPLATE = {
+  layout: 'classic', // 'classic' | 'modern' | 'minimal'
+  accentColor: '', // empty = Showroom Branding primaryColor
+  paperSize: 'a4', // 'a4' | 'letter'
+  documentTitle: 'QUOTATION',
+  documentSubtitle: '',
+  headerEmail: '',
+  headerWebsite: '',
+  showLogo: true,
+  showTagline: true,
+  showAddress: true,
+  showPhone: true,
+  showGstin: true,
+  showCustomerId: true,
+  showSalesperson: true,
+  showValidUntil: true,
+  showPreparedForPhone: true,
+  showSiteLocation: true,
+  showItemCategory: true,
+  showItemSize: true,
+  showAreaDetails: true,
+  showCoverageInfo: false,
+  showDiscountCol: true,
+  showTaxCol: 'auto', // 'auto' | 'always' | 'never'
+  compactRows: false,
+  showAmountInWords: true,
+  showSavingsBadge: true,
+  showPaymentDetails: false,
+  bankName: '',
+  accountName: '',
+  accountNumber: '',
+  ifscCode: '',
+  upiId: '',
+  showNotes: true,
+  showTerms: true,
+  termsHeading: 'Terms & Conditions',
+  showSignatory: true,
+  signatoryLabel: 'Authorized Signatory',
+  signatoryName: '',
+  showCustomerSignature: true,
+  customerSignatureLabel: 'Customer Acceptance',
+  showWatermarkStatus: true,
+};
+
 const DEFAULT_SETTINGS = {
   prefix: 'QT-',
   validityDays: 15,
@@ -14,6 +58,7 @@ const DEFAULT_SETTINGS = {
   defaultWastagePct: 10,
   terms: '1. Prices are valid for the period mentioned above.\n2. Delivery charges are extra unless stated.\n3. Goods once sold will not be taken back.\n4. Shade and size variation may occur between batches.',
   footerNote: 'Thank you for choosing us.',
+  template: DEFAULT_TEMPLATE,
 };
 
 // The four groups this showroom started with. They are only added once, on an empty catalog, and can be edited or removed.
@@ -24,9 +69,150 @@ const STARTER_CATEGORIES = [
   { name: 'Adhesives', unit: 'bag', areaBased: false, defaultWastagePct: 0, color: '#D97706' },
 ];
 
+const mergeTemplateSettings = (settings = {}) => ({
+  ...DEFAULT_TEMPLATE,
+  ...(settings?.template && typeof settings.template === 'object' ? settings.template : {}),
+});
+
+const TEMPLATE_BOOL_KEYS = [
+  'showLogo',
+  'showTagline',
+  'showAddress',
+  'showPhone',
+  'showGstin',
+  'showCustomerId',
+  'showSalesperson',
+  'showValidUntil',
+  'showPreparedForPhone',
+  'showSiteLocation',
+  'showItemCategory',
+  'showItemSize',
+  'showAreaDetails',
+  'showCoverageInfo',
+  'showDiscountCol',
+  'compactRows',
+  'showAmountInWords',
+  'showSavingsBadge',
+  'showPaymentDetails',
+  'showNotes',
+  'showTerms',
+  'showSignatory',
+  'showCustomerSignature',
+  'showWatermarkStatus',
+];
+
+const TEMPLATE_TEXT_LIMITS = {
+  documentTitle: 40,
+  documentSubtitle: 80,
+  headerEmail: 100,
+  headerWebsite: 120,
+  bankName: 80,
+  accountName: 80,
+  accountNumber: 40,
+  ifscCode: 25,
+  upiId: 80,
+  termsHeading: 60,
+  signatoryLabel: 60,
+  signatoryName: 80,
+  customerSignatureLabel: 60,
+};
+
+/** Validates and merges a partial template update onto the existing saved template. */
+const sanitizeTemplate = (input, current = DEFAULT_TEMPLATE) => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { error: 'Template configuration must be an object.' };
+  }
+  const next = { ...DEFAULT_TEMPLATE, ...current };
+
+  if (input.layout !== undefined) {
+    if (!['classic', 'modern', 'minimal'].includes(input.layout)) {
+      return { error: 'Layout must be classic, modern, or minimal.' };
+    }
+    next.layout = input.layout;
+  }
+  if (input.paperSize !== undefined) {
+    if (!['a4', 'letter'].includes(input.paperSize)) {
+      return { error: 'Paper size must be a4 or letter.' };
+    }
+    next.paperSize = input.paperSize;
+  }
+  if (input.showTaxCol !== undefined) {
+    if (!['auto', 'always', 'never'].includes(input.showTaxCol)) {
+      return { error: 'Tax column visibility must be auto, always, or never.' };
+    }
+    next.showTaxCol = input.showTaxCol;
+  }
+  if (input.accentColor !== undefined) {
+    const color = String(input.accentColor || '').trim();
+    if (color && !/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(color)) {
+      return { error: 'Accent colour must be a valid hex code like #2563EB.' };
+    }
+    next.accentColor = color;
+  }
+
+  for (const key of TEMPLATE_BOOL_KEYS) {
+    if (input[key] !== undefined) next[key] = Boolean(input[key]);
+  }
+  for (const [key, max] of Object.entries(TEMPLATE_TEXT_LIMITS)) {
+    if (input[key] !== undefined) {
+      if (typeof input[key] !== 'string' || input[key].length > max) {
+        return { error: `${key} must be ${max} characters or fewer.` };
+      }
+      next[key] = input[key].trim();
+    }
+  }
+  if (!next.documentTitle) next.documentTitle = DEFAULT_TEMPLATE.documentTitle;
+  if (!next.termsHeading) next.termsHeading = DEFAULT_TEMPLATE.termsHeading;
+  if (!next.signatoryLabel) next.signatoryLabel = DEFAULT_TEMPLATE.signatoryLabel;
+  if (!next.customerSignatureLabel) next.customerSignatureLabel = DEFAULT_TEMPLATE.customerSignatureLabel;
+
+  return { value: next };
+};
+
+const ONES = [
+  '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+  'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+  'Seventeen', 'Eighteen', 'Nineteen',
+];
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+const twoDigits = (n) => (n < 20 ? ONES[n] : `${TENS[Math.floor(n / 10)]}${n % 10 ? ` ${ONES[n % 10]}` : ''}`);
+const threeDigits = (n) => {
+  const h = Math.floor(n / 100);
+  const rem = n % 100;
+  return [h ? `${ONES[h]} Hundred` : '', rem ? twoDigits(rem) : ''].filter(Boolean).join(' ');
+};
+
+/** Indian numbering system words for quotation totals (e.g., "Rupees Two Lakh Forty Five Thousand Only"). */
+const amountInWords = (amount, sym = '₹') => {
+  const n = Math.round(Math.abs(Number(amount) || 0));
+  const prefix = sym === '₹' || sym === 'Rs.' || sym === 'Rs' ? 'Rupees ' : '';
+  if (n === 0) return `${prefix}Zero Only`;
+  if (n > 999999999) return `${prefix}${n.toLocaleString('en-IN')} Only`;
+
+  const crore = Math.floor(n / 10000000);
+  const lakh = Math.floor((n % 10000000) / 100000);
+  const thousand = Math.floor((n % 100000) / 1000);
+  const rest = n % 1000;
+
+  const parts = [
+    crore ? `${twoDigits(crore)} Crore` : '',
+    lakh ? `${twoDigits(lakh)} Lakh` : '',
+    thousand ? `${twoDigits(thousand)} Thousand` : '',
+    rest ? threeDigits(rest) : '',
+  ].filter(Boolean);
+
+  return `${prefix}${parts.join(' ')} Only`;
+};
+
 const getSettings = async () => {
   const doc = await SystemSetting.findOne({ key: SETTINGS_KEY }).lean();
-  return { ...DEFAULT_SETTINGS, ...(doc?.value || {}) };
+  const raw = doc?.value || {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...raw,
+    template: mergeTemplateSettings(raw),
+  };
 };
 
 /** Adds the starter categories the first time the catalog is opened, never again (even if the owner deletes them). */
@@ -135,4 +321,16 @@ const computeQuotation = (rawLines, { discountType = 'percent', discountValue = 
   };
 };
 
-module.exports = { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, ensureStarterCategories, computeQuotation, qtyForArea, round2 };
+module.exports = {
+  SETTINGS_KEY,
+  DEFAULT_TEMPLATE,
+  DEFAULT_SETTINGS,
+  getSettings,
+  mergeTemplateSettings,
+  sanitizeTemplate,
+  amountInWords,
+  ensureStarterCategories,
+  computeQuotation,
+  qtyForArea,
+  round2,
+};

@@ -325,7 +325,7 @@ const ItemsTab = ({ categories, reload }) => {
 };
 
 // ---------------- quotation rules ----------------
-const RulesTab = () => {
+const RulesTab = ({ onOpenTemplate }) => {
   const toast = useToast();
   const [s, setS] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -337,13 +337,21 @@ const RulesTab = () => {
   const save = async () => {
     setBusy(true); setErr(null);
     try {
-      const res = await api.updateQuotationSettings({ ...s, validityDays: Number(s.validityDays), defaultTaxPct: Number(s.defaultTaxPct), approvalThresholdPct: Number(s.approvalThresholdPct), defaultWastagePct: Number(s.defaultWastagePct) });
+      const { template: _t, ...ruleFields } = s;
+      const res = await api.updateQuotationSettings({ ...ruleFields, validityDays: Number(s.validityDays), defaultTaxPct: Number(s.defaultTaxPct), approvalThresholdPct: Number(s.approvalThresholdPct), defaultWastagePct: Number(s.defaultWastagePct) });
       setS(res.data); toast.success('Quotation settings saved. The mobile app uses them straight away.', 'Quotations');
     } catch (e) { setErr(e); } finally { setBusy(false); }
   };
   return (
     <>
-      <div className="cs-note">Your showroom name, logo, address, phone and tax number on the quotation come from <b>Showroom Branding</b> and <b>Business &amp; WhatsApp</b>.</div>
+      <div className="cs-note" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <span>Your showroom name, logo, address, phone and tax number on the quotation come from <b>Showroom Branding</b> and <b>Business &amp; WhatsApp</b>.</span>
+        {onOpenTemplate && (
+          <button type="button" className="cs-secondary" style={{ height: 32, fontSize: 12 }} onClick={onOpenTemplate}>
+            Customize Quotation Template →
+          </button>
+        )}
+      </div>
       <div className="cs-form">
         <label className="cs-field">Number prefix<input value={s.prefix} onChange={(e) => set('prefix', e.target.value)} /><small>Quotations are numbered {s.prefix}00001, {s.prefix}00002…</small></label>
         <label className="cs-field">Valid for (days)<input type="number" min="1" max="365" value={s.validityDays} onChange={(e) => set('validityDays', e.target.value)} /></label>
@@ -363,7 +371,7 @@ const RulesTab = () => {
 };
 
 // ---------------- main ----------------
-export const CatalogSettingsView = () => {
+export const CatalogSettingsView = ({ onOpenTemplate }) => {
   const { user } = useAuth();
   const isOwner = user?.role === 'owner' || user?.role === 'admin';
   const [tab, setTab] = useState(isOwner ? 'categories' : 'quotes');
@@ -393,7 +401,7 @@ export const CatalogSettingsView = () => {
         {error && <QuoteError variant="block" error={error} action="load the catalog" onRetry={load} />}
         {tab === 'categories' && isOwner && <CategoriesTab categories={categories} reload={load} />}
         {tab === 'items' && isOwner && <ItemsTab categories={categories} reload={load} />}
-        {tab === 'rules' && isOwner && <RulesTab />}
+        {tab === 'rules' && isOwner && <RulesTab onOpenTemplate={onOpenTemplate} />}
         {tab === 'quotes' && <QuotationsPanel />}
       </div>
     </div>

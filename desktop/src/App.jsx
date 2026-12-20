@@ -45,6 +45,7 @@ const MainAppContent = () => {
   const [loadTakingLong, setLoadTakingLong] = useState(false);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [settingsInitialTab, setSettingsInitialTab] = useState('branding');
   const [passwordWarningDismissed, setPasswordWarningDismissed] = useState(() => {
     try { return sessionStorage.getItem('passwordWarningDismissed') === '1'; } catch { return false; }
   });
@@ -325,9 +326,15 @@ const MainAppContent = () => {
     <div className="app-container">
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={(nextTab) => {
+          if (nextTab === 'settings') setSettingsInitialTab('branding');
+          setActiveTab(nextTab);
+        }}
         onOpenMobileSimulator={() => setShowMobileSimulator(true)}
-        onOpenBrandingModal={() => setActiveTab('settings')}
+        onOpenBrandingModal={() => {
+          setSettingsInitialTab('branding');
+          setActiveTab('settings');
+        }}
         onOpenPairingModal={() => setActiveTab('mobile-pairing')}
         onAddCustomer={() => setShowAddCustomerModal(true)}
       />
@@ -426,7 +433,18 @@ const MainAppContent = () => {
                     />
                   )}
 
-                  {activeTab === 'quotations' && canAccess('quotations') && <QuotationsPanel />}
+                  {activeTab === 'quotations' && canAccess('quotations') && (
+                    <QuotationsPanel
+                      onOpenTemplateSettings={
+                        canAccess('settings')
+                          ? () => {
+                              setSettingsInitialTab('quotation-template');
+                              setActiveTab('settings');
+                            }
+                          : undefined
+                      }
+                    />
+                  )}
                   {activeTab === 'reports' && canAccess('reports') && <ReportsView />}
                   {activeTab === 'kpi' && canAccess('kpi') && <DailyKpiView />}
                   {activeTab === 'followups' && canAccess('followups') && (
@@ -452,7 +470,7 @@ const MainAppContent = () => {
                   )}
                   {activeTab === 'settings' && canAccess('settings') && (
                     <SettingsView
-                      initialTab="branding"
+                      initialTab={settingsInitialTab}
                       onOpenPairingModal={() => canAccess('mobile-pairing') && setActiveTab('mobile-pairing')}
                       devModeUnlocked={devModeUnlocked}
                       onUnlockDevMode={() => setDevModeUnlocked(true)}

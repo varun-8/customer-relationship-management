@@ -26,8 +26,10 @@ import {
   Terminal,
   FolderOpen,
   FileText,
+  LayoutTemplate,
 } from 'lucide-react';
 import { CatalogSettingsView } from '../quotations/CatalogSettingsView';
+import { QuotationTemplateSettings } from '../quotations/QuotationTemplateSettings';
 import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
 import { useCustomer } from '../../context/CustomerContext';
@@ -50,6 +52,9 @@ export const SettingsView = ({
 }) => {
   const toast = useToast();
   const [activeSettingsTab, setActiveSettingsTab] = useState(initialTab);
+  useEffect(() => {
+    if (initialTab) setActiveSettingsTab(initialTab);
+  }, [initialTab]);
   const [importModalMode, setImportModalMode] = useState(null); // 'csv' | 'json' | null
 
   const {
@@ -508,6 +513,7 @@ export const SettingsView = ({
     { id: 'branding', label: 'Showroom Branding', icon: Palette },
     { id: 'builder', label: 'Form Builder', icon: Layers },
     { id: 'catalog', label: 'Catalog & Quotes', icon: FileText },
+    { id: 'quotation-template', label: 'Quotation Template', icon: LayoutTemplate },
     { id: 'sequence', label: 'ID Sequence', icon: Hash },
     { id: 'business', label: 'Business & WhatsApp', icon: Building2 },
     { id: 'backup', label: 'Data Backup & System', icon: Database },
@@ -816,7 +822,13 @@ export const SettingsView = ({
 
       {activeSettingsTab === 'catalog' && (
         <div role="tabpanel" id="panel-catalog" aria-labelledby="tab-catalog">
-          <CatalogSettingsView />
+          <CatalogSettingsView onOpenTemplate={() => setActiveSettingsTab('quotation-template')} />
+        </div>
+      )}
+
+      {activeSettingsTab === 'quotation-template' && (
+        <div role="tabpanel" id="panel-quotation-template" aria-labelledby="tab-quotation-template">
+          <QuotationTemplateSettings />
         </div>
       )}
 

@@ -6,7 +6,7 @@ const Branding = require('../models/Branding');
 const { generateNextId } = require('../utils/idGenerator');
 const { getJwtSecret } = require('../utils/secrets');
 const { toDateString } = require('../utils/date');
-const { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, computeQuotation } = require('../utils/quotation');
+const { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, sanitizeTemplate, computeQuotation } = require('../utils/quotation');
 const { renderQuotationHtml } = require('../utils/quotationHtml');
 
 const fail = (res, message, code = 400) => res.status(code).json({ success: false, message });
@@ -67,7 +67,13 @@ exports.updateQuotationSettings = async (req, res) => {
       next.validityDays = v;
     }
     if (b.requireApproval !== undefined) next.requireApproval = Boolean(b.requireApproval);
-    const merged = { ...(await getSettings()), ...next };
+    const current = await getSettings();
+    if (b.template !== undefined) {
+      const parsedTpl = sanitizeTemplate(b.template, current.template);
+      if (parsedTpl.error) return fail(res, parsedTpl.error);
+      next.template = parsedTpl.value;
+    }
+    const merged = { ...current, ...next };
     await SystemSetting.updateOne({ key: SETTINGS_KEY }, { $set: { value: merged } }, { upsert: true });
     res.json({ success: true, data: merged });
   } catch (e) {

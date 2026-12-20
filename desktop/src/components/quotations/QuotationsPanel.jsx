@@ -1,7 +1,7 @@
 import { QuoteError } from './QuoteError';
 import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, FileText, Download, Printer } from 'lucide-react';
+import { Plus, FileText, Download, Printer, LayoutTemplate } from 'lucide-react';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -94,7 +94,7 @@ const CustomerPicker = ({ onPick, onClose }) => {
   );
 };
 
-export const QuotationsPanel = ({ customer = null }) => {
+export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => {
   const { user } = useAuth();
   const isOwner = user?.role === 'owner' || user?.role === 'admin';
   const [rows, setRows] = useState([]);
@@ -114,9 +114,9 @@ export const QuotationsPanel = ({ customer = null }) => {
     try {
       const [{ downloadQuotationPdf, printQuotationPdf }, cat] = await Promise.all([import('./quotationPdf'), api.getCatalog()]);
       if (mode === 'print') {
-        printQuotationPdf(r, branding, cat.data?.settings || {});
+        await printQuotationPdf(r, branding, cat.data?.settings || {});
       } else {
-        downloadQuotationPdf(r, branding, cat.data?.settings || {});
+        await downloadQuotationPdf(r, branding, cat.data?.settings || {});
         toast.success(`${r.number} was downloaded as a PDF.`, 'Quotation');
       }
     } catch (err) { notifyError(toast, err, mode === 'print' ? 'print the PDF' : 'download the PDF'); } finally { setDownloading(''); }
@@ -167,7 +167,14 @@ export const QuotationsPanel = ({ customer = null }) => {
             </button>
           ))}
         </div>
-        <button type="button" className="cs-primary" onClick={() => (customer ? setBuilder({}) : setPicking(true))}><Plus size={15} /> New quotation</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {!customer && isOwner && onOpenTemplateSettings && (
+            <button type="button" className="cs-secondary" onClick={onOpenTemplateSettings}>
+              <LayoutTemplate size={15} /> Customize template
+            </button>
+          )}
+          <button type="button" className="cs-primary" onClick={() => (customer ? setBuilder({}) : setPicking(true))}><Plus size={15} /> New quotation</button>
+        </div>
       </div>
 
       <div className="qp-table-wrap">
