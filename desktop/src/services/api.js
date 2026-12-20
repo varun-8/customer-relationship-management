@@ -425,6 +425,11 @@ export const api = {
     return request(`/dashboard/yearly${query ? `?${query}` : ''}`);
   },
 
+  async getTargetProgress(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return request(`/dashboard/target-progress${query ? `?${query}` : ''}`);
+  },
+
   async updateYearlyTarget(payload) {
     return request('/dashboard/yearly-target', {
       method: 'PUT',

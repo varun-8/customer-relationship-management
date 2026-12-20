@@ -584,6 +584,23 @@ function createWindow() {
 
   Menu.setApplicationMenu(null);
 
+  // Restore standard zoom shortcuts (Ctrl+=, Ctrl+-, Ctrl+0) even with application menu hidden
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return;
+    const wc = mainWindow?.webContents;
+    if (!wc) return;
+    if (input.key === '=' || input.key === '+') {
+      event.preventDefault();
+      wc.setZoomFactor(Math.min(1.5, Number((wc.getZoomFactor() + 0.1).toFixed(2))));
+    } else if (input.key === '-') {
+      event.preventDefault();
+      wc.setZoomFactor(Math.max(0.75, Number((wc.getZoomFactor() - 0.1).toFixed(2))));
+    } else if (input.key === '0') {
+      event.preventDefault();
+      wc.setZoomFactor(1);
+    }
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });

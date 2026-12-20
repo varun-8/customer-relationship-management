@@ -108,3 +108,10 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
 export const downloadQuotationPdf = (q, branding, settings) => {
   buildQuotationPdf(q, branding, settings).save(`${q.number}_${String(q.customerName || 'Quotation').replace(/[^A-Za-z0-9]+/g, '_')}.pdf`);
 };
+
+export const printQuotationPdf = (q, branding, settings) => {
+  const doc = buildQuotationPdf(q, branding, settings);
+  doc.autoPrint();
+  const url = doc.output('bloburl');
+  window.open(url, '_blank');
+};

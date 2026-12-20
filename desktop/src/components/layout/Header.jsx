@@ -36,12 +36,12 @@ export const Header = ({
     try {
       const d = new Date();
       const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const res = await api.getExecutiveDashboard({ month });
-      const kpi = res?.data?.kpi;
-      if (kpi && Number(kpi.salesTarget) > 0) {
-        const achieved = Number(kpi.actualSales ?? kpi.salesValue ?? 0);
-        const pct = Math.round((achieved / Number(kpi.salesTarget)) * 100);
-        setTargetProgress({ pct, salesValue: achieved, salesTarget: Number(kpi.salesTarget) });
+      const res = await api.getTargetProgress({ month });
+      const info = res?.data;
+      if (info && Number(info.salesTarget) > 0) {
+        const achieved = Number(info.actualSales ?? 0);
+        const pct = Math.round((achieved / Number(info.salesTarget)) * 100);
+        setTargetProgress({ pct, salesValue: achieved, salesTarget: Number(info.salesTarget) });
       }
     } catch (e) {}
   };

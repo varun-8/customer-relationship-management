@@ -937,3 +937,44 @@ exports.updateYearlyTarget = async (req, res) => {
     res.status(500).json({ success: false, message: error.message || 'Failed to save annual target' });
   }
 };
+
+/**
+ * Lightweight endpoint for the top bar Target Progress pill (avoids full dashboard aggregation on every tab).
+ * GET /api/dashboard/target-progress
+ */
+exports.getTargetProgress = async (req, res) => {
+  try {
+    const targetMonth = req.query.month && isValidMonth(req.query.month)
+      ? req.query.month
+      : toDateString(new Date()).substring(0, 7);
+
+    const [targetDoc, monthCustomers, monthKpis] = await Promise.all([
+      SalesTarget.findOne({ month: targetMonth }).select('showroomTarget').lean(),
+      Customer.find({ status: { $ne: 'archived' } }).select('data createdAt').lean(),
+      DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).select('salesValue').lean(),
+    ]);
+
+    let monthCrmSales = 0;
+    for (const doc of monthCustomers) {
+      const c = extractCustomerData(doc);
+      if (c.entryDate.substring(0, 7) === targetMonth && c.status === 'Order Confirmed') {
+        monthCrmSales += c.orderValue || c.quotationValue || 0;
+      }
+    }
+    const kpiSales = monthKpis.reduce((sum, k) => sum + (Number(k.salesValue) || 0), 0);
+    const actualSales = Math.max(monthCrmSales, kpiSales);
+    const salesTarget = targetDoc?.showroomTarget ?? 2500000;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        month: targetMonth,
+        actualSales,
+        salesTarget,
+      },
+    });
+  } catch (error) {
+    console.error('Error in getTargetProgress:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to load target progress' });
+  }
+};

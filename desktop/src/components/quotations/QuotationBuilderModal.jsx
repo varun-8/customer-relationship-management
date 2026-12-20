@@ -2,7 +2,7 @@ import { QuoteError } from './QuoteError';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  X, FileText, Search, Plus, Trash2, Ruler, Download, MessageCircle, CheckCircle2, XCircle,
+  X, FileText, Search, Plus, Trash2, Ruler, Download, Printer, MessageCircle, CheckCircle2, XCircle,
   ShieldAlert, ShieldCheck, Copy, PackageOpen, Save, Clock,
 } from 'lucide-react';
 import { api } from '../../services/api';
@@ -11,7 +11,7 @@ import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { computeTotals, lineQty, inr, dmy, quotationMessage, whatsappLink } from './quoteMath';
-import { downloadQuotationPdf } from './quotationPdf';
+import { downloadQuotationPdf, printQuotationPdf } from './quotationPdf';
 import './quotations.css';
 
 const asData = (c) => (c?.data instanceof Map ? Object.fromEntries(c.data) : (c?.data || {}));
@@ -149,6 +149,10 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
     const q = readOnly ? quote : await save();
     downloadQuotationPdf(q, branding, settings);
     toast.success(`${q.number} was downloaded as a PDF.`, 'Quotation');
+  });
+  const onPrint = () => run('print', async () => {
+    const q = readOnly ? quote : await save();
+    printQuotationPdf(q, branding, settings);
   });
   const onWhatsApp = () => run('wa', async () => {
     let q = readOnly ? quote : await save();
@@ -368,6 +372,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
             )}
           </div>
           <div className="qb-foot-right">
+            <button type="button" className="qb-btn" onClick={onPrint} disabled={Boolean(busy) || (!readOnly && !canSave)}><Printer size={15} /> {busy === 'print' ? 'Opening…' : 'Print'}</button>
             <button type="button" className="qb-btn" onClick={onPdf} disabled={Boolean(busy) || (!readOnly && !canSave)}><Download size={15} /> {busy === 'pdf' ? 'Preparing…' : 'PDF'}</button>
             <button type="button" className="qb-btn qb-btn-wa" onClick={onWhatsApp} disabled={Boolean(busy) || (!readOnly && !canSave) || !customerPhone}><MessageCircle size={15} /> {busy === 'wa' ? 'Opening…' : readOnly ? 'WhatsApp' : 'Send on WhatsApp'}</button>
             {!readOnly && (

@@ -135,11 +135,15 @@ const MainAppContent = () => {
     }
   };
 
-  // Fast initial app loading transition
+  // Fast initial app loading transition + surface Retry/Continue if startup takes > 5s
   useEffect(() => {
     if (!authLoading) {
       setInitialLoading(false);
+      setLoadTakingLong(false);
+      return undefined;
     }
+    const timer = setTimeout(() => setLoadTakingLong(true), 5000);
+    return () => clearTimeout(timer);
   }, [authLoading]);
 
   const verifyServerConnection = useCallback(async (isManualRetry = false) => {

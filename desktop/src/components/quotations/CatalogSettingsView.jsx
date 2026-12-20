@@ -4,6 +4,8 @@ import { Plus, Pencil, Trash2, ChevronUp, ChevronDown, Search, Upload, Download,
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { QuotationsPanel } from './QuotationsPanel';
 import { QuoteError } from './QuoteError';
 import { notifyError } from './quoteErrors';
@@ -13,16 +15,19 @@ import './quotations.css';
 const COLORS = ['#2563EB', '#0F766E', '#7C3AED', '#D97706', '#DC2626', '#DB2777', '#0891B2', '#65A30D', '#475569', '#EA580C'];
 const UNITS = ['nos', 'box', 'sq.ft', 'sq.m', 'kg', 'bag', 'litre', 'set', 'm', 'ft', 'pair', 'roll', 'sheet', 'pack'];
 
-const Modal = ({ title, onClose, children, footer }) => createPortal(
-  <div className="cs-modal-backdrop" onClick={onClose} role="presentation">
-    <div className="cs-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-      <header><h3>{title}</h3><button type="button" className="qb-x" onClick={onClose} aria-label="Close"><X size={18} /></button></header>
-      <div className="cs-body">{children}</div>
-      {footer && <footer>{footer}</footer>}
-    </div>
-  </div>,
-  document.body
-);
+const Modal = ({ title, onClose, children, footer }) => {
+  useEscapeKey(true, onClose);
+  return createPortal(
+    <div className="cs-modal-backdrop" onClick={onClose} role="presentation">
+      <div className="cs-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <header><h3>{title}</h3><button type="button" className="qb-x" onClick={onClose} aria-label="Close"><X size={18} /></button></header>
+        <div className="cs-body">{children}</div>
+        {footer && <footer>{footer}</footer>}
+      </div>
+    </div>,
+    document.body
+  );
+};
 
 // ---------------- categories ----------------
 const CategoryForm = ({ initial, onClose, onSaved }) => {
@@ -65,6 +70,8 @@ const CategoryForm = ({ initial, onClose, onSaved }) => {
 const CategoriesTab = ({ categories, reload }) => {
   const toast = useToast();
   const [editing, setEditing] = useState(null);
+  const [confirmCat, setConfirmCat] = useState(null);
+  const [deletingCat, setDeletingCat] = useState(false);
   const move = async (i, dir) => {
     const ids = categories.map((c) => c._id);
     const j = i + dir;
@@ -73,9 +80,15 @@ const CategoriesTab = ({ categories, reload }) => {
     try { await api.reorderCatalogCategories(ids); reload(); } catch (e) { notifyError(toast, e, 'update the catalog'); }
   };
   const toggle = async (c) => { try { await api.updateCatalogCategory(c._id, { active: !c.active }); reload(); } catch (e) { notifyError(toast, e, 'update the catalog'); } };
-  const del = async (c) => {
-    if (!window.confirm(`Delete the category "${c.name}"? Old quotations keep their items.`)) return;
-    try { await api.deleteCatalogCategory(c._id); toast.success(`${c.name} deleted.`, 'Catalog'); reload(); } catch (e) { notifyError(toast, e, 'update the catalog'); }
+  const confirmDeleteCategory = async () => {
+    if (!confirmCat) return;
+    setDeletingCat(true);
+    try {
+      await api.deleteCatalogCategory(confirmCat._id);
+      toast.success(`${confirmCat.name} deleted.`, 'Catalog');
+      setConfirmCat(null);
+      reload();
+    } catch (e) { notifyError(toast, e, 'update the catalog'); } finally { setDeletingCat(false); }
   };
   return (
     <>
@@ -99,13 +112,23 @@ const CategoriesTab = ({ categories, reload }) => {
             <div className="cs-actions">
               <button type="button" className="cs-icon-btn" title="Edit" onClick={() => setEditing(c)}><Pencil size={14} /></button>
               <button type="button" className="cs-icon-btn" title={c.active ? 'Hide from quotations' : 'Show in quotations'} onClick={() => toggle(c)}>{c.active ? <Eye size={14} /> : <EyeOff size={14} />}</button>
-              <button type="button" className="cs-icon-btn del" title="Delete" onClick={() => del(c)}><Trash2 size={14} /></button>
+              <button type="button" className="cs-icon-btn del" title="Delete" onClick={() => setConfirmCat(c)}><Trash2 size={14} /></button>
             </div>
           </div>
         ))}
         <button type="button" className="cs-add" onClick={() => setEditing({})}><Plus size={18} /> Add category</button>
       </div>
       {editing && <CategoryForm initial={editing._id ? editing : null} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+      <ConfirmDialog
+        isOpen={Boolean(confirmCat)}
+        title="Delete Category"
+        message={`Delete the category "${confirmCat?.name || ''}"? Old quotations keep their items.`}
+        confirmLabel="Delete Category"
+        tone="danger"
+        loading={deletingCat}
+        onCancel={() => !deletingCat && setConfirmCat(null)}
+        onConfirm={confirmDeleteCategory}
+      />
     </>
   );
 };
@@ -113,7 +136,7 @@ const CategoriesTab = ({ categories, reload }) => {
 // ---------------- items ----------------
 const ItemForm = ({ initial, categories, defaultCategory, onClose, onSaved }) => {
   const toast = useToast();
-  const [f, setF] = useState({ category: defaultCategory || categories[0]?._id || '', name: '', size: '', sku: '', unit: '', price: '', taxPct: '', coveragePerUnit: '', active: true, ...(initial || {}), taxPct: initial?.taxPct ?? '' });
+  const [f, setF] = useState({ category: defaultCategory || categories[0]?._id || '', name: '', size: '', sku: '', unit: '', price: '', coveragePerUnit: '', active: true, ...(initial || {}), taxPct: initial?.taxPct ?? '' });
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
@@ -175,6 +198,8 @@ const ItemsTab = ({ categories, reload }) => {
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [editing, setEditing] = useState(null);
+  const [confirmItem, setConfirmItem] = useState(null);
+  const [deletingItem, setDeletingItem] = useState(false);
   const [importRows, setImportRows] = useState(null);
   const [importing, setImporting] = useState(false);
   const fileRef = useRef(null);
@@ -188,9 +213,15 @@ const ItemsTab = ({ categories, reload }) => {
   const catById = useMemo(() => new Map(categories.map((c) => [c._id, c])), [categories]);
   const shown = items.filter((it) => (!catFilter || it.category === catFilter) && (!search.trim() || `${it.name} ${it.size} ${it.sku}`.toLowerCase().includes(search.trim().toLowerCase())));
 
-  const del = async (it) => {
-    if (!window.confirm(`Delete "${it.name}"? Old quotations keep their items.`)) return;
-    try { await api.deleteCatalogItem(it._id); load(); reload(); } catch (e) { notifyError(toast, e, 'update the catalog'); }
+  const confirmDeleteItem = async () => {
+    if (!confirmItem) return;
+    setDeletingItem(true);
+    try {
+      await api.deleteCatalogItem(confirmItem._id);
+      toast.success(`${confirmItem.name} deleted.`, 'Catalog');
+      setConfirmItem(null);
+      load(); reload();
+    } catch (e) { notifyError(toast, e, 'update the catalog'); } finally { setDeletingItem(false); }
   };
 
   const downloadTemplate = () => {
@@ -255,7 +286,7 @@ const ItemsTab = ({ categories, reload }) => {
                     <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <div className="cs-actions" style={{ justifyContent: 'flex-end' }}>
                         <button type="button" className="cs-icon-btn" title="Edit" onClick={() => setEditing(it)}><Pencil size={14} /></button>
-                        <button type="button" className="cs-icon-btn del" title="Delete" onClick={() => del(it)}><Trash2 size={14} /></button>
+                        <button type="button" className="cs-icon-btn del" title="Delete" onClick={() => setConfirmItem(it)}><Trash2 size={14} /></button>
                       </div>
                     </td>
                   </tr>
@@ -266,6 +297,16 @@ const ItemsTab = ({ categories, reload }) => {
         )}
       </div>
       {editing && <ItemForm initial={editing._id ? editing : null} categories={categories} defaultCategory={catFilter} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); reload(); }} />}
+      <ConfirmDialog
+        isOpen={Boolean(confirmItem)}
+        title="Delete Catalog Item"
+        message={`Delete "${confirmItem?.name || ''}"? Old quotations keep their items.`}
+        confirmLabel="Delete Item"
+        tone="danger"
+        loading={deletingItem}
+        onCancel={() => !deletingItem && setConfirmItem(null)}
+        onConfirm={confirmDeleteItem}
+      />
       {importRows && (
         <Modal title="Import items" onClose={() => setImportRows(null)} footer={<>
           <button type="button" className="cs-secondary" onClick={() => setImportRows(null)}>Cancel</button>
