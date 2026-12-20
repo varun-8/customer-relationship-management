@@ -32,6 +32,7 @@ import { CatalogSettingsView } from '../quotations/CatalogSettingsView';
 import { QuotationTemplateSettings } from '../quotations/QuotationTemplateSettings';
 import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
+import { useAuth } from '../../context/AuthContext';
 import { useCustomer } from '../../context/CustomerContext';
 import { useToast } from '../../context/ToastContext';
 import { FormBuilderView } from '../form-builder/FormBuilderView';
@@ -40,6 +41,7 @@ import { DataImportModal } from './DataImportModal';
 import {
   getStatusTemplates,
   saveStatusTemplates,
+  renderWhatsAppMessageText,
   DEFAULT_STATUS_TEMPLATES,
 } from '../../utils/whatsappHelper';
 
@@ -51,10 +53,13 @@ export const SettingsView = ({
   onLockDevMode,
 }) => {
   const toast = useToast();
-  const [activeSettingsTab, setActiveSettingsTab] = useState(initialTab);
+  const { user } = useAuth();
+  const isOwner = user?.role === 'owner' || user?.role === 'admin';
+  const safeInitialTab = initialTab === 'quotation-template' && !isOwner ? 'branding' : initialTab;
+  const [activeSettingsTab, setActiveSettingsTab] = useState(safeInitialTab);
   useEffect(() => {
-    if (initialTab) setActiveSettingsTab(initialTab);
-  }, [initialTab]);
+    if (initialTab) setActiveSettingsTab(initialTab === 'quotation-template' && !isOwner ? 'branding' : initialTab);
+  }, [initialTab, isOwner]);
   const [importModalMode, setImportModalMode] = useState(null); // 'csv' | 'json' | null
 
   const {
@@ -93,9 +98,19 @@ export const SettingsView = ({
     if (branding?.gstin) setGstin(branding.gstin);
   }, [branding]);
 
-  // Status-Specific WhatsApp Message Templates
+  // Status-Specific WhatsApp Message Templates (loaded from server, cached locally)
   const [waTemplates, setWaTemplates] = useState(() => getStatusTemplates());
   const [activeWaStatusKey, setActiveWaStatusKey] = useState('followup');
+
+  useEffect(() => {
+    api.getWhatsAppTemplates()
+      .then((res) => {
+        if (res?.success && res.data) {
+          setWaTemplates(saveStatusTemplates(res.data));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Developer Key Database Wipe State
   const [devKeyInput, setDevKeyInput] = useState('');
@@ -422,7 +437,17 @@ export const SettingsView = ({
 
   const handleSaveBusinessProfile = async (e) => {
     e.preventDefault();
-    saveStatusTemplates(waTemplates);
+    const savedLocal = saveStatusTemplates(waTemplates);
+    try {
+      if (isOwner) {
+        const waRes = await api.updateWhatsAppTemplates(savedLocal);
+        if (waRes?.success && waRes.data) {
+          setWaTemplates(saveStatusTemplates(waRes.data));
+        }
+      }
+    } catch (err) {
+      toast.warning(err?.message || 'Templates saved locally, but could not sync to server.');
+    }
     await updateBranding({
       ...branding,
       address: storeAddress.trim(),
@@ -513,7 +538,7 @@ export const SettingsView = ({
     { id: 'branding', label: 'Showroom Branding', icon: Palette },
     { id: 'builder', label: 'Form Builder', icon: Layers },
     { id: 'catalog', label: 'Catalog & Quotes', icon: FileText },
-    { id: 'quotation-template', label: 'Quotation Template', icon: LayoutTemplate },
+    ...(isOwner ? [{ id: 'quotation-template', label: 'Quotation Template', icon: LayoutTemplate }] : []),
     { id: 'sequence', label: 'ID Sequence', icon: Hash },
     { id: 'business', label: 'Business & WhatsApp', icon: Building2 },
     { id: 'backup', label: 'Data Backup & System', icon: Database },
@@ -521,23 +546,33 @@ export const SettingsView = ({
   ];
 
   const waStatusOptions = [
-    { key: 'followup', label: 'New Lead / Follow-up', color: '#2563EB', bg: '#EFF6FF' },
+    { key: 'new_lead', label: 'New Lead', color: '#0284C7', bg: '#E0F2FE' },
+    { key: 'today_followup', label: 'Due Today Follow-up', color: '#2563EB', bg: '#EFF6FF' },
+    { key: 'overdue_followup', label: 'Overdue Follow-up', color: '#DC2626', bg: '#FEF2F2' },
+    { key: 'followup', label: 'Scheduled Follow-up', color: '#1D4ED8', bg: '#DBEAFE' },
     { key: 'quotation', label: 'Quotation Shared', color: '#0369A1', bg: '#E0F2FE' },
     { key: 'negotiation', label: 'Price Negotiation', color: '#B45309', bg: '#FEF3C7' },
+    { key: 'future_requirement', label: 'Future Requirement', color: '#0F766E', bg: '#F0FDFA' },
     { key: 'order_confirmed', label: 'Order Confirmed', color: '#15803D', bg: '#DCFCE7' },
     { key: 'lost', label: 'Deal Lost / Win-Back', color: '#991B1B', bg: '#FEE2E2' },
   ];
 
   // Live preview message computation
-  const previewTemplate = waTemplates[activeWaStatusKey] || DEFAULT_STATUS_TEMPLATES[activeWaStatusKey];
-  const sampleRenderedMsg = previewTemplate
-    .replace(/\{customerName\}/g, 'Sivaraman Builders')
-    .replace(/\{appName\}/g, appName || 'Vasantham Tiles & Sanitary Wares')
-    .replace(/\{storePhone\}/g, storePhone || '9840123456')
-    .replace(/\{phone\}/g, storePhone || '9840123456')
-    .replace(/\{requirement\}/g, 'Italian Marble Vitrified Tiles, Kohler Sanitaryware')
-    .replace(/\{products\}/g, 'Italian Marble Vitrified Tiles, Kohler Sanitaryware')
-    .replace(/\{quoteValue\}/g, '₹2,45,000');
+  const sampleRenderedMsg = renderWhatsAppMessageText(
+    {
+      customerName: 'Sivaraman Builders',
+      requirement: 'Italian Marble Vitrified Tiles, Kohler Sanitaryware',
+      quotationValue: 245000,
+      nextFollowUp: new Date().toISOString().slice(0, 10),
+      status: waStatusOptions.find((o) => o.key === activeWaStatusKey)?.label || 'Follow-up',
+      salesperson: 'Karthik Raja',
+      customerId: 'VST-1042',
+    },
+    appName || 'Vasantham Tiles & Sanitary Wares',
+    storePhone || '9840123456',
+    activeWaStatusKey,
+    waTemplates
+  );
 
   return (
     <div className="settings-root">
@@ -826,7 +861,7 @@ export const SettingsView = ({
         </div>
       )}
 
-      {activeSettingsTab === 'quotation-template' && (
+      {activeSettingsTab === 'quotation-template' && isOwner && (
         <div role="tabpanel" id="panel-quotation-template" aria-labelledby="tab-quotation-template">
           <QuotationTemplateSettings />
         </div>
@@ -950,7 +985,7 @@ export const SettingsView = ({
               <span style={{ fontSize: '11px', fontWeight: '700', color: '#64748B' }}>
                 Insert Tag:
               </span>
-              {['{customerName}', '{appName}', '{requirement}', '{quoteValue}', '{storePhone}'].map((tag) => (
+              {['{customerName}', '{appName}', '{requirement}', '{quoteValue}', '{nextFollowUp}', '{status}', '{salesperson}', '{storePhone}'].map((tag) => (
                 <button
                   key={tag}
                   type="button"

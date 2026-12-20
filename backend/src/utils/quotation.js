@@ -42,6 +42,7 @@ const DEFAULT_TEMPLATE = {
   showSignatory: true,
   signatoryLabel: 'Authorized Signatory',
   signatoryName: '',
+  signatorySignatureImage: '',
   showCustomerSignature: true,
   customerSignatureLabel: 'Customer Acceptance',
   showWatermarkStatus: true,
@@ -117,6 +118,14 @@ const TEMPLATE_TEXT_LIMITS = {
   customerSignatureLabel: 60,
 };
 
+const safeSignatureDataUrl = (src) => {
+  const raw = String(src || '').trim();
+  if (!raw) return '';
+  if (raw.length > 350000) return null;
+  if (!/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$/.test(raw)) return null;
+  return raw;
+};
+
 /** Validates and merges a partial template update onto the existing saved template. */
 const sanitizeTemplate = (input, current = DEFAULT_TEMPLATE) => {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -150,6 +159,13 @@ const sanitizeTemplate = (input, current = DEFAULT_TEMPLATE) => {
     next.accentColor = color;
   }
 
+  if (input.signatorySignatureImage !== undefined) {
+    const cleanedSig = safeSignatureDataUrl(input.signatorySignatureImage);
+    if (cleanedSig === null) {
+      return { error: 'Authorized signature image must be a PNG, JPEG, or WebP image under 250 KB.' };
+    }
+    next.signatorySignatureImage = cleanedSig;
+  }
   for (const key of TEMPLATE_BOOL_KEYS) {
     if (input[key] !== undefined) next[key] = Boolean(input[key]);
   }
@@ -328,6 +344,7 @@ module.exports = {
   getSettings,
   mergeTemplateSettings,
   sanitizeTemplate,
+  safeSignatureDataUrl,
   amountInWords,
   ensureStarterCategories,
   computeQuotation,

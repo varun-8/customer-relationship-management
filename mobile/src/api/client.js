@@ -910,6 +910,28 @@ export const apiClient = {
     };
   },
 
+  async getWhatsAppTemplates() {
+    const cacheKey = 'vasantham_crm_wa_status_templates';
+    try {
+      const base = await this.getApiBase();
+      const headers = await this.getHeaders();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const res = await request(`${base}/settings/whatsapp-templates`, { headers, signal: controller.signal });
+      clearTimeout(timeoutId);
+      const data = await res.json();
+      if (data?.success && data.data) {
+        await AsyncStorage.setItem(cacheKey, JSON.stringify(data.data)).catch(() => {});
+        return data.data;
+      }
+    } catch (e) {}
+    try {
+      const cached = await AsyncStorage.getItem(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch (e) {}
+    return null;
+  },
+
   // Daily KPI Tracking LIVE
   async createOrUpdateKPI(kpiData) {
     try {

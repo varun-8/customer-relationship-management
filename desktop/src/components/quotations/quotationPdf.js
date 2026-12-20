@@ -30,6 +30,7 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   const H = doc.internal.pageSize.getHeight();
   const M = 14;
   const bottomLimit = H - 18;
+  const docTitle = String(q.documentTitle || tpl.documentTitle || 'QUOTATION').toUpperCase();
   const isModern = tpl.layout === 'modern';
   const isMinimal = tpl.layout === 'minimal';
 
@@ -50,9 +51,14 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   if (contactParts.length) infoLines.push(contactParts.join('  |  '));
 
   const brandX = logo ? M + 20 : M;
-  const brandMaxW = W - brandX - 66;
+  const rightMetaW = 62;
+  const brandMaxW = W - brandX - rightMetaW - 6;
   const wrappedInfo = infoLines.flatMap((line) => doc.splitTextToSize(line, brandMaxW));
-  const headerBottom = Math.max(logo ? 29 : 20, 17 + wrappedInfo.length * 4 + (tpl.documentSubtitle ? 4 : 0));
+  const subtitleLines = tpl.documentSubtitle ? doc.splitTextToSize(String(tpl.documentSubtitle), rightMetaW) : [];
+  const rightBadgeH = tpl.showWatermarkStatus && q.status ? 7 : 0;
+  const leftBottom = Math.max(logo ? 29 : 20, 17 + wrappedInfo.length * 4);
+  const rightBottom = 18 + subtitleLines.length * 4 + rightBadgeH;
+  const headerBottom = Math.max(leftBottom, rightBottom);
 
   if (isModern) {
     const bannerH = Math.max(34, headerBottom + 4);
@@ -71,17 +77,18 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
     if (wrappedInfo.length) doc.text(wrappedInfo, brandX, 19.5);
 
     doc.setFont('helvetica', 'bold').setFontSize(16.5).setTextColor(255, 255, 255);
-    doc.text(String(tpl.documentTitle || 'QUOTATION').toUpperCase(), W - M, 14.5, { align: 'right' });
-    if (tpl.documentSubtitle) {
+    doc.text(docTitle, W - M, 14.5, { align: 'right' });
+    let rightY = 19.5;
+    if (subtitleLines.length) {
       doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(241, 245, 249);
-      doc.text(String(tpl.documentSubtitle), W - M, 19.5, { align: 'right' });
+      doc.text(subtitleLines, W - M, rightY, { align: 'right' });
+      rightY += subtitleLines.length * 4 + 1;
     }
     if (tpl.showWatermarkStatus && q.status) {
       const st = STATUS_STYLE[q.status] || STATUS_STYLE.draft;
-      const badgeY = tpl.documentSubtitle ? 22.5 : 18.5;
-      doc.setFillColor(255, 255, 255).roundedRect(W - M - 24, badgeY, 24, 5.5, 2.5, 2.5, 'F');
+      doc.setFillColor(255, 255, 255).roundedRect(W - M - 24, rightY - 1, 24, 5.5, 2.5, 2.5, 'F');
       doc.setFont('helvetica', 'bold').setFontSize(7).setTextColor(...color);
-      doc.text(st.label, W - M - 12, badgeY + 3.9, { align: 'center' });
+      doc.text(st.label, W - M - 12, rightY + 2.9, { align: 'center' });
     }
     var metaTop = bannerH + 6;
   } else {
@@ -101,12 +108,12 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
     if (wrappedInfo.length) doc.text(wrappedInfo, brandX, 19.5);
 
     doc.setFont('helvetica', 'bold').setFontSize(17.5).setTextColor(...(isMinimal ? [15, 23, 42] : color));
-    doc.text(String(tpl.documentTitle || 'QUOTATION').toUpperCase(), W - M, 14.5, { align: 'right' });
+    doc.text(docTitle, W - M, 14.5, { align: 'right' });
     let rightY = 19.5;
-    if (tpl.documentSubtitle) {
+    if (subtitleLines.length) {
       doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(100, 116, 139);
-      doc.text(String(tpl.documentSubtitle), W - M, rightY, { align: 'right' });
-      rightY += 4.5;
+      doc.text(subtitleLines, W - M, rightY, { align: 'right' });
+      rightY += subtitleLines.length * 4 + 1;
     }
     if (tpl.showWatermarkStatus && q.status) {
       const st = STATUS_STYLE[q.status] || STATUS_STYLE.draft;
@@ -130,6 +137,7 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   const rightW = (W - 2 * M - colGap) * 0.44;
   const rightX = M + leftW + colGap;
 
+  const custNameLines = doc.splitTextToSize(String(q.customerName || ''), leftW - 10);
   const custLines = [];
   if (tpl.showCustomerId && q.customerId) custLines.push(`Customer ID: ${q.customerId}`);
   if (tpl.showPreparedForPhone && q.phone) custLines.push(`Phone: ${q.phone}`);
@@ -144,7 +152,8 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
     ['Total Items', String((q.lines || []).length)],
   ].filter(Boolean);
 
-  const cardH = Math.max(22, 13 + custLines.length * 4.3, 8 + detailPairs.length * 4.6);
+  const leftCardContentH = 8 + custNameLines.length * 4.8 + custLines.length * 4.3 + 2;
+  const cardH = Math.max(22, leftCardContentH, 8 + detailPairs.length * 4.6);
 
   doc.setDrawColor(226, 232, 240).setLineWidth(0.25).setFillColor(248, 250, 252);
   doc.roundedRect(M, metaTop, leftW, cardH, 2, 2, 'FD');
@@ -152,10 +161,10 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   doc.setFont('helvetica', 'bold').setFontSize(7.2).setTextColor(148, 163, 184);
   doc.text('PREPARED FOR', M + 5, metaTop + 5.5);
   doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(15, 23, 42);
-  doc.text(String(q.customerName || ''), M + 5, metaTop + 10.8);
+  doc.text(custNameLines, M + 5, metaTop + 10.8);
   if (custLines.length) {
     doc.setFont('helvetica', 'normal').setFontSize(8.4).setTextColor(71, 85, 105);
-    doc.text(custLines, M + 5, metaTop + 15.4);
+    doc.text(custLines, M + 5, metaTop + 10.8 + custNameLines.length * 4.8);
   }
 
   doc.setDrawColor(226, 232, 240).setFillColor(248, 250, 252);
@@ -248,7 +257,7 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
         tpl.accountNumber ? `A/C No.: ${tpl.accountNumber}` : '',
         tpl.ifscCode ? `IFSC: ${tpl.ifscCode}` : '',
         tpl.upiId ? `UPI: ${tpl.upiId}` : '',
-      ].filter(Boolean)
+      ].filter(Boolean).flatMap((line) => doc.splitTextToSize(line, leftInfoW - 8))
     : [];
 
   const leftH = (wordsLines.length ? 8 + wordsLines.length * 4 + 3 : 0)
@@ -317,26 +326,54 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   if (tpl.showTerms) block(tpl.termsHeading || 'Terms & Conditions', q.terms);
 
   // ---- Signatures ----
-  if (tpl.showCustomerSignature || tpl.showSignatory) {
-    if (y + 22 > bottomLimit) {
+  const custSigImg = typeof q.signature?.customerImage === 'string' && /^data:image\/(png|jpe?g|webp)/i.test(q.signature.customerImage)
+    ? q.signature.customerImage
+    : null;
+  const authSigImg = typeof tpl.signatorySignatureImage === 'string' && /^data:image\/(png|jpe?g|webp)/i.test(tpl.signatorySignatureImage)
+    ? tpl.signatorySignatureImage
+    : null;
+  const hasSigImages = Boolean(custSigImg || authSigImg);
+  const sigSpaceNeeded = hasSigImages ? 38 : 26;
+
+  if (tpl.showCustomerSignature || tpl.showSignatory || custSigImg) {
+    if (y + sigSpaceNeeded > bottomLimit) {
       doc.addPage();
       y = 18;
     }
-    y += 8;
-    doc.setDrawColor(203, 213, 225).setLineWidth(0.3);
-    if (tpl.showCustomerSignature) {
-      doc.line(M, y + 8, M + 58, y + 8);
+    const lineY = y + (hasSigImages ? 22 : 14);
+    if (tpl.showCustomerSignature || custSigImg) {
+      if (custSigImg) {
+        try {
+          doc.addImage(custSigImg, /jpe?g/i.test(custSigImg) ? 'JPEG' : 'PNG', M, lineY - 17, 46, 15);
+        } catch (e) {
+          // ignore bad signature data
+        }
+      }
+      doc.setDrawColor(203, 213, 225).setLineWidth(0.3).line(M, lineY, M + 62, lineY);
       doc.setFont('helvetica', 'bold').setFontSize(8.4).setTextColor(15, 23, 42);
-      doc.text(String(tpl.customerSignatureLabel || 'Customer Acceptance'), M, y + 12.5);
+      doc.text(String(tpl.customerSignatureLabel || 'Customer Acceptance'), M, lineY + 4.5);
       doc.setFont('helvetica', 'normal').setFontSize(7.6).setTextColor(100, 116, 139);
-      doc.text('Signature & Date', M, y + 16.2);
+      if (q.signature?.signedAt) {
+        const dt = new Date(q.signature.signedAt);
+        const stamp = Number.isNaN(dt.getTime()) ? '' : dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        doc.text(`Signed by ${q.signature.signerName || q.customerName}${stamp ? ` · ${stamp}` : ''}`, M, lineY + 8.3);
+      } else {
+        doc.text('Signature & Date', M, lineY + 8.3);
+      }
     }
     if (tpl.showSignatory) {
-      doc.line(W - M - 58, y + 8, W - M, y + 8);
+      if (authSigImg) {
+        try {
+          doc.addImage(authSigImg, /jpe?g/i.test(authSigImg) ? 'JPEG' : 'PNG', W - M - 46, lineY - 17, 46, 15);
+        } catch (e) {
+          // ignore bad signature data
+        }
+      }
+      doc.setDrawColor(203, 213, 225).setLineWidth(0.3).line(W - M - 62, lineY, W - M, lineY);
       doc.setFont('helvetica', 'bold').setFontSize(8.4).setTextColor(15, 23, 42);
-      doc.text(String(tpl.signatoryName || `For ${branding.appName || 'Showroom'}`), W - M, y + 12.5, { align: 'right' });
+      doc.text(String(tpl.signatoryName || `For ${branding.appName || 'Showroom'}`), W - M, lineY + 4.5, { align: 'right' });
       doc.setFont('helvetica', 'normal').setFontSize(7.6).setTextColor(100, 116, 139);
-      doc.text(String(tpl.signatoryLabel || 'Authorized Signatory'), W - M, y + 16.2, { align: 'right' });
+      doc.text(String(tpl.signatoryLabel || 'Authorized Signatory'), W - M, lineY + 8.3, { align: 'right' });
     }
   }
 

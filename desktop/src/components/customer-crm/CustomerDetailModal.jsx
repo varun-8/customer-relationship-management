@@ -40,7 +40,7 @@ import { CustomerQuotesModal } from '../quotations/CustomerQuotesModal';
 
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit, onDelete }) => {
   const { activeForm, updateCustomer } = useCustomer();
-  const { appName } = useBranding();
+  const { appName, branding } = useBranding();
   const toast = useToast();
   const [customer, setCustomer] = useState(initialCustomer);
   const [activeTab, setActiveTab] = useState('details'); // 'details' | 'timeline' | 'quick_log'
@@ -158,7 +158,16 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
   };
 
   const statusStyle = getStatusStyle(data.status);
-  const waUrl = getWhatsAppUrl(data.phone, data, appName);
+  const waUrl = getWhatsAppUrl(
+    data.phone,
+    {
+      ...data,
+      status: followUpStatus || data.status,
+      nextFollowUp: followUpNextDate || data.nextFollowUp,
+    },
+    appName,
+    branding?.phone
+  );
 
   const rawDate = customer.entryDate || data.entryDate || data.date || customer.createdAt;
   const registeredDateStr = rawDate
@@ -221,7 +230,6 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 9999,
         padding: '16px',
         margin: 0,
         fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",

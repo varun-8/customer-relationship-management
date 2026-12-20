@@ -456,3 +456,60 @@ exports.testAiConfig = async (req, res) => {
   }
 };
 
+const WHATSAPP_TEMPLATES_KEY = 'whatsapp_status_templates';
+
+const DEFAULT_WHATSAPP_TEMPLATES = {
+  new_lead: `Hello {customerName}! 👋✨\n\nThank you for connecting with *{appName}*! 🏛️\nWe noted your inquiry for *{requirement}* and would love to help you choose the right tiles, sanitaryware, and finishes.\n\n📍 Visit our showroom or call us to book a design consultation.\n📞 Showroom Helpline: {storePhone}\n\nHave a great day!`,
+
+  today_followup: `Hello {customerName}! 📅✨\n\nThis is a friendly follow-up from *{appName}* regarding your requirement for *{requirement}* ({quoteValue}).\n\nWe had scheduled a check-in today ({nextFollowUp}). Please let us know a convenient time to speak or visit our showroom to finalize your selection.\n\n📞 Showroom Helpline: {storePhone}`,
+
+  overdue_followup: `Hello {customerName}! 👋\n\nWe tried checking in from *{appName}* regarding your *{requirement}* requirement ({quoteValue}).\n\nWhenever you are ready to proceed with your project, our design & sales team is here to assist with latest stock availability and best pricing.\n\n📞 Reach us anytime: {storePhone}`,
+
+  followup: `Hello {customerName}! 👋✨\n\nThank you for visiting *{appName}*! 🏛️\nWe were delighted to present our premium Vitrified Tiles, Italian Marble finishes, and Luxury Sanitaryware for your project.\n\nRegarding your requirement for *{requirement}* ({quoteValue}),\nour design team is ready to help you finalize the ideal tile layout & shade.\n\n📍 Visit our showroom or call us for sample delivery.\n📞 Showroom Helpline: {storePhone}\n\nHave a great day!`,
+
+  quotation: `Hello {customerName}! 📄✨\n\nHere is your official quotation summary from *{appName}*:\n\n💰 *Quotation Value*: *{quoteValue}*\n📦 *Products*: {requirement}\n\nWe guarantee top-grade A-class quality, anti-skid vitrified tiles, and factory-direct pricing for your home!\n\nFeel free to visit our showroom for a live 3D tile layout preview or call us to confirm your delivery.\n\n📞 Showroom Helpline: {storePhone}`,
+
+  negotiation: `Hello {customerName}! 🤝💎\n\nGreat news from *{appName}*!\nFollowing our price discussion for *{requirement}*, our management has approved a *special promotional discount* on your quote ({quoteValue})!\n\n✨ *Exclusive Perk*: Free complimentary tile spacers & grout levellers included with your booking today!\n\nThis special pricing is locked for your order. Let's confirm your delivery slot to reserve your tile batch.\n\n📞 Showroom Manager: {storePhone}`,
+
+  future_requirement: `Hello {customerName}! 🏗️✨\n\nWarm greetings from *{appName}*!\nWe have noted your upcoming requirement for *{requirement}* (next check-in: {nextFollowUp}).\n\nWhenever your site reaches the flooring & tiling stage, reach out to us for fresh collections, shade samples, and priority pricing.\n\n📞 Showroom Helpline: {storePhone}`,
+
+  order_confirmed: `🎉 *ORDER CONFIRMED!* 🎉\n\nDear {customerName},\n\nThank you for choosing *{appName}* for your dream project! 🏆✨\n\nYour order for *{requirement}* ({quoteValue}) has been successfully booked!\n\n🚛 *Dispatch & Delivery*: Our warehouse team is packing your tile boxes & sanitary fittings for safe delivery to your site.\n\nShould you need any tile adhesive guidelines or mason advice, feel free to reach us.\n\nWarm regards,\n*{appName}* Team\n📞 Helpline: {storePhone}`,
+
+  lost: `Hello {customerName}! 🌸\n\nGreetings from *{appName}*!\nWe noticed your project requirement was on hold. We would love to serve you for any upcoming tile, sanitary, or waterproofing needs!\n\n✨ As a valued visitor, enjoy a *Special 5% Discount* on any future showroom purchase or home renovation.\n\nVisit us anytime or reach us at 📞 {storePhone}.\nHave a wonderful day!`,
+};
+
+const ALLOWED_WA_KEYS = Object.keys(DEFAULT_WHATSAPP_TEMPLATES);
+
+exports.getWhatsAppTemplates = async (req, res) => {
+  try {
+    const doc = await SystemSetting.findOne({ key: WHATSAPP_TEMPLATES_KEY }).lean();
+    const merged = { ...DEFAULT_WHATSAPP_TEMPLATES, ...(doc?.value && typeof doc.value === 'object' ? doc.value : {}) };
+    res.json({ success: true, data: merged });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Could not load WhatsApp templates.' });
+  }
+};
+
+exports.updateWhatsAppTemplates = async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? (req.body.templates || req.body) : null;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ success: false, message: 'Templates must be an object.' });
+    }
+    const doc = await SystemSetting.findOne({ key: WHATSAPP_TEMPLATES_KEY }).lean();
+    const next = { ...DEFAULT_WHATSAPP_TEMPLATES, ...(doc?.value && typeof doc.value === 'object' ? doc.value : {}) };
+    for (const key of ALLOWED_WA_KEYS) {
+      if (body[key] !== undefined) {
+        if (typeof body[key] !== 'string' || body[key].length > 2500) {
+          return res.status(400).json({ success: false, message: `Template "${key}" must be 2500 characters or fewer.` });
+        }
+        next[key] = body[key];
+      }
+    }
+    await SystemSetting.updateOne({ key: WHATSAPP_TEMPLATES_KEY }, { $set: { value: next } }, { upsert: true });
+    res.json({ success: true, data: next });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Could not save WhatsApp templates.' });
+  }
+};
+

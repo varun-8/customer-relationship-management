@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutTemplate,
   Palette,
@@ -17,6 +17,7 @@ import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { QuoteError } from './QuoteError';
 import { DEFAULT_TEMPLATE, amountInWords, dmy, inr, mergeTemplate } from './quoteMath';
+import { SignaturePad } from '../common/SignaturePad';
 import './quotations.css';
 
 const ACCENT_PRESETS = [
@@ -166,6 +167,11 @@ export const QuotationTemplateSettings = () => {
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState('');
   const [savedFlag, setSavedFlag] = useState(false);
+  const savedTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+  }, []);
 
   const load = useCallback(async () => {
     setErr(null);
@@ -207,7 +213,8 @@ export const QuotationTemplateSettings = () => {
       setTerms(nextSettings.terms || '');
       setFooterNote(nextSettings.footerNote || '');
       setSavedFlag(true);
-      setTimeout(() => setSavedFlag(false), 3000);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setSavedFlag(false), 3000);
       toast.success('Quotation template saved. Desktop PDFs and mobile print links use it immediately.', 'Quotation Template');
     } catch (e) {
       setErr(e);
@@ -599,6 +606,16 @@ export const QuotationTemplateSettings = () => {
                         Signatory Role Label
                         <input value={tpl.signatoryLabel} maxLength={60} onChange={(e) => setField('signatoryLabel', e.target.value)} />
                       </label>
+                      <div className="cs-field wide">
+                        Authorized E-Signature (drawn or uploaded)
+                        <SignaturePad
+                          value={tpl.signatorySignatureImage}
+                          onChange={(img) => setField('signatorySignatureImage', img)}
+                          height={120}
+                          allowUpload
+                          placeholder="Draw authorized signature or upload PNG stamp"
+                        />
+                      </div>
                     </>
                   )}
                 </div>
@@ -780,6 +797,11 @@ export const QuotationTemplateSettings = () => {
                     )}
                     {tpl.showSignatory && (
                       <div className="qtp-sig is-right">
+                        {tpl.signatorySignatureImage && (
+                          <div style={{ marginBottom: 4, display: 'flex', justifyContent: 'flex-end' }}>
+                            <img src={tpl.signatorySignatureImage} alt="Authorized Signature" style={{ maxHeight: 34, maxWidth: 130, objectFit: 'contain' }} />
+                          </div>
+                        )}
                         <b>{tpl.signatoryName || `For ${branding?.appName || 'Showroom'}`}</b>
                         <span>{tpl.signatoryLabel || 'Authorized Signatory'}</span>
                       </div>

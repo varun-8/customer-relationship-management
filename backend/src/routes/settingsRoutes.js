@@ -19,6 +19,10 @@ router.get('/connected-devices', protect, settingsController.getConnectedDevices
 // DELETE /api/settings/connected-devices/:deviceId
 router.delete('/connected-devices/:deviceId', protect, settingsController.disconnectDevice);
 
+// WhatsApp status-driven message templates (synced across Desktop & Mobile)
+router.get('/whatsapp-templates', protect, settingsController.getWhatsAppTemplates);
+router.put('/whatsapp-templates', protect, requireOwnerOrAdmin, settingsController.updateWhatsAppTemplates);
+
 // AI Intelligence Configuration (Developer Mode)
 router.get('/ai-config', protect, requireOwnerOrAdmin, settingsController.getAiConfig);
 router.post('/ai-config', protect, requireOwnerOrAdmin, settingsController.updateAiConfig);

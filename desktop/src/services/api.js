@@ -269,6 +269,19 @@ export const api = {
   async deleteQuotation(id) { return request(`/quotations/${id}`, { method: 'DELETE' }); },
   async decideQuotationApproval(id, decision, note = '') { return request(`/quotations/${id}/approval`, { method: 'POST', body: JSON.stringify({ decision, note }) }); },
   async setQuotationStatus(id, status) { return request(`/quotations/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }); },
+  async signQuotation(id, body) { return request(`/quotations/${id}/sign`, { method: 'POST', body: JSON.stringify(body) }); },
+  async getQuotationPrintLink(id) { return request(`/quotations/${id}/print-link`); },
+
+  async getWhatsAppTemplates() {
+    return request('/settings/whatsapp-templates');
+  },
+
+  async updateWhatsAppTemplates(templates) {
+    return request('/settings/whatsapp-templates', {
+      method: 'PUT',
+      body: JSON.stringify({ templates }),
+    });
+  },
 
   async getBranding() {
     return request('/branding');

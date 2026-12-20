@@ -1,10 +1,17 @@
 const { mergeTemplateSettings, amountInWords } = require('./quotation');
+const { toDateString } = require('./date');
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = (n, sym = '₹') => `${sym}${Math.round(Number(n) || 0).toLocaleString('en-IN')}`;
 const dmy = (s) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+};
+const formatSignedDate = (dt) => {
+  if (!dt) return '';
+  const d = new Date(dt);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 const safeColor = (c) => (/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(c || '') ? c : '#2563EB');
 const safeImg = (src) => {
@@ -21,14 +28,28 @@ const STATUS_BADGE = {
   declined: { label: 'DECLINED', bg: '#FEE2E2', fg: '#B91C1C' },
 };
 
-/** A branded, print-ready quotation page (used by mobile / shared link; browser can print or save as PDF). */
-const renderQuotationHtml = (q, b = {}, s = {}) => {
+/** A branded, print-ready quotation page (used by mobile / shared link; browser can print, save PDF, or e-sign). */
+const renderQuotationHtml = (q, b = {}, s = {}, opts = {}) => {
   const tpl = mergeTemplateSettings(s);
   const sym = s.currencySymbol || '₹';
   const color = safeColor(tpl.accentColor || b.primaryColor);
+  const docTitle = q.documentTitle || tpl.documentTitle || 'QUOTATION';
   const isModern = tpl.layout === 'modern';
   const isMinimal = tpl.layout === 'minimal';
   const logo = tpl.showLogo ? safeImg(b.logoImage) : '';
+  const authSigImg = safeImg(tpl.signatorySignatureImage);
+  const custSigImg = safeImg(q.signature?.customerImage);
+  const isSigned = Boolean(q.signature?.signedAt && custSigImg);
+  const isExpired = Boolean(q.validUntil && q.validUntil < toDateString(new Date()));
+  const approvalOk = !q.approval || ['not_required', 'approved'].includes(q.approval.status);
+  const canSignPublic = Boolean(
+    opts.canPublicSign &&
+    opts.signToken &&
+    !isSigned &&
+    !isExpired &&
+    approvalOk &&
+    ['draft', 'sent'].includes(q.status)
+  );
 
   const hasLineTax = (q.lines || []).some((l) => Number(l.taxPct) > 0);
   const showTaxCol = tpl.showTaxCol === 'always' || (tpl.showTaxCol !== 'never' && (hasLineTax || (q.taxTotal || 0) > 0));
@@ -82,7 +103,7 @@ const renderQuotationHtml = (q, b = {}, s = {}) => {
   ].filter(Boolean);
   const showPaymentBox = tpl.showPaymentDetails && paymentFields.length > 0;
 
-  const hasCustomerSig = Boolean(tpl.showCustomerSignature);
+  const hasCustomerSig = Boolean(tpl.showCustomerSignature) || isSigned;
   const hasSignatory = Boolean(tpl.showSignatory);
   const showSignatures = hasCustomerSig || hasSignatory;
 
@@ -92,13 +113,16 @@ const renderQuotationHtml = (q, b = {}, s = {}) => {
     : `background:${color};color:#fff`;
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(tpl.documentTitle || 'Quotation')} ${esc(q.number)}</title>
+<title>${esc(docTitle)} ${esc(q.number)}</title>
 <style>
 @page{size:${tpl.paperSize === 'letter' ? 'letter' : 'A4'};margin:12mm}
 *{box-sizing:border-box}
 body{margin:0;background:#F1F5F9;font:13.5px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0F172A;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.bar{position:sticky;top:0;z-index:20;background:#0F172A;color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;font-size:13px}
-.bar button{background:${color};color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+.bar{position:sticky;top:0;z-index:20;background:#0F172A;color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+.bar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar button{background:${color};color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:12.5px}
+.bar button.sign-btn{background:#059669}
+.bar .signed-tag{background:#065F46;color:#D1FAE5;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:700}
 .page{max-width:840px;margin:16px auto;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 12px 42px -20px rgba(15,23,42,.35)}
 .top-strip{height:6px;background:${color}}
 .head{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}
@@ -148,15 +172,40 @@ tbody tr:nth-child(even){background:#FAFBFC}
 .tot .g{border-top:2px solid ${color};margin-top:6px;padding-top:10px;color:#0F172A;font-size:17px;font-weight:800}
 .tot .g span:last-child{color:${color}}
 .sec{margin-top:18px}.sec h4{margin:0 0 5px;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94A3B8}.sec p{margin:0;white-space:pre-line;color:#334155;font-size:12.5px;line-height:1.55}
-.sigs{display:grid;grid-template-columns:${hasCustomerSig && hasSignatory ? '1fr 1fr' : '1fr'};gap:24px;margin-top:28px}
-.sig-box{padding-top:34px;border-top:1px dashed #CBD5E1;font-size:12px;color:#475569}
+.sigs{display:grid;grid-template-columns:${hasCustomerSig && hasSignatory ? '1fr 1fr' : '1fr'};gap:24px;margin-top:28px;align-items:end}
+.sig-col{display:flex;flex-direction:column}
+.sig-right{align-items:flex-end;text-align:right}
+.sig-img-wrap{min-height:54px;display:flex;align-items:flex-end;margin-bottom:6px}
+.sig-right .sig-img-wrap{justify-content:flex-end}
+.sig-img-wrap img{max-height:52px;max-width:190px;object-fit:contain}
+.sig-box{width:100%;padding-top:8px;border-top:1px dashed #CBD5E1;font-size:12px;color:#475569}
 .sig-box b{display:block;color:#0F172A;font-size:12.5px}
-.sig-right{text-align:right}
+.sig-verified{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#ECFDF5;border:1px solid #A7F3D0;color:#047857;font-size:11px;font-weight:700}
+.inline-sign-btn{margin-bottom:8px;align-self:flex-start;background:#059669;color:#fff;border:0;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer}
 .foot{margin-top:22px;padding-top:12px;border-top:1px solid #E2E8F0;display:flex;justify-content:space-between;gap:12px;color:#64748B;font-size:12px}
-@media print{body{background:#fff}.page{box-shadow:none;margin:0;border-radius:0;max-width:none}.bar{display:none}}
-@media (max-width:600px){.head-classic,.head-modern,.head-minimal,.in{padding:16px}.head{flex-direction:column}.qt{text-align:left}.cols,.summary-grid,.sigs{grid-template-columns:1fr}.sig-right{text-align:left}table{font-size:12px}}
+.sig-modal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.6)}
+.sig-modal.open{display:flex}
+.sig-dialog{width:100%;max-width:460px;background:#fff;border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,.35)}
+.sig-dialog h3{margin:0 0 4px;font-size:17px;color:#0F172A}
+.sig-dialog p{margin:0 0 14px;font-size:12.5px;color:#64748B}
+.sig-dialog label{display:block;font-size:11.5px;font-weight:700;color:#475569;margin-bottom:6px}
+.sig-dialog input{width:100%;padding:9px 12px;border:1.5px solid #CBD5E1;border-radius:10px;font-size:14px;margin-bottom:12px}
+.sig-pad{width:100%;height:170px;border:1.5px dashed #94A3B8;border-radius:12px;background:#F8FAFC;touch-action:none;cursor:crosshair;display:block}
+.sig-err{color:#B91C1C;font-size:12.5px;font-weight:600;margin-top:8px;display:none}
+.sig-dialog-foot{display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap}
+.sig-dialog-foot button{padding:9px 14px;border-radius:9px;border:1px solid #CBD5E1;background:#fff;color:#334155;font-weight:700;cursor:pointer}
+.sig-dialog-foot button.ok{background:#059669;border-color:#059669;color:#fff}
+@media print{body{background:#fff}.page{box-shadow:none;margin:0;border-radius:0;max-width:none}.bar,.inline-sign-btn,.sig-modal{display:none!important}}
+@media (max-width:600px){.head-classic,.head-modern,.head-minimal,.in{padding:16px}.head{flex-direction:column}.qt{text-align:left}.cols,.summary-grid,.sigs{grid-template-columns:1fr}.sig-right{align-items:flex-start;text-align:left}.sig-right .sig-img-wrap{justify-content:flex-start}table{font-size:12px}}
 </style></head><body>
-<div class="bar"><span>${esc(q.number)}</span><button onclick="window.print()">Save as PDF / Print</button></div>
+<div class="bar">
+  <span>${esc(q.number)}${isSigned ? ' · Digitally Signed' : ''}</span>
+  <div class="bar-actions">
+    ${isSigned ? `<span class="signed-tag">&#10003; Signed by ${esc(q.signature.signerName || q.customerName)}</span>` : ''}
+    ${canSignPublic ? '<button type="button" class="sign-btn" onclick="openSignModal()">E-Sign &amp; Accept</button>' : ''}
+    <button type="button" onclick="window.print()">Save as PDF / Print</button>
+  </div>
+</div>
 <div class="page">
   ${!isModern && !isMinimal ? '<div class="top-strip"></div>' : ''}
   <div class="${headerClass}">
@@ -170,7 +219,7 @@ tbody tr:nth-child(even){background:#FAFBFC}
       </div>
     </div>
     <div class="qt">
-      <h2>${esc(tpl.documentTitle || 'QUOTATION')}</h2>
+      <h2>${esc(docTitle)}</h2>
       ${tpl.documentSubtitle ? `<div class="sub">${esc(tpl.documentSubtitle)}</div>` : ''}
       ${statusMeta ? `<span class="status-pill" style="background:${isModern ? 'rgba(255,255,255,.2)' : statusMeta.bg};color:${isModern ? '#fff' : statusMeta.fg}">${statusMeta.label}</span>` : ''}
     </div>
@@ -232,8 +281,25 @@ tbody tr:nth-child(even){background:#FAFBFC}
 
     ${showSignatures ? `
       <div class="sigs">
-        ${hasCustomerSig ? `<div class="sig-box"><b>${esc(tpl.customerSignatureLabel || 'Customer Acceptance')}</b><span>Signature &amp; Date</span></div>` : ''}
-        ${hasSignatory ? `<div class="sig-box sig-right">${tpl.signatoryName ? `<b>${esc(tpl.signatoryName)}</b>` : `<b>For ${esc(b.appName || 'Showroom')}</b>`}<span>${esc(tpl.signatoryLabel || 'Authorized Signatory')}</span></div>` : ''}
+        ${hasCustomerSig ? `
+          <div class="sig-col">
+            ${canSignPublic ? '<button type="button" class="inline-sign-btn" onclick="openSignModal()">Click to Sign &amp; Accept</button>' : ''}
+            <div class="sig-img-wrap">${custSigImg ? `<img src="${custSigImg}" alt="Customer Signature">` : ''}</div>
+            <div class="sig-box">
+              <b>${esc(tpl.customerSignatureLabel || 'Customer Acceptance')}</b>
+              ${isSigned
+                ? `<span>Signed by ${esc(q.signature.signerName || q.customerName)}</span><br><span class="sig-verified">Digitally Signed · ${esc(formatSignedDate(q.signature.signedAt))}</span>`
+                : '<span>Signature &amp; Date</span>'}
+            </div>
+          </div>` : ''}
+        ${hasSignatory ? `
+          <div class="sig-col sig-right">
+            <div class="sig-img-wrap">${authSigImg ? `<img src="${authSigImg}" alt="Authorized Signature">` : ''}</div>
+            <div class="sig-box">
+              ${tpl.signatoryName ? `<b>${esc(tpl.signatoryName)}</b>` : `<b>For ${esc(b.appName || 'Showroom')}</b>`}
+              <span>${esc(tpl.signatoryLabel || 'Authorized Signatory')}</span>
+            </div>
+          </div>` : ''}
       </div>
     ` : ''}
 
@@ -242,7 +308,64 @@ tbody tr:nth-child(even){background:#FAFBFC}
       <span>${esc(q.number)}</span>
     </div>
   </div>
-</div></body></html>`;
+</div>
+${canSignPublic ? `
+<div class="sig-modal" id="sigModal" onclick="if(event.target===this)closeSignModal()">
+  <div class="sig-dialog" role="dialog" aria-modal="true">
+    <h3>E-Sign &amp; Accept Quotation</h3>
+    <p>${esc(q.number)} &middot; Grand Total <b>${inr(q.total, sym)}</b>. Draw your signature below to accept this quotation.</p>
+    <label for="signerName">Full Name</label>
+    <input id="signerName" type="text" maxlength="80" value="${esc(q.customerName || '')}" placeholder="Enter your name">
+    <label>Signature</label>
+    <canvas id="sigCanvas" class="sig-pad"></canvas>
+    <div id="sigErr" class="sig-err"></div>
+    <div class="sig-dialog-foot">
+      <button type="button" onclick="clearSig()">Clear</button>
+      <div style="display:flex;gap:8px">
+        <button type="button" onclick="closeSignModal()">Cancel</button>
+        <button type="button" class="ok" id="sigSubmit" onclick="submitSig()">Accept &amp; Sign</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var modal=document.getElementById('sigModal'),canvas=document.getElementById('sigCanvas'),ctx=canvas.getContext('2d'),err=document.getElementById('sigErr'),btn=document.getElementById('sigSubmit');
+  var drawing=false,hasStroke=false,last=null;
+  function sizeCanvas(){
+    var rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+    canvas.width=Math.max(260,Math.round(rect.width*dpr));
+    canvas.height=Math.round(170*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=2.3;ctx.strokeStyle='#0F172A';
+  }
+  function pos(e){var r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+  canvas.addEventListener('pointerdown',function(e){e.preventDefault();canvas.setPointerCapture(e.pointerId);drawing=true;hasStroke=true;last=pos(e);ctx.beginPath();ctx.moveTo(last.x,last.y);});
+  canvas.addEventListener('pointermove',function(e){if(!drawing)return;var p=pos(e),mx=(last.x+p.x)/2,my=(last.y+p.y)/2;ctx.quadraticCurveTo(last.x,last.y,mx,my);ctx.stroke();last=p;});
+  canvas.addEventListener('pointerup',function(e){if(!drawing)return;drawing=false;ctx.lineTo(last.x,last.y);ctx.stroke();});
+  canvas.addEventListener('pointercancel',function(){drawing=false;});
+  window.openSignModal=function(){modal.classList.add('open');err.style.display='none';sizeCanvas();hasStroke=false;};
+  window.closeSignModal=function(){modal.classList.remove('open');};
+  window.clearSig=function(){ctx.clearRect(0,0,canvas.width,canvas.height);hasStroke=false;err.style.display='none';};
+  window.submitSig=function(){
+    var name=(document.getElementById('signerName').value||'').trim();
+    if(!name){err.textContent='Please enter your name.';err.style.display='block';return;}
+    if(!hasStroke){err.textContent='Please draw your signature above.';err.style.display='block';return;}
+    btn.disabled=true;btn.textContent='Submitting...';err.style.display='none';
+    fetch(${JSON.stringify(`/api/quotations/public/${q._id}/sign?t=${encodeURIComponent(opts.signToken)}` )},{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({signerName:name,signatureImage:canvas.toDataURL('image/png')})
+    }).then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});}).then(function(res){
+      if(!res.ok||!res.d.success){throw new Error((res.d&&res.d.message)||'Could not save signature');}
+      window.location.reload();
+    }).catch(function(e){
+      btn.disabled=false;btn.textContent='Accept & Sign';
+      err.textContent=e.message||'Could not submit signature';err.style.display='block';
+    });
+  };
+})();
+</script>` : ''}
+</body></html>`;
 };
 
 module.exports = { renderQuotationHtml };

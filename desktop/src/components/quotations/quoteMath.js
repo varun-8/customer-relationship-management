@@ -97,6 +97,7 @@ export const DEFAULT_TEMPLATE = {
   showSignatory: true,
   signatoryLabel: 'Authorized Signatory',
   signatoryName: '',
+  signatorySignatureImage: '',
   showCustomerSignature: true,
   customerSignatureLabel: 'Customer Acceptance',
   showWatermarkStatus: true,

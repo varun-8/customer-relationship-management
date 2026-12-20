@@ -74,6 +74,7 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
   const [lines, setLines] = useState([]);
   const [discountType, setDiscountType] = useState('percent');
   const [discountValue, setDiscountValue] = useState('');
+  const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(null);
 
@@ -91,7 +92,7 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
   }, [customer?._id]);
 
   useEffect(() => {
-    if (visible && customer) { setMode('list'); setLines([]); setSaved(null); setDiscountValue(''); setActionError({ message: '', action: '' }); load(); }
+    if (visible && customer) { setMode('list'); setLines([]); setSaved(null); setDiscountValue(''); setNotes(''); setActionError({ message: '', action: '' }); load(); }
   }, [visible, customer?._id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sym = catalog.settings?.currencySymbol || '₹';
@@ -102,11 +103,30 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
 
   // Tapping a product again adds one more of it instead of a duplicate line (area-based products just stay as they are)
   const addItem = (it) => setLines((p) => {
-    const at = p.findIndex((l) => l.item === it._id);
+    const at = p.findIndex((l) => l.item && l.item === it._id);
     if (at === -1) return [...p, newLine(it, catById.get(it.category), catalog.settings)];
     if (p[at].areaBased) return p;
     return p.map((l, k) => (k === at ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l));
   });
+
+  const addCustom = () => setLines((p) => [
+    ...p,
+    {
+      isCustom: true,
+      category: '',
+      name: '',
+      size: '',
+      unit: 'nos',
+      rate: '',
+      areaBased: false,
+      coveragePerUnit: 0,
+      wastagePct: '0',
+      area: '',
+      qty: '1',
+      discountPct: '',
+      taxPct: String(catalog.settings?.defaultTaxPct ?? 0),
+    },
+  ]);
 
   const setLine = (i, patch) => setLines((p) => p.map((l, k) => (k === i ? { ...l, ...patch } : l)));
 
@@ -116,8 +136,9 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
       customerRef: customer._id,
       discountType,
       discountValue: Number(discountValue) || 0,
+      notes: notes.trim(),
       lines: lines.map((l) => ({
-        item: l.item, category: l.category, name: l.name, size: l.size, unit: l.unit,
+        item: l.item, category: l.category, name: l.name, size: l.size, unit: l.unit || 'nos',
         area: l.areaBased ? Number(l.area) || 0 : 0, wastagePct: Number(l.wastagePct) || 0,
         coveragePerUnit: Number(l.coveragePerUnit) || 0, qty: Number(l.qty) || 0, rate: Number(l.rate) || 0,
         discountPct: Number(l.discountPct) || 0, taxPct: Number(l.taxPct) || 0,
@@ -143,7 +164,7 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
     const url = await apiClient.getQuotationPrintUrl(cur._id);
     if (!url) setActionError({ message: 'The PDF link could not be made, so the message goes without it. You can open the PDF from the list later.', action: 'attach the PDF link' });
     const branding = await apiClient.getBranding(true);
-    const text = quotationMessage(cur, { appName: branding?.appName || '', phone: branding?.phone || '', sym }) + (url ? `\n\nView / download PDF: ${url}` : '');
+    const text = quotationMessage(cur, { appName: branding?.appName || '', phone: branding?.phone || '', sym }) + (url ? `\n\nView, e-sign or download PDF: ${url}` : '');
     setBusy(false);
     const opened = await openWhatsAppChat(phone, text);
     if (!opened) setActionError({ message: 'WhatsApp did not open. The quotation is saved and marked as sent; open WhatsApp and share it from the list.', action: 'open WhatsApp' });
@@ -157,12 +178,12 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
     Linking.openURL(url).catch(() => setActionError({ message: 'No browser could open the quotation link.', action: 'open the PDF' }));
   };
 
-  const canSave = lines.length > 0 && lines.every((l) => (l.areaBased ? Number(l.area) > 0 : lineQty(l) > 0) && Number(l.rate) >= 0);
+  const canSave = lines.length > 0 && lines.every((l) => String(l.name || '').trim() && (l.areaBased ? Number(l.area) > 0 : lineQty(l) > 0) && Number(l.rate || 0) >= 0);
 
   const renderList = () => (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
       <ErrorPanel error={actionError.message} action={actionError.action} onRetry={load} onDismiss={() => setActionError({ message: '', action: '' })} />
-      <Button title="New quotation" icon="add" onPress={() => { setMode('build'); setSaved(null); setLines([]); }} fullWidth disabled={catalog.categories.length === 0} />
+      <Button title="New quotation" icon="add" onPress={() => { setMode('build'); setSaved(null); setLines([]); setNotes(''); }} fullWidth />
       {catalog.categories.length === 0 && <Text style={s.muted}>No product categories yet. The owner can set them up in the desktop Settings → Catalog & Quotes.</Text>}
       {quotes.length === 0 && catalog.categories.length > 0 && (
         <View style={s.empty}>
@@ -183,8 +204,9 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
             <Text style={s.muted}>{dmy(String(q.createdAt || '').slice(0, 10))} · {q.lines?.length || 0} item(s){q.validUntil ? ` · valid until ${dmy(q.validUntil)}` : ''}</Text>
             {q.approval?.status === 'pending' && <Text style={[s.muted, { color: '#B45309' }]}>Waiting for owner approval</Text>}
             {q.approval?.status === 'rejected' && <Text style={[s.muted, { color: '#B91C1C' }]}>Discount not approved</Text>}
+            {q.signature?.signedAt && <Text style={[s.muted, { color: '#15803D', fontWeight: '700' }]}>Digitally signed by {q.signature.signerName || 'Customer'}</Text>}
             <View style={[s.row, { marginTop: 8, gap: 8 }]}>
-              <Button title="PDF" icon="document-text-outline" variant="outline" size="sm" onPress={() => openPrint(q)} />
+              <Button title={q.signature?.signedAt ? 'Signed PDF' : 'PDF / E-Sign'} icon="document-text-outline" variant="outline" size="sm" onPress={() => openPrint(q)} />
               <Button title="WhatsApp" icon="logo-whatsapp" tone="whatsapp" variant="soft" size="sm" onPress={() => share(q)} disabled={!phone || busy} />
             </View>
           </View>
@@ -202,14 +224,19 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
           <Text style={s.total}>{inr(saved.total, sym)}</Text>
           {saved.approval?.status === 'pending' && <Text style={[s.muted, { color: '#B45309' }]}>The discount is above your limit, so the owner must approve it before you can send it.</Text>}
           <View style={[s.row, { marginTop: 10, gap: 8 }]}>
-            <Button title="PDF" icon="document-text-outline" variant="outline" size="sm" onPress={() => openPrint(saved)} />
+            <Button title="PDF / E-Sign" icon="document-text-outline" variant="outline" size="sm" onPress={() => openPrint(saved)} />
             <Button title="WhatsApp" icon="logo-whatsapp" tone="whatsapp" size="sm" onPress={() => share(saved)} disabled={!phone || busy} />
           </View>
           <Button title="Back to quotations" variant="ghost" size="sm" onPress={() => { setMode('list'); setSaved(null); load(); }} style={{ marginTop: 6 }} />
         </View>
       ) : (
         <>
-          <Text style={s.section}>Add products</Text>
+          <View style={s.row}>
+            <Text style={s.section}>Add products</Text>
+            <TouchableOpacity style={s.chip} onPress={addCustom}>
+              <Text style={s.chipText}>+ Custom product</Text>
+            </TouchableOpacity>
+          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {catalog.categories.map((c) => (
               <TouchableOpacity key={c._id} onPress={() => setActiveCat(c._id)} style={[s.chip, activeCat === c._id && { backgroundColor: c.color || '#2563EB', borderColor: c.color || '#2563EB' }]}>
@@ -235,9 +262,30 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
           {lines.map((l, i) => (
             <View key={i} style={s.card}>
               <View style={s.row}>
-                <Text style={[s.cardTitle, { flex: 1 }]}>{l.name}{l.size ? ` (${l.size})` : ''}</Text>
+                {l.isCustom ? (
+                  <TextInput
+                    style={[s.input, { flex: 1, marginRight: 8 }]}
+                    placeholder="Product / item name"
+                    value={l.name}
+                    onChangeText={(v) => setLine(i, { name: v })}
+                  />
+                ) : (
+                  <Text style={[s.cardTitle, { flex: 1 }]}>{l.name}{l.size ? ` (${l.size})` : ''}</Text>
+                )}
                 <TouchableOpacity onPress={() => setLines((p) => p.filter((_, k) => k !== i))}><Ionicons name="trash-outline" size={20} color="#DC2626" /></TouchableOpacity>
               </View>
+              {l.isCustom && (
+                <View style={[s.row, { gap: 8, marginTop: 8 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.fieldLabel}>Size (optional)</Text>
+                    <TextInput style={s.input} placeholder="e.g. 600x600" value={l.size} onChangeText={(v) => setLine(i, { size: v })} />
+                  </View>
+                  <View style={{ width: 92 }}>
+                    <Text style={s.fieldLabel}>Unit</Text>
+                    <TextInput style={s.input} placeholder="nos" value={l.unit} onChangeText={(v) => setLine(i, { unit: v })} />
+                  </View>
+                </View>
+              )}
               <View style={[s.row, { gap: 8, marginTop: 8 }]}>
                 {l.areaBased ? (
                   <>
@@ -266,10 +314,14 @@ export function MobileQuotationModal({ visible, customer, onClose }) {
               {totals.discountTotal > 0 && <View style={s.row}><Text style={s.muted}>Discount ({totals.discountPct}%)</Text><Text style={s.cardTitle}>-{inr(totals.discountTotal, sym)}</Text></View>}
               {totals.taxTotal > 0 && <View style={s.row}><Text style={s.muted}>{catalog.settings?.taxLabel || 'Tax'}</Text><Text style={s.cardTitle}>{inr(totals.taxTotal, sym)}</Text></View>}
               <View style={s.row}><Text style={s.cardTitle}>Total</Text><Text style={s.total}>{inr(totals.total, sym)}</Text></View>
+              <View style={{ marginTop: 8 }}>
+                <Text style={s.fieldLabel}>Notes for customer (optional)</Text>
+                <TextInput style={s.input} placeholder="Delivery timing, site details..." value={notes} onChangeText={setNotes} />
+              </View>
               {approvalNeeded && <Text style={[s.muted, { color: '#B45309', marginTop: 6 }]}>This discount needs the owner's approval before it can be sent.</Text>}
             </View>
           )}
-          {lines.length > 0 && !canSave && <Text style={[s.muted, { color: '#B45309' }]}>Enter the area for each area-based product and a quantity above 0 for the others.</Text>}
+          {lines.length > 0 && !canSave && <Text style={[s.muted, { color: '#B45309' }]}>Enter a name and quantity/area above 0 for every line.</Text>}
           {lines.length === 0 && <Text style={s.hint}>Tap the + on a product to add it to this quotation.</Text>}
         </>
       )}

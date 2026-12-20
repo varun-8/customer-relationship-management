@@ -204,6 +204,7 @@ export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => 
                   <td className="qp-amt">{inr(r.total)}{r.discountTotal > 0 && <span className="qp-sub">{r.discountPct}% off</span>}</td>
                   <td style={{ paddingLeft: 28 }}>
                     <span className={`qp-chip ${r.status}`}>{r.status}</span>{' '}
+                    {r.signature?.signedAt && <span className="qp-chip accepted">Signed</span>}{' '}
                     {r.approval?.status === 'pending' && <span className="qp-chip pending">{isOwner ? 'Approve?' : 'Awaiting approval'}</span>}
                     {r.approval?.status === 'rejected' && <span className="qp-chip rejected">Discount rejected</span>}
                   </td>

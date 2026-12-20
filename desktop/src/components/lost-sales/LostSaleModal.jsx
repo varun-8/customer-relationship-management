@@ -295,7 +295,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
       className="modal-backdrop"
       onClick={onClose}
       style={{
-        zIndex: 1100,
+        zIndex: 100015,
         position: 'fixed',
         top: 0,
         left: 0,

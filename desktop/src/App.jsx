@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useContentWidthRef } from './hooks/useContentWidthClasses';
+import { hasActiveEscapeHandler } from './hooks/useEscapeKey';
 import { Plus, X } from 'lucide-react';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastProvider, useToast } from './context/ToastContext';
@@ -14,6 +15,7 @@ import { CustomerListTable } from './components/customer-crm/CustomerListTable';
 import { AppLoadingScreen } from './components/common/AppLoadingScreen';
 import { LoginPage } from './components/auth/LoginPage';
 import { api } from './services/api';
+import { saveStatusTemplates } from './utils/whatsappHelper';
 import { getEffectiveAllowedMenus, canUserAccessTab } from './constants/menuPermissions';
 
 // Code-split heavy views so they are only parsed/loaded when first opened (lower RAM + faster startup)
@@ -88,6 +90,7 @@ const MainAppContent = () => {
           }, 60);
         }
       } else if (e.key === 'Escape') {
+        if (e.defaultPrevented || hasActiveEscapeHandler()) return;
         if (showAddCustomerModal) setShowAddCustomerModal(false);
         else if (editingCustomer) setEditingCustomer(null);
         else if (viewingCustomer) setViewingCustomer(null);
@@ -174,6 +177,16 @@ const MainAppContent = () => {
     }, 30000);
     return () => clearInterval(interval);
   }, [verifyServerConnection]);
+
+  // Sync server-stored WhatsApp status templates on login so every tab uses latest owner edits
+  useEffect(() => {
+    if (!user) return;
+    api.getWhatsAppTemplates()
+      .then((res) => {
+        if (res?.success && res.data) saveStatusTemplates(res.data);
+      })
+      .catch(() => {});
+  }, [user]);
 
   // Automatic Daily Auto-Backup on Desktop App Launch (Runs once daily after owner logs in)
   useEffect(() => {

@@ -631,7 +631,12 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                           {phone && (
                             <a
                               className="fu-wa"
-                              href={getWhatsAppUrl(phone, selectedFollowUp)}
+                              href={getWhatsAppUrl(phone, {
+                                ...selectedFollowUp,
+                                status: pipelineStatus || selectedFollowUp?.status,
+                                nextFollowUp: nextFollowUp || selectedFollowUp?.nextFollowUp,
+                                quotationValue: Number(quotationValue) || selectedFollowUp?.quotationValue,
+                              })}
                               target="_blank"
                               rel="noopener noreferrer"
                             >
@@ -1181,7 +1186,17 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                       <dd className="fu-mono">
                         {phone || '—'}
                         {phone && (
-                          <a className="fu-wa" href={getWhatsAppUrl(phone, selectedFollowUp)} target="_blank" rel="noopener noreferrer">
+                          <a
+                            className="fu-wa"
+                            href={getWhatsAppUrl(phone, {
+                              ...selectedFollowUp,
+                              status: pipelineStatus || selectedFollowUp?.status,
+                              nextFollowUp: nextFollowUp || selectedFollowUp?.nextFollowUp,
+                              quotationValue: Number(quotationValue) || selectedFollowUp?.quotationValue,
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
                             <MessageSquare size={12} /> WhatsApp
                           </a>
                         )}

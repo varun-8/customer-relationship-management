@@ -49,9 +49,13 @@ const readItem = (body, partial = false) => {
     out.name = name;
   }
   if (!partial || body.price !== undefined) {
-    const price = Number(body.price);
-    if (!Number.isFinite(price) || price < 0 || price > 1e9) return { error: 'Enter a valid price.' };
-    out.price = price;
+    if (body.price === '' || body.price === null || body.price === undefined) {
+      out.price = 0;
+    } else {
+      const price = Number(body.price);
+      if (!Number.isFinite(price) || price < 0 || price > 1e9) return { error: 'Enter a valid price of 0 or more.' };
+      out.price = price;
+    }
   }
   if (body.sku !== undefined) out.sku = clean(body.sku, 40);
   if (body.size !== undefined) out.size = clean(body.size, 40);

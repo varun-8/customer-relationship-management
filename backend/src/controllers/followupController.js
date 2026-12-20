@@ -93,25 +93,26 @@ exports.getFollowupsList = async (req, res) => {
       // Determine Time-Horizon Bucket
       let bucket = 'upcoming';
       let daysDiff = 0;
+      const validFollowupDate = /^\d{4}-\d{2}-\d{2}$/.test(String(c.nextFollowUp || ''));
 
-      if (!c.nextFollowUp) {
-        // If no date is set, default to today's active calling queue if in Follow-up or Newly Contacted
+      if (!c.nextFollowUp || !validFollowupDate) {
+        // If no valid YYYY-MM-DD date is set, default to today's active calling queue
         bucket = 'today';
       } else if (c.nextFollowUp < todayStr) {
         bucket = 'overdue';
         const diffTime = Math.abs(new Date(todayStr) - new Date(c.nextFollowUp));
-        daysDiff = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        daysDiff = Number.isFinite(diffTime) ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
       } else if (c.nextFollowUp === todayStr) {
         bucket = 'today';
         daysDiff = 0;
       } else if (c.nextFollowUp > todayStr && c.nextFollowUp <= next7DaysStr) {
         bucket = 'upcoming';
         const diffTime = Math.abs(new Date(c.nextFollowUp) - new Date(todayStr));
-        daysDiff = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        daysDiff = Number.isFinite(diffTime) ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
       } else {
         bucket = 'future';
         const diffTime = Math.abs(new Date(c.nextFollowUp) - new Date(todayStr));
-        daysDiff = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        daysDiff = Number.isFinite(diffTime) ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
       }
 
       allFollowups.push({

@@ -27,6 +27,7 @@ export const ConfirmDialog = ({
   return createPortal(
     <div
       className="modal-backdrop"
+      style={{ zIndex: 100050 }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="crm-confirm-dialog-title"

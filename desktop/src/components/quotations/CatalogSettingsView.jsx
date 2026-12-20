@@ -141,11 +141,11 @@ const ItemForm = ({ initial, categories, defaultCategory, onClose, onSaved }) =>
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const cat = categories.find((c) => c._id === f.category);
-  const itemProblem = !f.category ? 'Choose a category.' : !f.name.trim() ? 'Enter the item name.' : f.price === '' || Number(f.price) < 0 || Number.isNaN(Number(f.price)) ? 'Enter a price of 0 or more.' : '';
+  const itemProblem = !f.category ? 'Choose a category.' : !f.name.trim() ? 'Enter the item name.' : f.price !== '' && (Number(f.price) < 0 || Number.isNaN(Number(f.price))) ? 'Price must be 0 or more.' : '';
   const save = async () => {
     setBusy(true); setErr(null);
     try {
-      const body = { category: f.category, name: f.name, size: f.size, sku: f.sku, unit: f.unit, price: Number(f.price), taxPct: f.taxPct === '' ? null : Number(f.taxPct), coveragePerUnit: Number(f.coveragePerUnit) || 0, active: f.active };
+      const body = { category: f.category, name: f.name, size: f.size, sku: f.sku, unit: f.unit, price: f.price === '' ? 0 : Number(f.price), taxPct: f.taxPct === '' ? null : Number(f.taxPct), coveragePerUnit: Number(f.coveragePerUnit) || 0, active: f.active };
       if (initial?._id) await api.updateCatalogItem(initial._id, body); else await api.createCatalogItem(body);
       toast.success(`${f.name} saved.`, 'Catalog');
       onSaved();
@@ -161,7 +161,7 @@ const ItemForm = ({ initial, categories, defaultCategory, onClose, onSaved }) =>
         <label className="cs-field wide">Item name<input value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Glossy Floor Tile, Wash Basin, Emulsion Paint" autoFocus /></label>
         <label className="cs-field">Size / pack<input value={f.size} onChange={(e) => set('size', e.target.value)} placeholder="600x600 mm, 4 L, 20 kg" /></label>
         <label className="cs-field">Code (optional)<input value={f.sku} onChange={(e) => set('sku', e.target.value)} /></label>
-        <label className="cs-field">Price (₹)<input type="number" min="0" value={f.price} onChange={(e) => set('price', e.target.value)} /></label>
+        <label className="cs-field">Price (₹, optional)<input type="number" min="0" value={f.price} onChange={(e) => set('price', e.target.value)} placeholder="0 (quote later)" /><small>Leave blank if price varies per customer quote.</small></label>
         <label className="cs-field">Unit<input list="cs-units" value={f.unit} onChange={(e) => set('unit', e.target.value)} placeholder={cat ? `${cat.unit} (category default)` : 'nos'} /></label>
         <label className="cs-field">Tax % (optional)<input type="number" min="0" max="100" value={f.taxPct} onChange={(e) => set('taxPct', e.target.value)} placeholder="Use the default" /></label>
         {cat?.areaBased && <label className="cs-field">One {f.unit || cat.unit} covers<input type="number" min="0" step="0.01" value={f.coveragePerUnit} onChange={(e) => set('coveragePerUnit', e.target.value)} placeholder="e.g. 15.5 sq.ft" /><small>Lets a customer's floor area become the number of {f.unit || cat.unit}.</small></label>}
@@ -241,13 +241,13 @@ const ItemsTab = ({ categories, reload }) => {
     try { table = parseCsv(await file.text()); } catch (er) { toast.error('That file could not be read. Save the sheet as CSV and try again.', 'Import'); return; }
     if (table.length < 2) { toast.error('The file is empty. Add a header row and at least one item.', 'Nothing to import'); return; }
     const keys = table[0].map((h) => HEADERS[h.trim().toLowerCase()] || null);
-    if (!keys.includes('category') || !keys.includes('name') || !keys.includes('price')) { toast.error('The first row must name the columns: category, name and price. Size, unit, sku, tax % and coverage are optional. Use the Template button for an example.', 'Columns missing'); return; }
+    if (!keys.includes('category') || !keys.includes('name')) { toast.error('The first row must name the columns: category and name. Price, size, unit, sku, tax % and coverage are optional. Use the Template button for an example.', 'Columns missing'); return; }
     setImportRows(table.slice(1).map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i]?.trim()]).filter(([k]) => k))));
   };
   const runImport = async () => {
     setImporting(true);
     try {
-      const res = await api.importCatalogItems(importRows.map((r) => ({ ...r, price: Number(String(r.price).replace(/[^0-9.]/g, '')), taxPct: r.taxPct === undefined || r.taxPct === '' ? null : Number(r.taxPct), coveragePerUnit: Number(r.coveragePerUnit) || 0 })));
+      const res = await api.importCatalogItems(importRows.map((r) => ({ ...r, price: r.price ? Number(String(r.price).replace(/[^0-9.]/g, '')) : 0, taxPct: r.taxPct === undefined || r.taxPct === '' ? null : Number(r.taxPct), coveragePerUnit: Number(r.coveragePerUnit) || 0 })));
       const d = res.data;
       toast.success(`${d.created} added, ${d.updated} updated${d.skipped.length ? `, ${d.skipped.length} skipped` : ''}.`, 'Import');
       setImportRows(null); load(); reload();
@@ -281,7 +281,7 @@ const ItemsTab = ({ categories, reload }) => {
                     <td><span className="cs-dot" style={{ background: c?.color || '#94A3B8' }} />{c?.name || '—'}</td>
                     <td>{it.size || '—'}</td>
                     <td>{it.unit || c?.unit || 'nos'}</td>
-                    <td className="num">{inr(it.price)}</td>
+                    <td className="num">{Number(it.price) > 0 ? inr(it.price) : <span className="qp-sub" style={{ margin: 0 }}>Quote rate</span>}</td>
                     <td>{it.taxPct === null || it.taxPct === undefined ? 'Default' : `${it.taxPct}%`}</td>
                     <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                       <div className="cs-actions" style={{ justifyContent: 'flex-end' }}>

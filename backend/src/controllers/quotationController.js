@@ -6,7 +6,7 @@ const Branding = require('../models/Branding');
 const { generateNextId } = require('../utils/idGenerator');
 const { getJwtSecret } = require('../utils/secrets');
 const { toDateString } = require('../utils/date');
-const { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, sanitizeTemplate, computeQuotation } = require('../utils/quotation');
+const { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, sanitizeTemplate, safeSignatureDataUrl, computeQuotation } = require('../utils/quotation');
 const { renderQuotationHtml } = require('../utils/quotationHtml');
 
 const fail = (res, message, code = 400) => res.status(code).json({ success: false, message });
@@ -142,9 +142,9 @@ exports.createQuotation = async (req, res) => {
       customerRef: customer?._id,
       customerId: customer?.customerId || clean(body.customerId, 40),
       customerName,
-      phone: clean(d.phone || body.phone, 30),
-      siteLocation: clean(d.location || body.siteLocation, 160),
-      salesperson: clean(d.salesperson, 80) || req.user.name || '',
+      phone: clean(body.phone !== undefined ? body.phone : d.phone, 30),
+      siteLocation: clean(body.siteLocation !== undefined ? body.siteLocation : d.location, 160),
+      salesperson: clean(body.salesperson !== undefined ? body.salesperson : d.salesperson, 80) || req.user.name || '',
       lines: calc.lines,
       discountType: body.discountType === 'amount' ? 'amount' : 'percent',
       discountValue: Math.max(Number(body.discountValue) || 0, 0),
@@ -152,6 +152,7 @@ exports.createQuotation = async (req, res) => {
       validUntil,
       notes: clean(body.notes, 1000),
       terms: typeof body.terms === 'string' ? clean(body.terms, 2000) : settings.terms,
+      documentTitle: typeof body.documentTitle === 'string' ? clean(body.documentTitle, 40) : '',
       createdBy: { userId: req.user._id, name: req.user.name || 'Staff', role: req.user.role || 'employee' },
     });
     doc.approval = approvalFor(settings, calc.totals, req.user, null);
@@ -183,6 +184,10 @@ exports.updateQuotation = async (req, res) => {
     Object.assign(q, calc.totals);
     if (body.notes !== undefined) q.notes = clean(body.notes, 1000);
     if (body.terms !== undefined) q.terms = clean(body.terms, 2000);
+    if (body.documentTitle !== undefined) q.documentTitle = clean(body.documentTitle, 40);
+    if (body.phone !== undefined) q.phone = clean(body.phone, 30);
+    if (body.siteLocation !== undefined) q.siteLocation = clean(body.siteLocation, 160);
+    if (body.salesperson !== undefined) q.salesperson = clean(body.salesperson, 80);
     if (typeof body.validUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.validUntil)) {
       if (body.validUntil !== q.validUntil && body.validUntil < toDateString(new Date())) return fail(res, 'The valid-until date cannot be in the past.');
       q.validUntil = body.validUntil;
@@ -257,11 +262,52 @@ exports.setStatus = async (req, res) => {
     }
     if (next === 'sent' && q.status === 'draft' && q.validUntil && q.validUntil < toDateString(new Date())) return fail(res, 'This quotation has expired. Edit it and choose a new valid-until date before sending.', 409);
     if (next === 'draft' && q.status !== 'draft') return fail(res, 'A quotation that was sent cannot go back to draft. Duplicate it instead.', 409);
+    if (next === 'declined' && q.signature?.signedAt) return fail(res, 'A digitally signed quotation cannot be marked as declined.', 409);
     q.status = next;
     if (next === 'sent' && !q.sentAt) q.sentAt = new Date();
     await q.save();
     if (next === 'sent' || next === 'accepted') await syncCustomer(q);
     res.json({ success: true, data: q });
+  } catch (e) {
+    serverFail(res, e);
+  }
+};
+
+const applyCustomerSignature = async (q, body, via) => {
+  if (q.status === 'declined') return { error: 'Declined quotations cannot be signed. Duplicate it to send a revised quotation.', code: 409 };
+  if (q.approval?.status === 'pending') return { error: 'This quotation is waiting for owner discount approval before it can be signed.', code: 409 };
+  if (q.approval?.status === 'rejected') return { error: 'The discount on this quotation was rejected. Reduce the discount first.', code: 409 };
+  if (q.signature?.signedAt) return { error: 'This quotation has already been signed.', code: 409 };
+  if (q.validUntil && q.validUntil < toDateString(new Date())) return { error: 'This quotation has expired. Please renew the validity date first.', code: 409 };
+
+  const img = safeSignatureDataUrl(body?.signatureImage);
+  if (!img) return { error: 'Please draw a valid signature before submitting.', code: 400 };
+  const signerName = clean(body?.signerName, 80) || q.customerName || 'Customer';
+  if (!signerName) return { error: 'Enter the signer name.', code: 400 };
+
+  q.signature = {
+    customerImage: img,
+    signerName,
+    signerPhone: clean(body?.signerPhone, 30) || q.phone || '',
+    signedAt: new Date(),
+    signedVia: via,
+  };
+  q.status = 'accepted';
+  if (!q.sentAt) q.sentAt = new Date();
+  await q.save();
+  await syncCustomer(q);
+  return { quotation: q };
+};
+
+// ---------- e-signature (authenticated desktop / mobile) ----------
+exports.signQuotation = async (req, res) => {
+  try {
+    const q = await Quotation.findById(req.params.id);
+    if (!q || !canSee(req.user, q)) return fail(res, 'Quotation not found', 404);
+    const via = req.body?.signedVia === 'mobile' ? 'mobile' : 'desktop';
+    const result = await applyCustomerSignature(q, req.body || {}, via);
+    if (result.error) return fail(res, result.error, result.code || 400);
+    res.json({ success: true, data: result.quotation });
   } catch (e) {
     serverFail(res, e);
   }
@@ -279,21 +325,41 @@ exports.getPrintLink = async (req, res) => {
   }
 };
 
+const verifyPublicPrintToken = (req) => {
+  try {
+    const decoded = jwt.verify(String(req.query.t || ''), getJwtSecret(), { algorithms: ['HS256'] });
+    return decoded.p === 'qprint' && decoded.q === req.params.id;
+  } catch (e) {
+    return false;
+  }
+};
+
 exports.printPage = async (req, res) => {
   try {
-    let ok = false;
-    try {
-      const decoded = jwt.verify(String(req.query.t || ''), getJwtSecret(), { algorithms: ['HS256'] });
-      ok = decoded.p === 'qprint' && decoded.q === req.params.id;
-    } catch (e) { ok = false; }
-    if (!ok) return res.status(403).type('text/plain').send('This quotation link has expired. Ask for a new one.');
+    if (!verifyPublicPrintToken(req)) return res.status(403).type('text/plain').send('This quotation link has expired. Ask for a new one.');
     const q = await Quotation.findById(req.params.id).lean();
     if (!q) return res.status(404).type('text/plain').send('Quotation not found.');
     const [branding, settings] = await Promise.all([Branding.findOne().lean(), getSettings()]);
     res.set('Cache-Control', 'no-store');
-    res.type('html').send(renderQuotationHtml(q, branding || {}, settings));
+    res.type('html').send(renderQuotationHtml(q, branding || {}, settings, {
+      canPublicSign: true,
+      signToken: String(req.query.t || ''),
+    }));
   } catch (e) {
     res.status(500).type('text/plain').send('Could not open the quotation.');
+  }
+};
+
+exports.publicSignQuotation = async (req, res) => {
+  try {
+    if (!verifyPublicPrintToken(req)) return fail(res, 'This quotation link has expired. Ask for a new one.', 403);
+    const q = await Quotation.findById(req.params.id);
+    if (!q) return fail(res, 'Quotation not found.', 404);
+    const result = await applyCustomerSignature(q, req.body || {}, 'public_link');
+    if (result.error) return fail(res, result.error, result.code || 400);
+    res.json({ success: true, data: { status: result.quotation.status, signature: result.quotation.signature } });
+  } catch (e) {
+    serverFail(res, e);
   }
 };
 

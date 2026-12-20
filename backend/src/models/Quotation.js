@@ -52,7 +52,16 @@ const quotationSchema = new mongoose.Schema(
     validUntil: { type: String, default: '' }, // YYYY-MM-DD
     notes: { type: String, trim: true, default: '' },
     terms: { type: String, trim: true, default: '' },
+    documentTitle: { type: String, trim: true, default: '' },
     sentAt: { type: Date },
+
+    signature: {
+      customerImage: { type: String, default: '' },
+      signerName: { type: String, trim: true, default: '' },
+      signerPhone: { type: String, trim: true, default: '' },
+      signedAt: { type: Date },
+      signedVia: { type: String, enum: ['', 'desktop', 'mobile', 'public_link'], default: '' },
+    },
 
     createdBy: {
       userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

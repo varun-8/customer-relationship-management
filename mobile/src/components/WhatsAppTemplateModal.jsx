@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   View,
@@ -9,6 +9,13 @@ import {
 import { Text } from '../ui/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { openWhatsAppChat } from '../utils/contact';
+import { apiClient } from '../api/client';
+import {
+  DEFAULT_STATUS_TEMPLATES,
+  STATUS_DISPLAY,
+  resolveWhatsAppTemplateKey,
+  renderWhatsAppMessageText,
+} from '../utils/whatsappTemplates';
 import { accents } from '../theme/accents';
 import { CloseButton } from '../ui/IconButton';
 import { Button } from '../ui/Button';
@@ -16,6 +23,17 @@ import { Button } from '../ui/Button';
 const TEMPLATE_ACCENTS = { quote: 'blue', greeting: 'teal', order: 'green', location: 'amber' };
 
 export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) => {
+  const [syncedTemplates, setSyncedTemplates] = useState(DEFAULT_STATUS_TEMPLATES);
+
+  useEffect(() => {
+    if (!visible) return;
+    let alive = true;
+    apiClient.getWhatsAppTemplates().then((tpls) => {
+      if (alive && tpls) setSyncedTemplates({ ...DEFAULT_STATUS_TEMPLATES, ...tpls });
+    });
+    return () => { alive = false; };
+  }, [visible]);
+
   if (!visible || !customer) return null;
 
   const data = customer.data instanceof Map
@@ -24,49 +42,47 @@ export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) 
 
   const phone = data.phone || data.mobilePhone || customer.phone || '';
   const name = data.customerName || customer.customerName || 'Valued Customer';
-  const customerId = customer.customerId || data.customerId || '';
-  const req = data.requirement || customer.requirement || '';
-  const quoteVal = data.quotationValue || data.orderValue || customer.quotationValue || '';
   const brandName = branding?.appName || branding?.appShortName || 'Vasantham CRM';
   const tagline = branding?.tagline || 'Tiles & Sanitary Wares';
+
+  const matchedKey = resolveWhatsAppTemplateKey(customer);
+  const matchedMeta = STATUS_DISPLAY[matchedKey] || STATUS_DISPLAY.followup;
+  const matchedMessage = renderWhatsAppMessageText(customer, branding, matchedKey, syncedTemplates);
 
   const sendWhatsAppMessage = (messageText) => {
     onClose();
     openWhatsAppChat(phone, messageText);
   };
 
-  const templates = [
+  const quickTemplates = [
     {
       id: 'quote',
-      title: 'Full Quotation Summary',
+      title: 'Quotation Summary',
       icon: 'receipt-outline',
-      description: 'Complete quote details, requirements & pricing breakdown',
-      getMessage: () =>
-        `🏛️ *${brandName}*\n✨ _${tagline}_\n\nDear *${name}*${customerId ? ` (Ref: #${customerId})` : ''},\n\nThank you for visiting *${brandName}*!\n${req ? `📌 *Requirement:* ${req}\n` : ''}${quoteVal ? `💰 *Quotation Total:* ₹${Number(quoteVal).toLocaleString('en-IN')}\n` : ''}\nWe invite you to visit our live showroom displays. Feel free to reply here for catalogue links or sample requests.\n\nWarm regards,\n*${brandName} Team*`,
+      description: 'Send quotation total, products & delivery note',
+      getMessage: () => renderWhatsAppMessageText(customer, branding, 'quotation', syncedTemplates),
     },
     {
       id: 'greeting',
-      title: 'Showroom Follow-up & Greeting',
+      title: 'Scheduled Follow-up',
       icon: 'chatbubble-outline',
-      description: 'Polite reminder and invitation to showroom',
-      getMessage: () =>
-        `Hello *${name}*! 👋\n\nGreetings from *${brandName}* (${tagline}).\n\nWe wanted to check if you have any questions regarding your tile and sanitary requirements. Our showroom has new arrivals and premium mockups ready for you to explore!\n\nPlease let us know when you would like to visit.\n\nBest regards,\n*${brandName}*`,
+      description: 'Friendly showroom check-in & layout invitation',
+      getMessage: () => renderWhatsAppMessageText(customer, branding, 'followup', syncedTemplates),
     },
     {
       id: 'order',
-      title: 'Order Confirmation & Receipt',
+      title: 'Order Confirmation',
       icon: 'checkmark-circle-outline',
-      description: 'Congratulations note on booking the materials',
-      getMessage: () =>
-        `🎉 *Order Confirmed - ${brandName}*\n\nDear *${name}*,\n\nWe are delighted to confirm your order${quoteVal ? ` of *₹${Number(quoteVal).toLocaleString('en-IN')}*` : ''}!\n\nThank you for choosing ${brandName}. Our dispatch team is preparing your materials with utmost care.\n\nWarm regards,\n*${brandName} Management*`,
+      description: 'Booking confirmation & warehouse dispatch update',
+      getMessage: () => renderWhatsAppMessageText(customer, branding, 'order_confirmed', syncedTemplates),
     },
     {
       id: 'location',
       title: 'Showroom Location & Visiting Hours',
       icon: 'location-outline',
-      description: 'Share Google Maps directions and store contact info',
+      description: 'Share showroom address, hours & contact info',
       getMessage: () =>
-        `📍 *Visit ${brandName}*\n\nDear *${name}*,\n\nOur showroom is open from *9:00 AM to 9:00 PM* (Monday to Sunday).\n\nExperience live kitchen & bathroom mockup displays, imported tiles, and luxury sanitary wares.\n\n📞 Call us for assistance anytime.\n*${brandName}*`,
+        `📍 *Visit ${brandName}*\n\nDear *${name}*,\n\nOur showroom is open from *9:00 AM to 9:00 PM* (Monday to Sunday).${branding?.address ? `\n📌 Address: ${branding.address}` : ''}\n\nExperience live kitchen & bathroom mockup displays, imported tiles, and luxury sanitary wares (${tagline}).\n\n📞 Call us for assistance anytime.\n*${brandName}*`,
     },
   ];
 
@@ -88,9 +104,30 @@ export const WhatsAppTemplateModal = ({ visible, customer, branding, onClose }) 
             <CloseButton onPress={onClose} />
           </View>
 
-          {/* Template Options */}
           <ScrollView style={styles.list} contentContainerStyle={{ gap: 10, paddingBottom: 10 }}>
-            {templates.map((tpl) => (
+            {/* Status-Matched Recommended Message */}
+            <TouchableOpacity
+              style={[styles.recommendedCard, { borderColor: matchedMeta.color, backgroundColor: matchedMeta.bg }]}
+              activeOpacity={0.8}
+              onPress={() => sendWhatsAppMessage(matchedMessage)}
+            >
+              <View style={styles.recommendedTop}>
+                <View style={[styles.statusBadge, { backgroundColor: matchedMeta.color }]}>
+                  <Text style={styles.statusBadgeText}>Auto-Matched: {matchedMeta.label}</Text>
+                </View>
+                <Ionicons name="send" size={16} color={matchedMeta.color} />
+              </View>
+              <Text style={styles.recommendedPreview} numberOfLines={4}>
+                {matchedMessage}
+              </Text>
+              <Text style={[styles.tapHint, { color: matchedMeta.color }]}>
+                Tap to send this status message on WhatsApp →
+              </Text>
+            </TouchableOpacity>
+
+            <Text style={styles.sectionLabel}>Other Quick Templates</Text>
+
+            {quickTemplates.map((tpl) => (
               <TouchableOpacity
                 key={tpl.id}
                 style={styles.templateCard}
@@ -128,7 +165,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 20,
-    maxHeight: '80%',
+    maxHeight: '84%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
@@ -139,7 +176,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 16,
+    marginBottom: 14,
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
@@ -148,7 +185,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#ECFDF5',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -165,6 +202,44 @@ const styles = StyleSheet.create({
   },
   list: {
     marginBottom: 12,
+  },
+  recommendedCard: {
+    borderRadius: 16,
+    borderWidth: 1.5,
+    padding: 14,
+    gap: 8,
+  },
+  recommendedTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  recommendedPreview: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: '#1E293B',
+  },
+  tapHint: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: '#64748B',
+    marginTop: 4,
   },
   templateIcon: {
     width: 38,
@@ -184,22 +259,11 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
   },
-  templateHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
   templateTitle: {
     fontSize: 13.5,
     fontWeight: '700',
     color: '#0F172A',
     marginBottom: 2,
-  },
-  sendArrow: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#64748B',
   },
   templateDesc: {
     fontSize: 12,
