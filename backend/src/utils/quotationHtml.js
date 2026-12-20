@@ -68,9 +68,10 @@ const renderQuotationHtml = (q, b = {}, s = {}, opts = {}) => {
   const validDate = tpl.showValidUntil && q.validUntil ? dmy(q.validUntil) : '';
   const salesperson = tpl.showSalesperson ? (q.salesperson || q.createdBy?.name || '') : '';
 
-  const rows = (q.lines || []).map((l, i) => {
+  const buildLineRow = (l, i) => {
     const details = [];
     const topMeta = [
+      l.room ? `<b>${esc(l.room)}</b>` : '',
       tpl.showItemCategory && l.category ? esc(l.category) : '',
       tpl.showItemSize && l.size ? esc(l.size) : '',
     ].filter(Boolean).join(' &middot; ');
@@ -92,7 +93,27 @@ const renderQuotationHtml = (q, b = {}, s = {}, opts = {}) => {
         ${showTaxCol ? `<td class="r">${Number(l.taxPct) > 0 ? `${esc(l.taxPct)}%` : '&mdash;'}</td>` : ''}
         <td class="r"><b>${inr(l.amount, sym)}</b></td>
       </tr>`;
-  }).join('');
+  };
+
+  const hasRooms = (q.lines || []).some((l) => String(l.room || '').trim());
+  const colSpan = 5 + (showDiscCol ? 1 : 0) + (showTaxCol ? 1 : 0);
+  let rows = '';
+  if (hasRooms) {
+    const groups = new Map();
+    (q.lines || []).forEach((l) => {
+      const key = String(l.room || '').trim() || 'General Items';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(l);
+    });
+    let idx = 0;
+    for (const [roomName, items] of groups.entries()) {
+      const roomSum = items.reduce((s, x) => s + Number(x.amount || 0), 0);
+      rows += `<tr style="background:#f1f5f9"><td colspan="${colSpan}" style="padding:7px 10px;font-weight:700;font-size:12px;color:#0f172a;text-transform:uppercase;letter-spacing:.04em">${esc(roomName)} <span style="float:right;font-weight:600;color:#475569">${inr(roomSum, sym)}</span></td></tr>`;
+      rows += items.map((l) => buildLineRow(l, idx++)).join('');
+    }
+  } else {
+    rows = (q.lines || []).map((l, i) => buildLineRow(l, i)).join('');
+  }
 
   const paymentFields = [
     tpl.bankName ? `<div><span>Bank</span><b>${esc(tpl.bankName)}</b></div>` : '',

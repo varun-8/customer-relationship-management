@@ -1157,6 +1157,27 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
               </form>
             </div>
           )}
+
+          {/* Field-level Change Audit Trail */}
+          {Array.isArray(customer.auditLog) && customer.auditLog.length > 0 && (
+            <div style={{ marginTop: '16px', padding: '14px 18px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
+                Change History ({customer.auditLog.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '160px', overflowY: 'auto' }}>
+                {[...customer.auditLog].reverse().slice(0, 15).map((entry, idx) => (
+                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', fontSize: '12px', color: '#334155', padding: '5px 8px', background: '#FFFFFF', borderRadius: '7px', border: '1px solid #F1F5F9' }}>
+                    <span>
+                      <b>{entry.field}</b>: <span style={{ color: '#94A3B8' }}>{entry.from || '—'}</span> → <span style={{ color: '#0F172A', fontWeight: 600 }}>{entry.to || '—'}</span>
+                    </span>
+                    <span style={{ fontSize: '11px', color: '#64748B', whiteSpace: 'nowrap' }}>
+                      {entry.by || 'Staff'} · {entry.at ? new Date(entry.at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 5. Modal Footer Actions Bar */}

@@ -12,9 +12,12 @@ import {
   Copy,
   Check,
   Crown,
+  Download,
+  KeyRound,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { exportToCSV } from '../../utils/reportPdfGenerator';
 import { EmployeeFormModal } from './EmployeeFormModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -33,12 +36,15 @@ export const EmployeeManagementView = () => {
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [pendingDeleteUser, setPendingDeleteUser] = useState(null);
   const [deletingUser, setDeletingUser] = useState(false);
+  const [resetUser, setResetUser] = useState(null);
+  const [resetPasswordVal, setResetPasswordVal] = useState('');
+  const [resettingPw, setResettingPw] = useState(false);
 
   const fetchUsers = async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await api.getUsers();
+      const res = await api.getUsers({ withStats: 1 });
       if (res && res.success) {
         setUsers(res.data || []);
       } else {
@@ -166,6 +172,60 @@ export const EmployeeManagementView = () => {
           >
             <RefreshCw size={14} className={loading ? 'spin' : ''} />
             <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!filteredUsers.length) {
+                toast.warning('No staff records to export');
+                return;
+              }
+              exportToCSV(
+                [
+                  { header: 'Name', dataKey: 'name' },
+                  { header: 'Email', dataKey: 'email' },
+                  { header: 'Role', dataKey: 'role' },
+                  { header: 'Phone', dataKey: 'phone' },
+                  { header: 'Active', dataKey: 'active' },
+                  { header: 'Leads', dataKey: 'leads' },
+                  { header: 'Quotes', dataKey: 'quotes' },
+                  { header: 'Orders', dataKey: 'orders' },
+                  { header: 'Overdue Follow-ups', dataKey: 'overdue' },
+                  { header: 'Last Login', dataKey: 'lastLogin' },
+                ],
+                filteredUsers.map((u) => ({
+                  name: u.name || '',
+                  email: u.email || '',
+                  role: u.role || '',
+                  phone: u.phone || '',
+                  active: u.active === false ? 'Inactive' : 'Active',
+                  leads: u.stats?.leads ?? 0,
+                  quotes: u.stats?.quotes ?? 0,
+                  orders: u.stats?.orders ?? 0,
+                  overdue: u.stats?.overdueFollowups ?? 0,
+                  lastLogin: u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString('en-IN') : 'Never',
+                })),
+                `Showroom_Staff_${new Date().toISOString().split('T')[0]}.csv`
+              );
+              toast.success('Staff spreadsheet exported');
+            }}
+            style={{
+              background: '#FFFFFF',
+              color: '#334155',
+              border: '1px solid #CBD5E1',
+              borderRadius: '10px',
+              padding: '9px 14px',
+              fontSize: '13px',
+              fontWeight: '700',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <Download size={14} />
+            <span>Export CSV</span>
           </button>
 
           <button
@@ -369,6 +429,8 @@ export const EmployeeManagementView = () => {
                   <th>Login Email</th>
                   <th>Role</th>
                   <th>Phone</th>
+                  <th>Activity</th>
+                  <th>Last Login</th>
                   <th>Status</th>
                   <th style={{ textAlign: 'right', paddingRight: '18px' }}>Actions</th>
                 </tr>
@@ -421,6 +483,25 @@ export const EmployeeManagementView = () => {
                         <span style={{ fontSize: '12.5px', color: '#64748B' }}>{u.phone || '—'}</span>
                       </td>
 
+                      {/* Activity metrics */}
+                      <td>
+                        <div style={{ fontSize: '11.5px', color: '#334155', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                          <b>{u.stats?.leads ?? 0}</b> leads · <b>{u.stats?.quotes ?? 0}</b> quotes · <b style={{ color: '#059669' }}>{u.stats?.orders ?? 0}</b> won
+                          {(u.stats?.overdueFollowups ?? 0) > 0 && (
+                            <span style={{ marginLeft: 5, color: '#DC2626', fontWeight: 700 }}>({u.stats.overdueFollowups} overdue)</span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Last Login */}
+                      <td>
+                        <span style={{ fontSize: '11.5px', color: '#64748B', whiteSpace: 'nowrap' }}>
+                          {u.lastLoginAt
+                            ? new Date(u.lastLoginAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+                            : 'Never'}
+                        </span>
+                      </td>
+
                       {/* Status */}
                       <td>
                         <button
@@ -457,6 +538,18 @@ export const EmployeeManagementView = () => {
                             className="staff-act"
                           >
                             Edit
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetUser(u);
+                              setResetPasswordVal('');
+                            }}
+                            className="staff-act"
+                            title="Quick password reset"
+                          >
+                            Reset PW
                           </button>
 
                           {!isPrimaryAdmin && (
@@ -505,6 +598,64 @@ export const EmployeeManagementView = () => {
         onCancel={() => !deletingUser && setPendingDeleteUser(null)}
         onConfirm={confirmDeleteUser}
       />
+
+      {resetUser && (
+        <div
+          className="modal-backdrop"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 100025,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+            background: 'rgba(15, 23, 42, 0.45)',
+            backdropFilter: 'blur(6px)',
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget && !resettingPw) setResetUser(null); }}
+        >
+          <div className="modal-card" style={{ width: '100%', maxWidth: 400, padding: 20, background: '#fff', borderRadius: 14, border: '1px solid #E2E8F0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <KeyRound size={18} color="#2563EB" />
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#0F172A' }}>Reset Password: {resetUser.name}</h3>
+            </div>
+            <p style={{ margin: '0 0 12px', fontSize: 12.5, color: '#64748B' }}>
+              Enter a new password (min 6 characters). All existing sessions for this login will be signed out.
+            </p>
+            <input
+              type="password"
+              value={resetPasswordVal}
+              onChange={(e) => setResetPasswordVal(e.target.value)}
+              placeholder="New password"
+              autoFocus
+              style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13, marginBottom: 14 }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" disabled={resettingPw} onClick={() => setResetUser(null)} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#fff', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+              <button
+                type="button"
+                disabled={resettingPw || resetPasswordVal.trim().length < 6}
+                onClick={async () => {
+                  setResettingPw(true);
+                  try {
+                    const res = await api.resetUserPassword(resetUser._id, resetPasswordVal.trim());
+                    toast.success(res.message || 'Password updated');
+                    setResetUser(null);
+                  } catch (err) {
+                    toast.error(err.message || 'Failed to reset password');
+                  } finally {
+                    setResettingPw(false);
+                  }
+                }}
+                style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: '#2563EB', color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', opacity: resettingPw || resetPasswordVal.trim().length < 6 ? 0.6 : 1 }}
+              >
+                {resettingPw ? 'Updating...' : 'Reset Password'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -66,6 +66,8 @@ const loginUser = async (req, res) => {
     }
 
     limiter.recordSuccess(ip, identifier);
+    user.lastLoginAt = new Date();
+    User.updateOne({ _id: user._id }, { $set: { lastLoginAt: user.lastLoginAt } }).catch(() => {});
     return res.json({
       success: true,
       data: { ...sessionFor(user), usesDefaultPassword: isPublishedPassword(password) },

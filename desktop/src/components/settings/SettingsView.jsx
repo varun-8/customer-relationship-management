@@ -291,6 +291,7 @@ export const SettingsView = ({
   // Daily Auto-Backup & 30-Day Retention Policy State
   const [backupConfig, setBackupConfig] = useState(null);
   const [backupPathInput, setBackupPathInput] = useState('');
+  const [mirrorPathInput, setMirrorPathInput] = useState('');
   const [savingBackupPath, setSavingBackupPath] = useState(false);
   const [runningAutoBackup, setRunningAutoBackup] = useState(false);
   const [backupSuccessMsg, setBackupSuccessMsg] = useState('');
@@ -301,6 +302,7 @@ export const SettingsView = ({
       if (res && res.success && res.data) {
         setBackupConfig(res.data);
         setBackupPathInput(res.data.backupDir || '');
+        setMirrorPathInput(res.data.mirrorDir || '');
       }
     } catch (e) {
       console.warn('Backup config fetch error:', e);
@@ -318,7 +320,10 @@ export const SettingsView = ({
     setSavingBackupPath(true);
     setBackupSuccessMsg('');
     try {
-      const res = await api.updateBackupConfig({ backupDir: backupPathInput.trim() });
+      const res = await api.updateBackupConfig({
+        backupDir: backupPathInput.trim(),
+        mirrorDir: mirrorPathInput.trim(),
+      });
       if (res && res.success) {
         setBackupSuccessMsg('Backup storage folder location updated successfully!');
         fetchBackupConfig();
@@ -1131,6 +1136,36 @@ export const SettingsView = ({
               <p style={{ fontSize: '11.5px', color: '#64748B', margin: 0 }}>
                 All customer records, follow-ups, lost sales, KPIs, schemas, branding, and staff metrics are written to this folder.
               </p>
+
+              {/* Secondary Off-PC Backup Mirror */}
+              <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: '800', color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Secondary Off-PC Mirror Folder (OneDrive / Google Drive / USB / LAN)
+                  </label>
+                  {backupConfig?.mirrorActive ? (
+                    <span style={{ fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '999px', background: '#ECFDF5', color: '#059669' }}>
+                      Mirror Active{backupConfig.lastMirrorDate ? ` · Last: ${backupConfig.lastMirrorDate}` : ''}
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '999px', background: '#FEF3C7', color: '#B45309' }}>
+                      Local drive only — set a mirror folder for safety
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={mirrorPathInput}
+                  onChange={(e) => setMirrorPathInput(e.target.value)}
+                  placeholder="Optional: e.g. C:\Users\You\OneDrive\Vasantham_Backups or E:\CRM_Backup"
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '13px', color: '#0F172A', fontFamily: 'monospace', backgroundColor: '#FFFFFF' }}
+                />
+                {backupConfig?.lastMirrorError && (
+                  <p style={{ fontSize: '11.5px', color: '#DC2626', margin: 0 }}>
+                    Last mirror error: {backupConfig.lastMirrorError}
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Manual Run & History List */}

@@ -31,8 +31,11 @@ app.use(cors({
   exposedHeaders: ['ETag', 'Retry-After'],
 }));
 
-// gzip: customer lists shrink to a fraction of their size on the showroom Wi-Fi
-app.use(compression({ threshold: 1024 }));
+// gzip: customer lists shrink to a fraction of their size on the showroom Wi-Fi (skip SSE stream so frames flush immediately)
+app.use(compression({
+  threshold: 1024,
+  filter: (req, res) => (req.path === '/api/events' ? false : compression.filter(req, res)),
+}));
 app.use(require('./middlewares/readCache').invalidateOnWrite);
 
 // restoring a backup needs a much larger body; its route parses it itself, after the sign-in check
@@ -92,6 +95,16 @@ app.use(async (req, res, next) => {
   }
   next();
 });
+
+// Live Server-Sent Events (supports ?token= for native EventSource)
+const { protect } = require('./middlewares/authMiddleware');
+const { sseHandler } = require('./utils/liveEvents');
+app.get('/api/events', (req, res, next) => {
+  if (!req.headers.authorization && req.query?.token) {
+    req.headers.authorization = `Bearer ${String(req.query.token)}`;
+  }
+  next();
+}, protect, sseHandler);
 
 // API Routes
 app.use('/api/auth', authRoutes);

@@ -50,8 +50,11 @@ const getBackupConfig = () => {
   }
   return {
     backupDir: DEFAULT_BACKUP_DIR,
+    mirrorDir: '',
     maxRetained: MAX_BACKUPS_RETAINED,
     lastAutoBackupDate: null,
+    lastMirrorDate: null,
+    lastMirrorError: '',
   };
 };
 
@@ -191,12 +194,26 @@ exports.getBackupConfigInfo = async (req, res) => {
   try {
     const config = getBackupConfig();
     const activeDir = config.backupDir || DEFAULT_BACKUP_DIR;
+    const mirrorDir = typeof config.mirrorDir === 'string' ? config.mirrorDir.trim() : '';
     const backupFiles = enforceRetentionPolicy(activeDir, config.maxRetained || MAX_BACKUPS_RETAINED);
+
+    let mirrorAccessible = false;
+    if (mirrorDir) {
+      try {
+        mirrorAccessible = fs.existsSync(mirrorDir);
+      } catch (e) {
+        mirrorAccessible = false;
+      }
+    }
 
     res.json({
       success: true,
       data: {
         backupDir: activeDir,
+        mirrorDir,
+        mirrorActive: Boolean(mirrorDir && mirrorAccessible),
+        lastMirrorDate: config.lastMirrorDate || null,
+        lastMirrorError: config.lastMirrorError || '',
         maxRetained: config.maxRetained || MAX_BACKUPS_RETAINED,
         lastAutoBackupDate: config.lastAutoBackupDate,
         totalBackupsCount: backupFiles.length,
@@ -219,34 +236,48 @@ exports.getBackupConfigInfo = async (req, res) => {
  */
 exports.updateBackupConfig = async (req, res) => {
   try {
-    const { backupDir } = req.body;
-
-    if (!backupDir || typeof backupDir !== 'string' || !backupDir.trim()) {
-      return res.status(400).json({ success: false, message: 'Valid backup storage path is required' });
-    }
-
-    const trimmedPath = path.resolve(backupDir.trim());
-
-    // Ensure target path directory is valid and writable
-    if (!fs.existsSync(trimmedPath)) {
-      fs.mkdirSync(trimmedPath, { recursive: true });
-    }
-
-    // Test write permission
-    const testFile = path.join(trimmedPath, '.write_test');
-    fs.writeFileSync(testFile, 'ok', 'utf8');
-    fs.unlinkSync(testFile);
-
+    const { backupDir, mirrorDir } = req.body;
     const config = getBackupConfig();
-    config.backupDir = trimmedPath;
-    saveBackupConfig(config);
 
-    // Enforce retention policy on new location
-    enforceRetentionPolicy(trimmedPath, config.maxRetained || MAX_BACKUPS_RETAINED);
+    const verifyWritableDir = (raw) => {
+      const resolved = path.resolve(raw.trim());
+      if (!fs.existsSync(resolved)) {
+        fs.mkdirSync(resolved, { recursive: true });
+      }
+      const testFile = path.join(resolved, '.write_test');
+      fs.writeFileSync(testFile, 'ok', 'utf8');
+      fs.unlinkSync(testFile);
+      return resolved;
+    };
+
+    if (backupDir !== undefined) {
+      if (typeof backupDir !== 'string' || !backupDir.trim()) {
+        return res.status(400).json({ success: false, message: 'Valid backup storage path is required' });
+      }
+      const trimmedPath = verifyWritableDir(backupDir);
+      config.backupDir = trimmedPath;
+      enforceRetentionPolicy(trimmedPath, config.maxRetained || MAX_BACKUPS_RETAINED);
+    }
+
+    if (mirrorDir !== undefined) {
+      if (typeof mirrorDir !== 'string' || !mirrorDir.trim()) {
+        config.mirrorDir = '';
+        config.lastMirrorError = '';
+      } else {
+        const trimmedMirror = verifyWritableDir(mirrorDir);
+        if (path.resolve(config.backupDir || DEFAULT_BACKUP_DIR) === trimmedMirror) {
+          return res.status(400).json({ success: false, message: 'Secondary mirror folder must be different from the primary backup folder.' });
+        }
+        config.mirrorDir = trimmedMirror;
+        config.lastMirrorError = '';
+      }
+    }
+
+    saveBackupConfig(config);
 
     res.json({
       success: true,
-      message: `Backup storage location successfully updated to: ${trimmedPath}`,
+      message: 'Backup storage settings updated successfully.',
       data: config,
     });
   } catch (error) {
@@ -328,6 +359,24 @@ exports.runFullBackup = async (req, res) => {
     // Write file to disk
     fs.writeFileSync(fullPath, JSON.stringify(backupPayload, null, 2), 'utf8');
 
+    // Optional off-PC secondary mirror copy (OneDrive, Google Drive, USB, LAN share)
+    let mirroredTo = null;
+    if (config.mirrorDir && typeof config.mirrorDir === 'string' && config.mirrorDir.trim()) {
+      try {
+        const mDir = path.resolve(config.mirrorDir.trim());
+        if (!fs.existsSync(mDir)) fs.mkdirSync(mDir, { recursive: true });
+        const mirrorPath = path.join(mDir, fileName);
+        fs.copyFileSync(fullPath, mirrorPath);
+        enforceRetentionPolicy(mDir, config.maxRetained || MAX_BACKUPS_RETAINED);
+        config.lastMirrorDate = todayStr;
+        config.lastMirrorError = '';
+        mirroredTo = mirrorPath;
+      } catch (mirrorErr) {
+        console.warn('[Backup Mirror] Secondary copy failed:', mirrorErr.message);
+        config.lastMirrorError = mirrorErr.message || 'Mirror write failed';
+      }
+    }
+
     // Update config with last backup date
     config.lastAutoBackupDate = todayStr;
     saveBackupConfig(config);
@@ -338,9 +387,12 @@ exports.runFullBackup = async (req, res) => {
     res.json({
       success: true,
       alreadyRanToday: false,
-      message: `Full database auto-backup completed successfully! Saved to ${fileName}`,
+      message: mirroredTo
+        ? `Full backup saved locally & mirrored to ${config.mirrorDir}`
+        : `Full database auto-backup completed successfully! Saved to ${fileName}`,
       fileName,
       filePath: fullPath,
+      mirroredTo,
       createdAt: now.toISOString(),
       counts: backupPayload.counts,
       totalBackupsRetained: remainingBackups.length,

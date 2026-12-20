@@ -6,6 +6,7 @@ const {
   createUser,
   updateUser,
   deleteUser,
+  resetUserPassword,
 } = require('../controllers/userController');
 const { protect } = require('../middlewares/authMiddleware');
 const { requireOwnerAdminOrMenu, guardUserMutation } = require('../middlewares/roleMiddleware');
@@ -13,6 +14,7 @@ const { requireOwnerAdminOrMenu, guardUserMutation } = require('../middlewares/r
 router.get('/', protect, getUsers);
 router.post('/', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, createUser);
 router.put('/:id', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, updateUser);
+router.post('/:id/reset-password', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, resetUserPassword);
 router.delete('/:id', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, deleteUser);
 
 module.exports = router;

@@ -337,16 +337,59 @@ exports.updateReferrer = async (req, res) => {
 /* ---------------------------------------------------------------- commission */
 exports.listCommissions = async (req, res) => {
   try {
-    const { status = '', referrer = '', search = '' } = req.query;
+    const { status = '', referrer = '', search = '', month = '' } = req.query;
     const query = {};
     if (status) query.status = String(status);
     if (referrer) query.referrerCode = String(referrer);
+    if (/^\d{4}-\d{2}$/.test(String(month))) {
+      query.orderDate = new RegExp(`^${escapeRegex(String(month))}`);
+    }
     if (search) {
       const rx = new RegExp(escapeRegex(String(search).trim()), 'i');
       query.$or = [{ customerName: rx }, { customerId: rx }, { referrerName: rx }, { referrerCode: rx }];
     }
     const rows = await Commission.find(query).sort({ createdAt: -1 }).limit(500).lean();
-    res.json({ success: true, data: rows });
+
+    // Enrich with linked confirmed Quotation payment balance so owners can spot unsettled orders before approving
+    let payByCustomerRef = new Map();
+    const custRefs = rows.map((r) => r.customerRef).filter(Boolean);
+    if (custRefs.length > 0) {
+      try {
+        const Quotation = require('../models/Quotation');
+        const quotes = await Quotation.find({
+          customerRef: { $in: custRefs },
+          status: 'accepted',
+        })
+          .sort({ updatedAt: -1 })
+          .select('customerRef number total orderConfirmation')
+          .lean();
+        for (const q of quotes) {
+          const key = String(q.customerRef);
+          if (!payByCustomerRef.has(key)) {
+            const total = Number(q.total || 0);
+            const adv = Number(q.orderConfirmation?.advancePaid || 0);
+            const hasConfirm = Boolean(q.orderConfirmation?.confirmedAt);
+            const bal = hasConfirm
+              ? Number(q.orderConfirmation?.balanceDue ?? Math.max(0, total - adv))
+              : null;
+            payByCustomerRef.set(key, {
+              quoteNumber: q.number,
+              total,
+              advancePaid: adv,
+              balanceDue: bal,
+              confirmed: hasConfirm,
+            });
+          }
+        }
+      } catch (e) {}
+    }
+
+    const enriched = rows.map((r) => ({
+      ...r,
+      orderPayment: r.customerRef ? payByCustomerRef.get(String(r.customerRef)) || null : null,
+    }));
+
+    res.json({ success: true, data: enriched });
   } catch (error) {
     fail(res, 500, error.message);
   }

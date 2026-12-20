@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Handshake, Plus, Search, Users, Hourglass, Wallet, AlertTriangle, CheckCircle2, Download, Link2, ChevronRight } from 'lucide-react';
+import { Handshake, Plus, Search, Users, Hourglass, Wallet, AlertTriangle, CheckCircle2, Download, Link2, ChevronRight, RefreshCw } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useVisiblePolling } from '../../hooks/useVisiblePolling';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ReferrerFormModal } from './ReferrerFormModal';
 import { ReferrerDetailModal } from './ReferrerDetailModal';
@@ -43,6 +46,8 @@ export const ReferrersView = () => {
   const [error, setError] = useState('');
 
   const [search, setSearch] = useState('');
+  const [commissionMonth, setCommissionMonth] = useState('');
+  const [unsettledConfirm, setUnsettledConfirm] = useState(null);
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [commissionFilter, setCommissionFilter] = useState('pending');
@@ -77,6 +82,9 @@ export const ReferrersView = () => {
     loadAll();
   }, [loadAll]);
 
+  useLiveEvents(['referrers', 'customers', 'quotations'], loadAll);
+  useVisiblePolling(loadAll, 60000);
+
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return referrers.filter((r) => {
@@ -90,7 +98,15 @@ export const ReferrersView = () => {
     });
   }, [referrers, search, typeFilter, statusFilter]);
 
-  const shownCommissions = useMemo(() => commissions.filter((c) => !commissionFilter || c.status === commissionFilter), [commissions, commissionFilter]);
+  const shownCommissions = useMemo(
+    () =>
+      commissions.filter((c) => {
+        if (commissionFilter && c.status !== commissionFilter) return false;
+        if (commissionMonth && !String(c.orderDate || '').startsWith(commissionMonth)) return false;
+        return true;
+      }),
+    [commissions, commissionFilter, commissionMonth]
+  );
   const pendingCommissions = commissions.filter((c) => c.status === 'pending');
   const unverifiedCount = referrers.filter((r) => !r.verified).length;
 
@@ -108,15 +124,29 @@ export const ReferrersView = () => {
     toast.success('Spreadsheet exported.');
   };
 
-  const approveSelected = async () => {
+  const runApproveSelected = async () => {
     try {
       const res = await api.approveCommissions({ ids: [...selected] });
       (res.skipped?.length ? toast.warning : toast.success)(`${res.message}${res.skipped?.length ? ` ${res.skipped.length} skipped: ${res.skipped[0].reason}.` : ''}`, 'Commission');
       setSelected(new Set());
+      setUnsettledConfirm(null);
       loadAll();
     } catch (err) {
       toast.error(err.message);
     }
+  };
+
+  const approveSelected = async () => {
+    const picked = commissions.filter((c) => selected.has(c._id));
+    const unsettled = picked.filter((c) => Number(c.orderPayment?.balanceDue || 0) > 0);
+    if (unsettled.length > 0) {
+      setUnsettledConfirm({
+        count: unsettled.length,
+        balance: unsettled.reduce((s, c) => s + Number(c.orderPayment?.balanceDue || 0), 0),
+      });
+      return;
+    }
+    await runApproveSelected();
   };
 
   const linkLead = async (lead, code) => {
@@ -224,6 +254,21 @@ export const ReferrersView = () => {
               <option value="cancelled">Cancelled</option>
               <option value="">All</option>
             </select>
+            <input
+              type="month"
+              className="rf-select"
+              value={commissionMonth}
+              onChange={(e) => { setCommissionMonth(e.target.value); setSelected(new Set()); }}
+              title="Filter by order month"
+            />
+            {commissionMonth && (
+              <button type="button" className="btn btn-secondary rf-btn-sm" onClick={() => setCommissionMonth('')}>
+                Clear month
+              </button>
+            )}
+            <button type="button" className="btn btn-secondary rf-btn-sm" onClick={loadAll} title="Refresh commissions">
+              <RefreshCw size={13} /> Refresh
+            </button>
             <div className="rf-spacer" />
             {canManageMoney && selected.size > 0 ? (
               <button type="button" className="btn btn-primary rf-btn-sm" onClick={approveSelected}><CheckCircle2 size={14} /> Approve {selected.size} selected</button>
@@ -277,7 +322,15 @@ export const ReferrersView = () => {
                         <td>{shortDate(c.orderDate)}</td>
                         <td className="rf-num">{rupees(c.orderValue)}</td>
                         <td className="rf-num"><b>{rupees(c.amount)}</b></td>
-                        <td><span className={`rf-pill ${look.tone}`}>{look.label}</span>{c.needsReview ? <span className="rf-pill amber" style={{ marginLeft: 6 }}>Check</span> : null}</td>
+                        <td>
+                          <span className={`rf-pill ${look.tone}`}>{look.label}</span>
+                          {c.needsReview ? <span className="rf-pill amber" style={{ marginLeft: 6 }}>Check</span> : null}
+                          {Number(c.orderPayment?.balanceDue || 0) > 0 ? (
+                            <span className="rf-pill amber" style={{ marginLeft: 6 }} title={`Order balance due: ${rupees(c.orderPayment.balanceDue)}`}>
+                              Balance due
+                            </span>
+                          ) : null}
+                        </td>
                       </tr>
                     );
                   })}
@@ -329,6 +382,16 @@ export const ReferrersView = () => {
       {openCode ? (
         <ReferrerDetailModal code={openCode} types={types} canManageMoney={canManageMoney} onClose={() => setOpenCode(null)} onChanged={loadAll} />
       ) : null}
+
+      <ConfirmDialog
+        isOpen={Boolean(unsettledConfirm)}
+        title="Unsettled Order Balance"
+        message={unsettledConfirm ? `${unsettledConfirm.count} selected order${unsettledConfirm.count === 1 ? '' : 's'} still have a pending balance of ${rupees(unsettledConfirm.balance)}. Approve commission anyway?` : ''}
+        confirmLabel="Approve Anyway"
+        tone="warning"
+        onCancel={() => setUnsettledConfirm(null)}
+        onConfirm={runApproveSelected}
+      />
     </div>
   );
 };

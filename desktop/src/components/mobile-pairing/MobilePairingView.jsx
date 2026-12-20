@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Smartphone,
   Copy,
@@ -15,6 +15,7 @@ import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
 import { copyText } from '../../utils/clipboard';
 
 export const MobilePairingView = ({ isModal = false, onClose = null }) => {
@@ -33,7 +34,14 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
   const [activeCount, setActiveCount] = useState(0);
   const [disconnectingId, setDisconnectingId] = useState(null);
   const prevDeviceCountRef = useRef(0);
+  const newPairTimerRef = useRef(null);
+  const copiedTimerRef = useRef(null);
   const [newPairAlert, setNewPairAlert] = useState(null);
+
+  useEffect(() => () => {
+    if (newPairTimerRef.current) clearTimeout(newPairTimerRef.current);
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+  }, []);
 
   const fetchPairingInfo = async () => {
     setLoading(true);
@@ -67,7 +75,8 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
           setNewPairAlert(
             `New device paired: ${newest.deviceName || 'Mobile Phone'} (${newest.userProfile?.name || 'Staff'})`
           );
-          setTimeout(() => setNewPairAlert(null), 5000);
+          if (newPairTimerRef.current) clearTimeout(newPairTimerRef.current);
+          newPairTimerRef.current = setTimeout(() => setNewPairAlert(null), 5000);
         }
         prevDeviceCountRef.current = res.data.length;
       }
@@ -93,26 +102,32 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
     fetchConnectedDevices();
   }, []);
 
-  useVisiblePolling(fetchConnectedDevices, 4000);
+  useLiveEvents(['devices'], fetchConnectedDevices);
+  useVisiblePolling(fetchConnectedDevices, 15000);
 
   const currentApiUrl = `http://${selectedIp || '127.0.0.1'}:${customPort || 5000}/api`;
+  const allHostUrlsKey = (pairingData?.allHostUrls || []).join('|');
 
-  const dynamicQrPayload = JSON.stringify({
-    type: 'VASANTHAM_CRM_PAIR',
-    v: 1,
-    appName: 'Vasantham CRM',
-    serverIp: selectedIp || '127.0.0.1',
-    port: Number(customPort) || 5000,
-    apiBaseUrl: currentApiUrl,
-    allHostUrls: pairingData?.allHostUrls || [currentApiUrl],
-    healthUrl: `http://${selectedIp || '127.0.0.1'}:${customPort || 5000}/api/health`,
-    ts: Date.now(),
-  });
+  const dynamicQrPayload = useMemo(
+    () =>
+      JSON.stringify({
+        type: 'VASANTHAM_CRM_PAIR',
+        v: 1,
+        appName: 'Vasantham CRM',
+        serverIp: selectedIp || '127.0.0.1',
+        port: Number(customPort) || 5000,
+        apiBaseUrl: currentApiUrl,
+        allHostUrls: pairingData?.allHostUrls || [currentApiUrl],
+        healthUrl: `http://${selectedIp || '127.0.0.1'}:${customPort || 5000}/api/health`,
+      }),
+    [selectedIp, customPort, currentApiUrl, allHostUrlsKey]
+  );
 
   const handleCopyUrl = () => {
     copyText(currentApiUrl);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => setCopied(false), 2500);
   };
 
   return (

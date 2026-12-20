@@ -23,7 +23,7 @@ const newKey = () => { keySeed += 1; return `ln${Date.now()}${keySeed}`; };
 const fromQuoteLine = (l, categories) => {
   const cat = categories.find((c) => c.name === l.category);
   return {
-    key: newKey(), item: l.item, category: l.category || '', areaBased: Boolean(cat?.areaBased) || l.area > 0,
+    key: newKey(), item: l.item, room: l.room || '', category: l.category || '', areaBased: Boolean(cat?.areaBased) || l.area > 0,
     useArea: l.area > 0, name: l.name, size: l.size || '', unit: l.unit || 'nos', area: l.area || '', wastagePct: l.wastagePct ?? 0,
     coveragePerUnit: l.coveragePerUnit || 0, qty: l.qty, rate: l.rate, discountPct: l.discountPct || 0, taxPct: l.taxPct || 0,
   };
@@ -135,14 +135,74 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
       if (hit && !cat?.areaBased) return prev.map((l) => (l.key === hit.key ? { ...l, qty: Number(l.qty || 0) + 1 } : l));
       const areaBased = Boolean(cat?.areaBased);
       return [...prev, {
-        key: newKey(), item: it._id, category: cat?.name || '', areaBased, useArea: areaBased,
+        key: newKey(), item: it._id, room: '', category: cat?.name || '', areaBased, useArea: areaBased,
         name: it.name, size: it.size || '', unit: it.unit || cat?.unit || 'nos', area: '', wastagePct: cat?.defaultWastagePct ?? settings.defaultWastagePct ?? 0,
         coveragePerUnit: it.coveragePerUnit || 0, qty: 1, rate: it.price,
         discountPct: 0, taxPct: it.taxPct ?? settings.defaultTaxPct ?? 0,
       }];
     });
   };
-  const addCustom = () => setLines((p) => [...p, { key: newKey(), category: '', areaBased: true, useArea: false, name: '', size: '', unit: 'nos', area: '', wastagePct: settings.defaultWastagePct ?? 10, coveragePerUnit: 0, qty: 1, rate: '', discountPct: 0, taxPct: settings.defaultTaxPct ?? 0 }]);
+  const addCustom = () => setLines((p) => [...p, { key: newKey(), room: '', category: '', areaBased: true, useArea: false, name: '', size: '', unit: 'nos', area: '', wastagePct: settings.defaultWastagePct ?? 10, coveragePerUnit: 0, qty: 1, rate: '', discountPct: 0, taxPct: settings.defaultTaxPct ?? 0 }]);
+
+  const totalTileSqft = useMemo(
+    () =>
+      lines.reduce((sum, l) => {
+        if (!l.useArea) return sum;
+        const a = Number(l.area) || 0;
+        const w = Number(l.wastagePct) || 0;
+        return sum + a * (1 + w / 100);
+      }, 0),
+    [lines]
+  );
+
+  const addAdhesiveAndGrout = () => {
+    const area = Math.round(totalTileSqft);
+    if (area <= 0) {
+      toast.warning('Enter sq.ft area on at least one tile line first.');
+      return;
+    }
+    const adhesiveBags = Math.max(1, Math.ceil(area / 40));
+    const groutPacks = Math.max(1, Math.ceil(area / 35));
+    const defaultTax = settings.defaultTaxPct ?? 18;
+    setLines((prev) => [
+      ...prev,
+      {
+        key: newKey(),
+        room: 'Installation Materials',
+        category: 'Adhesive',
+        areaBased: false,
+        useArea: false,
+        name: `Tile Adhesive (20kg) — est. for ${area} sq.ft`,
+        size: '20 kg',
+        unit: 'bags',
+        area: 0,
+        wastagePct: 0,
+        coveragePerUnit: 40,
+        qty: adhesiveBags,
+        rate: '',
+        discountPct: 0,
+        taxPct: defaultTax,
+      },
+      {
+        key: newKey(),
+        room: 'Installation Materials',
+        category: 'Grout',
+        areaBased: false,
+        useArea: false,
+        name: `Tile Grout (1kg) — est. for ${area} sq.ft`,
+        size: '1 kg',
+        unit: 'packs',
+        area: 0,
+        wastagePct: 0,
+        coveragePerUnit: 35,
+        qty: groutPacks,
+        rate: '',
+        discountPct: 0,
+        taxPct: defaultTax,
+      },
+    ]);
+    toast.success(`Added ${adhesiveBags} adhesive bag(s) & ${groutPacks} grout pack(s) for ${area} sq.ft. Enter rates.`);
+  };
   const patch = (key, p) => setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)));
   const remove = (key) => setLines((prev) => prev.filter((l) => l.key !== key));
 
@@ -198,7 +258,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
     salesperson,
     documentTitle,
     lines: lines.map((l) => ({
-      item: l.item, category: l.category, name: l.name, size: l.size, unit: l.unit, area: l.useArea ? Number(l.area) || 0 : 0,
+      item: l.item, room: l.room || '', category: l.category, name: l.name, size: l.size, unit: l.unit, area: l.useArea ? Number(l.area) || 0 : 0,
       wastagePct: Number(l.wastagePct) || 0, coveragePerUnit: Number(l.coveragePerUnit) || 0, qty: Number(l.qty) || 0,
       rate: Number(l.rate || 0), discountPct: Number(l.discountPct) || 0, taxPct: Number(l.taxPct) || 0,
     })),
@@ -407,14 +467,38 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
               )}
 
               <section className="qb-card">
-                <div className="qb-card-title">Items <span>{lines.length}</span></div>
+                <div className="qb-card-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <span>Items <span>{lines.length}</span></span>
+                  {!readOnly && totalTileSqft > 0 && (
+                    <button
+                      type="button"
+                      className="qb-ghost"
+                      style={{ fontSize: 11.5, padding: '4px 10px' }}
+                      onClick={addAdhesiveAndGrout}
+                      title="Estimate adhesive bags (1/40 sq.ft) & grout packs (1/35 sq.ft) from tile area"
+                    >
+                      + Auto Adhesive &amp; Grout ({Math.round(totalTileSqft)} sq.ft)
+                    </button>
+                  )}
+                </div>
+                <datalist id="qb-room-presets">
+                  <option value="Living Floor" />
+                  <option value="Bedroom Floor" />
+                  <option value="Kitchen Wall & Floor" />
+                  <option value="Master Bath" />
+                  <option value="Common Bath" />
+                  <option value="Balcony / Sitout" />
+                  <option value="Parking / Outdoor" />
+                  <option value="Elevation" />
+                  <option value="Installation Materials" />
+                </datalist>
                 {(readOnly ? quote.lines : lines).length === 0 ? (
                   <div className="qb-empty"><FileText size={22} /><b>No items yet</b><span>Pick products above to build the quotation.</span></div>
                 ) : readOnly ? (
                   <div className="qb-ro">
                     {quote.lines.map((l, i) => (
                       <div key={i} className="qb-ro-row">
-                        <div><b>{l.name}</b><span>{[l.category, l.size].filter(Boolean).join(' · ')}{l.area > 0 ? ` · ${l.area} area + ${l.wastagePct}% wastage` : ''}</span></div>
+                        <div><b>{l.name}</b><span>{[l.room, l.category, l.size].filter(Boolean).join(' · ')}{l.area > 0 ? ` · ${l.area} area + ${l.wastagePct}% wastage` : ''}</span></div>
                         <span>{l.qty} {l.unit} × {inr(l.rate, sym)}{l.discountPct > 0 ? ` (−${l.discountPct}%)` : ''}</span>
                         <b>{inr(l.amount, sym)}</b>
                       </div>
@@ -457,6 +541,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
                             <label>Rate ({sym})<input type="number" min="0" value={l.rate} onChange={(e) => patch(l.key, { rate: e.target.value })} /></label>
                             <label>Disc %<input type="number" min="0" max="100" value={l.discountPct} onChange={(e) => patch(l.key, { discountPct: e.target.value })} /></label>
                             <label>{settings.taxLabel || 'Tax'} %<input type="number" min="0" max="100" value={l.taxPct} onChange={(e) => patch(l.key, { taxPct: e.target.value })} /></label>
+                            <label>Room / Area<input list="qb-room-presets" value={l.room || ''} onChange={(e) => patch(l.key, { room: e.target.value })} placeholder="e.g. Living Floor" style={{ minWidth: 110 }} /></label>
                           </div>
                           {!l.item && isOwner && categories.length > 0 && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, paddingTop: 8, borderTop: '1px dashed #E2E8F0', flexWrap: 'wrap' }}>

@@ -31,6 +31,8 @@ import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { useToneDown } from '../../context/ToneDownContext';
 import { useToast } from '../../context/ToastContext';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
+import { exportToCSV } from '../../utils/reportPdfGenerator';
 import './kpi.css';
 
 export const DailyKpiView = () => {
@@ -117,10 +119,13 @@ export const DailyKpiView = () => {
     fetchDayPerformance(selectedDay);
   }, [selectedDay, staffFilter]);
 
-  // Live Auto-Sync with Mobile CRM entries (polls silently every 30 seconds when tab is visible)
+  // Live Auto-Sync: instant SSE updates + 60s safety-net poll when tab is visible
+  useLiveEvents(['kpi', 'customers'], () => {
+    Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]);
+  });
   useVisiblePolling(
     () => Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]),
-    30000,
+    60000,
     [selectedDay, staffFilter, selectedMonth]
   );
 
@@ -131,36 +136,30 @@ export const DailyKpiView = () => {
       return;
     }
 
-    const headers = [
-      'Date',
-      'Day',
-      'Sales Value (INR)',
-      'Bills Closed',
-      'Walk-in Visits',
-      'Quotes Given',
-      'Follow-ups Count',
-      'Conversion Rate %',
-    ];
-
-    const rows = dailyTrends.map((t) => [
-      t.date,
-      t.dayOfWeek,
-      t.salesValue || 0,
-      t.ordersCount || 0,
-      t.visits || 0,
-      t.quotes || 0,
-      t.followUps || 0,
-      `${t.conversionRate || 0}%`,
-    ]);
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Daily_KPI_Performance_${selectedMonth}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCSV(
+      [
+        { header: 'Date', dataKey: 'date' },
+        { header: 'Day', dataKey: 'dayOfWeek' },
+        { header: 'Sales Value (INR)', dataKey: 'salesValue' },
+        { header: 'Bills Closed', dataKey: 'ordersCount' },
+        { header: 'Walk-in Visits', dataKey: 'visits' },
+        { header: 'Quotes Given', dataKey: 'quotes' },
+        { header: 'Follow-ups Count', dataKey: 'followUps' },
+        { header: 'Conversion Rate %', dataKey: 'conversionRatePct' },
+      ],
+      dailyTrends.map((t) => ({
+        date: t.date,
+        dayOfWeek: t.dayOfWeek,
+        salesValue: t.salesValue || 0,
+        ordersCount: t.ordersCount || 0,
+        visits: t.visits || 0,
+        quotes: t.quotes || 0,
+        followUps: t.followUps || 0,
+        conversionRatePct: `${t.conversionRate || 0}%`,
+      })),
+      `Daily_KPI_Performance_${selectedMonth}.csv`
+    );
+    toast.success('KPI spreadsheet exported');
   };
 
   const summary = summaryData?.summary || {};
@@ -175,9 +174,11 @@ export const DailyKpiView = () => {
       .reduce((sum, c) => sum + (Number(c.orderValue) || Number(c.quotationValue) || 0), 0);
   }, [dayCustomers]);
 
+  const LOST_STATUSES = new Set(['Lost', 'Lost Sale', 'Sale Lost']);
+
   const totalDayQuotes = useMemo(() => {
     return dayCustomers
-      .filter((c) => c.status !== 'Order Confirmed')
+      .filter((c) => c.status !== 'Order Confirmed' && !LOST_STATUSES.has(c.status))
       .reduce((sum, c) => sum + (Number(c.quotationValue) || Number(c.orderValue) || 0), 0);
   }, [dayCustomers]);
 
@@ -378,7 +379,7 @@ export const DailyKpiView = () => {
           <span className="kpi-date-icon"><CalendarDays size={22} /></span>
           <div>
             <h2>{isToday ? 'Today' : formattedDayTitle.split(',')[0]} · {new Date(selectedDay).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</h2>
-            <p><span className="kpi-live" title="Refreshes by itself every 12 seconds">Live</span>Daily showroom performance{staffFilter !== 'all' ? ` · ${staffFilter}` : ' · all sales executives'}</p>
+            <p><span className="kpi-live" title="Updates live on changes (checks every 60 seconds)">Live</span>Daily showroom performance{staffFilter !== 'all' ? ` · ${staffFilter}` : ' · all sales executives'}</p>
           </div>
         </div>
         <div className="kpi-controls">

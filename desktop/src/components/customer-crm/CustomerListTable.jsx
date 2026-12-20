@@ -20,10 +20,16 @@ import {
   Copy,
   Check,
   FileX,
+  Merge,
 } from 'lucide-react';
 import { useCustomer } from '../../context/CustomerContext';
 import { useToneDown } from '../../context/ToneDownContext';
+import { useToast } from '../../context/ToastContext';
+import { api } from '../../services/api';
+import { exportToCSV } from '../../utils/reportPdfGenerator';
 import { ColumnSettingsModal } from './ColumnSettingsModal';
+import { DuplicateMergeModal } from './DuplicateMergeModal';
+import { BulkActionBar } from '../common/BulkActionBar';
 import { LostSaleModal } from '../lost-sales/LostSaleModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -32,9 +38,32 @@ import { copyText } from '../../utils/clipboard';
 
 export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustomer }) => {
   const { isToneDown } = useToneDown();
+  const toast = useToast();
   const [markingLostCustomer, setMarkingLostCustomer] = useState(null);
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState(null);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [showDuplicatesModal, setShowDuplicatesModal] = useState(false);
+  const [staffNames, setStaffNames] = useState([]);
+
+  useEffect(() => {
+    api.getUsers().then((res) => {
+      if (res?.success && Array.isArray(res.data)) {
+        setStaffNames(res.data.filter((u) => u.active !== false).map((u) => u.name).filter(Boolean));
+      }
+    }).catch(() => {});
+  }, []);
+
+  const toggleSelectRow = (id, e) => {
+    e.stopPropagation();
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   const {
     customers,
     pagination,
@@ -245,7 +274,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
   const totalTableColumnsCount = useMemo(() => {
     const activeSystem = Array.from(SYSTEM_COLUMN_KEYS).filter((k) => visibleColumnKeys.includes(k)).length;
     const activeCustom = customFieldsOnly.filter((f) => visibleColumnKeys.includes(f.name)).length;
-    return activeSystem + activeCustom + 1; // +1 for ACTIONS column
+    return activeSystem + activeCustom + 2; // +1 for checkbox, +1 for ACTIONS column
   }, [SYSTEM_COLUMN_KEYS, visibleColumnKeys, customFieldsOnly]);
 
   return (
@@ -557,6 +586,28 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
           </button>
 
           <button
+            type="button"
+            onClick={() => setShowDuplicatesModal(true)}
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              borderRadius: '8px',
+              padding: '8px 12px',
+              fontSize: '12.5px',
+              fontWeight: '700',
+              color: '#334155',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+            }}
+            title="Find & merge duplicate phone numbers"
+          >
+            <Merge size={14} />
+            <span>Duplicates</span>
+          </button>
+
+          <button
             onClick={onAddCustomer}
             className="btn btn-primary"
             style={{ padding: '8px 14px', fontSize: '13px', borderRadius: '8px' }}
@@ -567,11 +618,72 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
         </div>
       </div>
 
+      <BulkActionBar
+        selectedCount={selectedIds.size}
+        staffOptions={staffNames}
+        busy={bulkBusy}
+        onApply={async ({ salesperson, nextFollowUp }) => {
+          setBulkBusy(true);
+          try {
+            const res = await api.bulkUpdateCustomers({ ids: [...selectedIds], salesperson, nextFollowUp });
+            toast.success(res.message || 'Updated selected customers');
+            setSelectedIds(new Set());
+            fetchCustomers();
+          } catch (err) {
+            toast.error(err.message || 'Bulk update failed');
+          } finally {
+            setBulkBusy(false);
+          }
+        }}
+        onExportSelected={() => {
+          const picked = customers.filter((c) => selectedIds.has(c._id)).map((c) => {
+            const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
+            return {
+              customerId: c.customerId || '',
+              customerName: d.customerName || '',
+              phone: d.phone || '',
+              customerType: d.customerType || '',
+              status: d.status || c.status || '',
+              quotationValue: d.quotationValue || 0,
+              nextFollowUp: d.nextFollowUp || '',
+              salesperson: d.salesperson || '',
+            };
+          });
+          exportToCSV(
+            [
+              { header: 'Customer ID', dataKey: 'customerId' },
+              { header: 'Customer Name', dataKey: 'customerName' },
+              { header: 'Phone', dataKey: 'phone' },
+              { header: 'Type', dataKey: 'customerType' },
+              { header: 'Status', dataKey: 'status' },
+              { header: 'Quote Value (INR)', dataKey: 'quotationValue' },
+              { header: 'Next Follow-up', dataKey: 'nextFollowUp' },
+              { header: 'Salesperson', dataKey: 'salesperson' },
+            ],
+            picked,
+            `Selected_Customers_${new Date().toISOString().split('T')[0]}.csv`
+          );
+          toast.success(`Exported ${picked.length} customer(s)`);
+        }}
+        onClear={() => setSelectedIds(new Set())}
+      />
+
       {/* Table Container */}
       <div className="table-card-container">
         <table className="buildcrm-table">
           <thead>
             <tr>
+              <th style={{ width: '36px', textAlign: 'center' }}>
+                <input
+                  type="checkbox"
+                  checked={customers.length > 0 && customers.every((c) => selectedIds.has(c._id))}
+                  onChange={() => {
+                    const allChecked = customers.length > 0 && customers.every((c) => selectedIds.has(c._id));
+                    setSelectedIds(allChecked ? new Set() : new Set(customers.map((c) => c._id)));
+                  }}
+                  aria-label="Select all customers on page"
+                />
+              </th>
               {visibleColumnKeys.includes('customerId') && (
                 <th onClick={() => handleSort('customerId')} style={{ width: '110px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -798,6 +910,14 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                     style={{ cursor: 'pointer', transition: 'background-color 0.15s ease' }}
                     className="customer-table-row"
                   >
+                    <td style={{ width: '36px', textAlign: 'center' }} onClick={(e) => toggleSelectRow(c._id, e)}>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(c._id)}
+                        onChange={() => {}}
+                        aria-label={`Select ${data.customerName || c.customerId}`}
+                      />
+                    </td>
                     {visibleColumnKeys.includes('customerId') && (
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -1242,6 +1362,13 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
       )}
 
       {/* Lost Sale Recording Modal */}
+      {showDuplicatesModal && (
+        <DuplicateMergeModal
+          onClose={() => setShowDuplicatesModal(false)}
+          onMerged={() => fetchCustomers()}
+        />
+      )}
+
       {markingLostCustomer && (
         <LostSaleModal
           customer={markingLostCustomer}

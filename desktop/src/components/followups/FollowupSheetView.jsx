@@ -32,6 +32,9 @@ import { useToneDown } from '../../context/ToneDownContext';
 import { useToast } from '../../context/ToastContext';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
+import { exportToCSV } from '../../utils/reportPdfGenerator';
+import { BulkActionBar } from '../common/BulkActionBar';
 
 export const FollowupSheetView = ({ onEditCustomer }) => {
   const { isToneDown } = useToneDown();
@@ -53,6 +56,8 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
   const [markingLostLead, setMarkingLostLead] = useState(null);
   const [newRemarkText, setNewRemarkText] = useState('');
   const [savingRemark, setSavingRemark] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Parse chronological customer notes & discussion remarks
   const parseRemarks = (record) => {
@@ -165,12 +170,75 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
     fetchFollowups();
   }, [activeTab, temperatureFilter, salespersonFilter]);
 
-  // Real-time automatic synchronization: silently poll every 5 seconds so mobile updates reflect immediately
-  useVisiblePolling(() => fetchFollowups(true), 10000, [activeTab, temperatureFilter, salespersonFilter, search]);
+  // Live Auto-Sync: instant SSE updates + 45s safety-net poll
+  useLiveEvents(['followups', 'customers'], () => fetchFollowups(true));
+  useVisiblePolling(() => fetchFollowups(true), 45000, [activeTab, temperatureFilter, salespersonFilter, search]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     fetchFollowups();
+  };
+
+  const exportFollowupRows = (list) => {
+    exportToCSV(
+      [
+        { header: 'Customer ID', dataKey: 'customerId' },
+        { header: 'Customer Name', dataKey: 'customerName' },
+        { header: 'Phone', dataKey: 'phone' },
+        { header: 'Requirement', dataKey: 'requirement' },
+        { header: 'Quote Value (INR)', dataKey: 'quotationValue' },
+        { header: 'Salesperson', dataKey: 'salesperson' },
+        { header: 'Next Follow-up Date', dataKey: 'nextFollowUp' },
+        { header: 'Lead Temperature', dataKey: 'leadTemperature' },
+        { header: 'Status', dataKey: 'status' },
+        { header: 'Last Follow-up / Notes', dataKey: 'notesText' },
+      ],
+      list.map((f) => ({
+        customerId: f.customerId || '',
+        customerName: f.customerName || '',
+        phone: f.phone || '',
+        requirement: Array.isArray(f.requirement) ? f.requirement.join(', ') : (f.requirement || ''),
+        quotationValue: f.quotationValue || 0,
+        salesperson: f.salesperson || '',
+        nextFollowUp: f.nextFollowUp || '',
+        leadTemperature: f.leadTemperature || 'Warm',
+        status: f.status || 'Follow-up',
+        notesText: f.lastReason || f.notes || '',
+      })),
+      `Followup_Sheet_${activeTab}_${new Date().toISOString().split('T')[0]}.csv`
+    );
+    toast.success('Follow-ups spreadsheet exported');
+  };
+
+  const handleBulkApply = async ({ salesperson, nextFollowUp }) => {
+    if (selectedIds.size === 0) return;
+    setBulkBusy(true);
+    try {
+      const res = await api.bulkUpdateCustomers({ ids: [...selectedIds], salesperson, nextFollowUp });
+      toast.success(res.message || 'Updated selected follow-ups');
+      setSelectedIds(new Set());
+      fetchFollowups(true);
+    } catch (err) {
+      toast.error(err.message || 'Bulk update failed');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const toggleSelect = (id, e) => {
+    e.stopPropagation();
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const allSelected = followups.length > 0 && followups.every((f) => selectedIds.has(f._id));
+  const toggleSelectAll = () => {
+    if (allSelected) setSelectedIds(new Set());
+    else setSelectedIds(new Set(followups.map((f) => f._id)));
   };
 
   const handleExportCSV = () => {
@@ -178,41 +246,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
       toast.warning('No follow-up records to export');
       return;
     }
-
-    const headers = [
-      'Customer ID',
-      'Customer Name',
-      'Phone',
-      'Requirement',
-      'Quote Value (INR)',
-      'Salesperson',
-      'Next Follow-up Date',
-      'Lead Temperature',
-      'Status',
-      'Last Follow-up / Notes',
-    ];
-
-    const rows = followups.map((f) => [
-      `"${f.customerId || ''}"`,
-      `"${f.customerName}"`,
-      `"${f.phone || ''}"`,
-      `"${f.requirement}"`,
-      f.quotationValue || 0,
-      `"${f.salesperson}"`,
-      f.nextFollowUp || '',
-      f.leadTemperature || 'Warm',
-      f.status || 'Follow-up',
-      `"${(f.lastReason || f.notes || '').replace(/"/g, '""')}"`,
-    ]);
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Followup_Sheet_${activeTab}_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportFollowupRows(followups);
   };
 
   return (
@@ -542,9 +576,22 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
+            <div style={{ padding: selectedIds.size > 0 ? '10px 14px 0' : '0' }}>
+              <BulkActionBar
+                selectedCount={selectedIds.size}
+                staffOptions={staffList.map((s) => (typeof s === 'string' ? s : s.name)).filter(Boolean)}
+                busy={bulkBusy}
+                onApply={handleBulkApply}
+                onExportSelected={() => exportFollowupRows(followups.filter((f) => selectedIds.has(f._id)))}
+                onClear={() => setSelectedIds(new Set())}
+              />
+            </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead>
                 <tr style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                  <th style={{ width: '38px', padding: '14px 8px 14px 16px' }}>
+                    <input type="checkbox" checked={allSelected} onChange={toggleSelectAll} aria-label="Select all follow-ups" />
+                  </th>
                   <th style={{ padding: '14px 18px', fontSize: '12px', fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     CUSTOMER LEAD
                   </th>
@@ -599,6 +646,15 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
                       }}
                       className="followup-row-item"
                     >
+                      {/* Checkbox */}
+                      <td style={{ padding: '14px 8px 14px 16px', verticalAlign: 'middle' }} onClick={(e) => toggleSelect(f._id, e)}>
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(f._id)}
+                          onChange={() => {}}
+                          aria-label={`Select ${f.customerName}`}
+                        />
+                      </td>
                       {/* Column 1: Customer Lead */}
                       <td style={{ padding: '14px 18px', verticalAlign: 'middle' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

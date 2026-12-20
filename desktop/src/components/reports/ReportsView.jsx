@@ -21,6 +21,7 @@ import {
   Tag,
   SlidersHorizontal,
   X,
+  Handshake,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
@@ -183,6 +184,24 @@ const REPORT_TYPES = [
     color: '#0EA5E9',
     desc: 'Sales executive conversion rates, deal volume, and team leaderboard',
   },
+  {
+    id: 'quotations',
+    label: 'Quotations Pipeline & Conversion',
+    shortLabel: 'Quotations',
+    hint: 'Revisions, signed & won',
+    icon: FileText,
+    color: '#4F46E5',
+    desc: 'All quotations with status, discount %, signature status, advance paid, and conversion rate',
+  },
+  {
+    id: 'referrers',
+    label: 'Referrers & Commission Payouts',
+    shortLabel: 'Referrers',
+    hint: 'Earned, paid & balance',
+    icon: Handshake,
+    color: '#0D9488',
+    desc: 'Partner referral volume, orders confirmed, commissions earned, payouts, and balance owed',
+  },
 ];
 
 const DATE_PRESETS = [
@@ -273,6 +292,12 @@ export const ReportsView = () => {
       } else if (activeReportId === 'lost') {
         const res = await api.getLostSales({ limit: 1000 });
         setReportData(res?.data?.lostSales || res?.data || []);
+      } else if (activeReportId === 'quotations') {
+        const res = await api.getQuotations({ limit: 1000 });
+        setReportData(Array.isArray(res?.data) ? res.data : (res?.data?.quotations || []));
+      } else if (activeReportId === 'referrers') {
+        const res = await api.getReferrers();
+        setReportData(Array.isArray(res?.data) ? res.data : []);
       } else if (activeReportId === 'staff') {
         const [usersRes, custRes] = await Promise.all([
           api.getUsers(),
@@ -335,6 +360,14 @@ export const ReportsView = () => {
     if (!Array.isArray(reportData)) return [];
     let items = [...reportData];
 
+    if (activeReportId === 'referrers') {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return items;
+      return items.filter((r) =>
+        [r.name, r.code, r.phone, r.type, r.firm].some((v) => String(v || '').toLowerCase().includes(q))
+      );
+    }
+
     // 1. Staff Filter (for reports that return customer/followup/lost records)
     if (selectedStaff !== 'all' && activeReportId !== 'staff') {
       items = items.filter((item) => {
@@ -344,7 +377,7 @@ export const ReportsView = () => {
     }
 
     // 2. Customer Type Filter
-    if (selectedCustomerType !== 'all') {
+    if (selectedCustomerType !== 'all' && activeReportId !== 'quotations') {
       items = items.filter((item) => {
         const ct = extractCustomerType(item);
         return ct.toLowerCase() === selectedCustomerType.toLowerCase();
@@ -362,6 +395,9 @@ export const ReportsView = () => {
         }
         if (activeReportId === 'lost') {
           return String(item.reason || item.lostReason || '').toLowerCase() === sel;
+        }
+        if (activeReportId === 'quotations') {
+          return String(item.status || '').toLowerCase() === sel;
         }
         return st.toLowerCase() === sel;
       });
@@ -653,6 +689,81 @@ export const ReportsView = () => {
           reason: item.reason || item.lostReason || 'Price High',
           competitor: item.competitor || 'Local Competitor',
           salesExecutive: extractSalesperson(item),
+        })),
+      };
+    }
+
+    if (activeReportId === 'quotations') {
+      const totalVal = filteredRecords.reduce((s, q) => s + Number(q.total || 0), 0);
+      const acceptedCount = filteredRecords.filter((q) => q.status === 'accepted').length;
+      const signedCount = filteredRecords.filter((q) => Boolean(q.signature?.signedAt)).length;
+      const convPct = filteredRecords.length > 0 ? Math.round((acceptedCount / filteredRecords.length) * 100) : 0;
+
+      return {
+        summaryCards: [
+          { label: 'Total Quotations', value: filteredRecords.length, color: '#4F46E5' },
+          { label: 'Total Quoted Value', value: formatINR(totalVal), color: '#2563EB' },
+          { label: 'Accepted / Conversion', value: `${acceptedCount} (${convPct}%)`, color: '#059669' },
+          { label: 'E-Signed Quotes', value: signedCount, color: '#0D9488' },
+        ],
+        columns: [
+          { header: 'Quote #', dataKey: 'number', width: 24, align: 'left' },
+          { header: 'Customer', dataKey: 'customerName', width: 34, align: 'left' },
+          { header: 'Staff', dataKey: 'salesperson', width: 24, align: 'left' },
+          { header: 'Status', dataKey: 'status', width: 18, align: 'center' },
+          { header: 'Signed', dataKey: 'signed', width: 14, align: 'center' },
+          { header: 'Disc %', dataKey: 'discountPct', width: 14, align: 'right' },
+          { header: 'Total (INR)', dataKey: 'total', width: 24, align: 'right' },
+          { header: 'Advance', dataKey: 'advancePaid', width: 20, align: 'right' },
+          { header: 'Balance', dataKey: 'balanceDue', width: 20, align: 'right' },
+        ],
+        rows: filteredRecords.map((q) => ({
+          number: q.number || '',
+          customerName: q.customerName || '',
+          salesperson: q.salesperson || q.createdBy?.name || '—',
+          status: String(q.status || 'draft').toUpperCase(),
+          signed: q.signature?.signedAt ? 'YES' : 'NO',
+          discountPct: `${Number(q.discountPct || 0).toFixed(1)}%`,
+          total: formatINR(q.total || 0),
+          advancePaid: formatINR(q.orderConfirmation?.advancePaid || 0),
+          balanceDue: q.orderConfirmation?.confirmedAt ? formatINR(q.orderConfirmation?.balanceDue || 0) : '—',
+        })),
+      };
+    }
+
+    if (activeReportId === 'referrers') {
+      const totalEarned = filteredRecords.reduce((s, r) => s + Number(r.earned || 0), 0);
+      const totalPaid = filteredRecords.reduce((s, r) => s + Number(r.paid || 0), 0);
+      const totalOwed = filteredRecords.reduce((s, r) => s + Number(r.owed || 0), 0);
+
+      return {
+        summaryCards: [
+          { label: 'Referrers', value: filteredRecords.length, color: '#0D9488' },
+          { label: 'Commission Earned', value: formatINR(totalEarned), color: '#2563EB' },
+          { label: 'Total Paid Out', value: formatINR(totalPaid), color: '#059669' },
+          { label: 'Balance Owed', value: formatINR(totalOwed), color: '#D97706' },
+        ],
+        columns: [
+          { header: 'Code', dataKey: 'code', width: 20, align: 'left' },
+          { header: 'Referrer Name', dataKey: 'name', width: 34, align: 'left' },
+          { header: 'Type', dataKey: 'type', width: 20, align: 'left' },
+          { header: 'Leads', dataKey: 'leads', width: 12, align: 'right' },
+          { header: 'Orders', dataKey: 'orders', width: 12, align: 'right' },
+          { header: 'Order Value', dataKey: 'orderValue', width: 24, align: 'right' },
+          { header: 'Earned', dataKey: 'earned', width: 22, align: 'right' },
+          { header: 'Paid', dataKey: 'paid', width: 22, align: 'right' },
+          { header: 'Owed', dataKey: 'owed', width: 22, align: 'right' },
+        ],
+        rows: filteredRecords.map((r) => ({
+          code: r.code || '',
+          name: r.name || '',
+          type: r.type || '',
+          leads: r.leads || 0,
+          orders: r.orders || 0,
+          orderValue: formatINR(r.orderValue || 0),
+          earned: formatINR(r.earned || 0),
+          paid: formatINR(r.paid || 0),
+          owed: formatINR(r.owed || 0),
         })),
       };
     }

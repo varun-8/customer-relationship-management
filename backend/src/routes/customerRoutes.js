@@ -8,6 +8,9 @@ const {
   deleteCustomer,
   lookupCustomerByPhone,
   bulkImportCustomers,
+  bulkUpdateCustomers,
+  findDuplicateCustomers,
+  mergeCustomers,
 } = require('../controllers/customerController');
 const { protect } = require('../middlewares/authMiddleware');
 const { validateCustomerData } = require('../middlewares/validateCustomer');
@@ -17,10 +20,13 @@ router.use(protect);
 router.use(require('../middlewares/readCache').readCache());
 
 router.get('/', getCustomers);
+router.get('/duplicates', findDuplicateCustomers);
 router.get('/lookup-phone/:phone', lookupCustomerByPhone);
+router.post('/bulk-import', bulkImportCustomers);
+router.post('/bulk-update', bulkUpdateCustomers);
+router.post('/merge', mergeCustomers);
 router.get('/:id', getCustomerById);
 router.post('/', validateCustomerData, createCustomer);
-router.post('/bulk-import', bulkImportCustomers);
 router.put('/:id', validateCustomerData, updateCustomer);
 router.delete('/:id', deleteCustomer);
 

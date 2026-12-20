@@ -36,6 +36,19 @@ const customerSchema = new mongoose.Schema({
     name: { type: String },
     role: { type: String },
   },
+  auditLog: {
+    type: [
+      {
+        _id: false,
+        at: { type: Date, default: Date.now },
+        by: { type: String, default: 'System' },
+        field: { type: String, default: '' },
+        from: { type: String, default: '' },
+        to: { type: String, default: '' },
+      },
+    ],
+    default: [],
+  },
   createdAt: {
     type: Date,
     default: Date.now,

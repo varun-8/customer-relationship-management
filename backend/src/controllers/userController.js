@@ -44,6 +44,73 @@ const getUsers = async (req, res) => {
   try {
     const users = await User.find({}).select('-password').sort({ role: 1, name: 1 }).lean();
 
+    if (req.query.withStats === '1' || req.query.withStats === 'true') {
+      const { toDateString } = require('../utils/date');
+      const todayStr = toDateString(new Date());
+      const Quotation = require('../models/Quotation');
+
+      const [custAgg, quoteAgg] = await Promise.all([
+        Customer.aggregate([
+          {
+            $project: {
+              salesperson: { $ifNull: ['$data.salesperson', ''] },
+              status: { $ifNull: ['$data.status', '$status'] },
+              nextFollowUp: { $ifNull: ['$data.nextFollowUp', ''] },
+            },
+          },
+          {
+            $group: {
+              _id: { $toLower: { $trim: { input: '$salesperson' } } },
+              leads: { $sum: 1 },
+              orders: { $sum: { $cond: [{ $eq: ['$status', 'Order Confirmed'] }, 1, 0] } },
+              overdueFollowups: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $ne: ['$nextFollowUp', ''] },
+                        { $lt: ['$nextFollowUp', todayStr] },
+                        { $not: { $in: ['$status', ['Order Confirmed', 'Lost', 'Lost Sale', 'Sale Lost']] } },
+                      ],
+                    },
+                    1,
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ]),
+        Quotation.aggregate([
+          {
+            $group: {
+              _id: { $toLower: { $trim: { input: { $ifNull: ['$salesperson', ''] } } } },
+              quotes: { $sum: 1 },
+            },
+          },
+        ]),
+      ]);
+
+      const cMap = new Map(custAgg.map((r) => [r._id, r]));
+      const qMap = new Map(quoteAgg.map((r) => [r._id, r.quotes]));
+
+      const enriched = users.map((u) => {
+        const key = String(u.name || '').trim().toLowerCase();
+        const c = cMap.get(key) || { leads: 0, orders: 0, overdueFollowups: 0 };
+        return {
+          ...u,
+          stats: {
+            leads: c.leads || 0,
+            orders: c.orders || 0,
+            overdueFollowups: c.overdueFollowups || 0,
+            quotes: qMap.get(key) || 0,
+          },
+        };
+      });
+
+      return res.json({ success: true, count: enriched.length, data: enriched });
+    }
+
     res.json({
       success: true,
       count: users.length,
@@ -314,9 +381,40 @@ const deleteUser = async (req, res) => {
   }
 };
 
+/**
+ * @desc Quick password reset for a staff login (signs out old sessions via passwordVersion bump)
+ * @route POST /api/users/:id/reset-password
+ */
+const resetUserPassword = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const newPassword = req.body?.password;
+    if (typeof newPassword !== 'string' || newPassword.trim().length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+    }
+    if (isPublishedPassword(newPassword.trim())) {
+      return res.status(400).json({ success: false, message: PUBLISHED_PASSWORD_MESSAGE });
+    }
+    const user = await User.findById(id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Staff member not found.' });
+    }
+    user.password = newPassword.trim();
+    await user.save();
+    res.json({
+      success: true,
+      message: `Password reset for ${user.name}. They will need to sign in again with the new password.`,
+    });
+  } catch (error) {
+    console.error('Error resetting user password:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to reset password' });
+  }
+};
+
 module.exports = {
   getUsers,
   createUser,
   updateUser,
   deleteUser,
+  resetUserPassword,
 };

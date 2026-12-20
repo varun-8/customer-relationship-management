@@ -28,6 +28,7 @@ import {
 import { api } from '../../services/api';
 import { useCustomer } from '../../context/CustomerContext';
 import { useToast } from '../../context/ToastContext';
+import { exportToCSV } from '../../utils/reportPdfGenerator';
 import { LostSaleModal } from './LostSaleModal';
 import { LostSaleDetailModal } from './LostSaleDetailModal';
 import { WinBackModal } from './WinBackModal';
@@ -182,46 +183,40 @@ export const LostSalesView = ({ onNavigateTab }) => {
       return;
     }
 
-    const headers = [
-      'Date',
-      'Customer ID',
-      'Customer Name',
-      'Phone',
-      'Quote Value (INR)',
-      'Product Categories',
-      'Salesperson',
-      'Lost Reason',
-      'Winning Competitor',
-      'Price Difference (INR)',
-      'Price Gap %',
-      'Status',
-      'Notes',
-    ];
-
-    const rows = lostSales.map((s) => [
-      s.dateString,
-      `"${s.customerId || ''}"`,
-      `"${s.customerName}"`,
-      `"${s.phone || ''}"`,
-      s.quoteValue || 0,
-      `"${(s.products || []).join(', ')}"`,
-      `"${s.salesperson}"`,
-      `"${s.lostReason}"`,
-      `"${s.competitor}"`,
-      s.priceDifference || 0,
-      `${s.priceDiffPercentage || 0}%`,
-      s.status,
-      `"${(s.notes || '').replace(/"/g, '""')}"`,
-    ]);
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Lost_Sales_${selectedMonth}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCSV(
+      [
+        { header: 'Date', dataKey: 'dateString' },
+        { header: 'Customer ID', dataKey: 'customerId' },
+        { header: 'Customer Name', dataKey: 'customerName' },
+        { header: 'Phone', dataKey: 'phone' },
+        { header: 'Quote Value (INR)', dataKey: 'quoteValue' },
+        { header: 'Product Categories', dataKey: 'products' },
+        { header: 'Salesperson', dataKey: 'salesperson' },
+        { header: 'Lost Reason', dataKey: 'lostReason' },
+        { header: 'Winning Competitor', dataKey: 'competitor' },
+        { header: 'Price Difference (INR)', dataKey: 'priceDifference' },
+        { header: 'Price Gap %', dataKey: 'priceDiffPct' },
+        { header: 'Status', dataKey: 'status' },
+        { header: 'Notes', dataKey: 'notes' },
+      ],
+      lostSales.map((s) => ({
+        dateString: s.dateString || '',
+        customerId: s.customerId || '',
+        customerName: s.customerName || '',
+        phone: s.phone || '',
+        quoteValue: s.quoteValue || 0,
+        products: (s.products || []).join(', '),
+        salesperson: s.salesperson || '',
+        lostReason: s.lostReason || '',
+        competitor: s.competitor || '',
+        priceDifference: s.priceDifference || 0,
+        priceDiffPct: `${s.priceDiffPercentage || 0}%`,
+        status: s.status || '',
+        notes: s.notes || '',
+      })),
+      `Lost_Sales_${selectedMonth}.csv`
+    );
+    toast.success('Lost sales spreadsheet exported');
   };
 
   const topReason = analytics?.reasonsBreakdown?.[0];

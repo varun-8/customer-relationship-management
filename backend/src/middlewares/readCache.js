@@ -10,13 +10,16 @@ const MAX_ROWS = 1500; // a longer list is not cached at all
 const store = new Map();
 let version = 0;
 
-/** Add once, early: clears the cache after any write that succeeded. */
+const { broadcast, topicFromUrl } = require('../utils/liveEvents');
+
+/** Add once, early: clears the cache after any write that succeeded and notifies live SSE listeners. */
 const invalidateOnWrite = (req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
     res.on('finish', () => {
       if (res.statusCode < 400) {
         version += 1;
         store.clear();
+        broadcast(topicFromUrl(req.originalUrl || req.url));
       }
     });
   }

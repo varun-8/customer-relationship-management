@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const lineSchema = new mongoose.Schema(
   {
     item: { type: mongoose.Schema.Types.ObjectId, ref: 'CatalogItem' },
+    room: { type: String, trim: true, default: '' }, // optional room/area label (e.g. Living Floor, Master Bath)
     category: { type: String, trim: true, default: '' }, // category name kept on the quote so old quotes never change
     name: { type: String, required: true, trim: true },
     size: { type: String, trim: true, default: '' },

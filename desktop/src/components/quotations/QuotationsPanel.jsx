@@ -1,16 +1,17 @@
 import { QuoteError } from './QuoteError';
 import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, FileText, Download, Printer, LayoutTemplate, Search, Trash2, Copy, Check, X, FileSpreadsheet } from 'lucide-react';
+import { Plus, FileText, Download, Printer, LayoutTemplate, Search, Trash2, Copy, Check, X, FileSpreadsheet, MessageCircle, FileX } from 'lucide-react';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { LostSaleModal } from '../lost-sales/LostSaleModal';
 import { notifyError } from './quoteErrors';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { QuotationBuilderModal } from './QuotationBuilderModal';
-import { inr, dmy } from './quoteMath';
+import { inr, dmy, whatsappLink } from './quoteMath';
 import './quotations.css';
 
 const FILTERS = [
@@ -117,6 +118,7 @@ export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => 
   const [rowBusy, setRowBusy] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [lostQuoteCustomer, setLostQuoteCustomer] = useState(null);
   const branding = useBranding();
   const toast = useToast();
 
@@ -428,6 +430,44 @@ export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => 
                           </button>
                         </>
                       )}
+                      {['expiring', 'expired'].includes(vState) && r.phone && (
+                        <button
+                          type="button"
+                          className="cs-icon-btn"
+                          title="Send WhatsApp expiry reminder"
+                          style={{ background: '#ECFDF5', borderColor: '#A7F3D0', color: '#047857' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const msg = `Hello ${r.customerName}, gentle reminder that your quotation ${r.number} (${inr(r.total)}) is ${vState === 'expired' ? 'now expired' : `valid until ${dmy(r.validUntil)}`}. Please let us know if you'd like to confirm or update the quantities. — ${branding?.companyName || 'Vasantham Tiles'}`;
+                            const url = whatsappLink(r.phone, msg);
+                            if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                          }}
+                        >
+                          <MessageCircle size={13} />
+                        </button>
+                      )}
+                      {r.status === 'declined' && (
+                        <button
+                          type="button"
+                          className="cs-icon-btn del"
+                          title="Log as Lost Sale"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLostQuoteCustomer({
+                              _id: r.customerRef || undefined,
+                              customerId: r.customerId || '',
+                              data: {
+                                customerName: r.customerName || '',
+                                phone: r.phone || '',
+                                quotationValue: Number(r.total || 0),
+                                salesperson: r.salesperson || '',
+                              },
+                            });
+                          }}
+                        >
+                          <FileX size={13} />
+                        </button>
+                      )}
                       <button type="button" className="cs-icon-btn" title="Duplicate quotation" onClick={(e) => handleQuickDuplicate(e, r)}>
                         <Copy size={13} />
                       </button>
@@ -467,6 +507,18 @@ export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => 
         onCancel={() => !deleting && setConfirmDelete(null)}
         onConfirm={handleDeleteConfirm}
       />
+
+      {lostQuoteCustomer && (
+        <LostSaleModal
+          customer={lostQuoteCustomer}
+          onClose={() => setLostQuoteCustomer(null)}
+          onSaved={() => {
+            setLostQuoteCustomer(null);
+            toast.success('Declined quotation logged to Lost Sales.');
+            load();
+          }}
+        />
+      )}
 
       {picking && <CustomerPicker onClose={() => setPicking(false)} onPick={(c) => { setPicking(false); setBuilder({ customer: c }); }} />}
       {builder && (

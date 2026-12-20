@@ -41,6 +41,10 @@ const userSchema = new mongoose.Schema({
     type: [String],
     default: ['customers', 'quotations', 'followups', 'mobile-pairing', 'lost'],
   },
+  lastLoginAt: {
+    type: Date,
+    default: null,
+  },
   createdAt: {
     type: Date,
     default: Date.now,

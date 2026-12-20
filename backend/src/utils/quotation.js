@@ -298,6 +298,7 @@ const computeQuotation = (rawLines, { discountType = 'percent', discountValue = 
 
     lines.push({
       item: r.item || undefined,
+      room: typeof r.room === 'string' ? r.room.trim().slice(0, 60) : '',
       category: typeof r.category === 'string' ? r.category.trim().slice(0, 60) : '',
       name,
       size: typeof r.size === 'string' ? r.size.trim().slice(0, 40) : '',

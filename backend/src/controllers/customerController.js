@@ -334,6 +334,25 @@ const updateCustomer = async (req, res) => {
       mergedData.status = 'Lost';
     }
 
+    // Record field-level audit trail for key commercial/ownership changes
+    const AUDIT_FIELDS = ['status', 'quotationValue', 'orderValue', 'salesperson', 'referrer', 'nextFollowUp'];
+    const actorName = req.user?.name || 'Staff';
+    const nowAt = new Date();
+    const newEntries = [];
+    for (const f of AUDIT_FIELDS) {
+      const prevVal = existingData[f] ?? '';
+      const nextVal = mergedData[f] ?? '';
+      const prevStr = String(prevVal).trim();
+      const nextStr = String(nextVal).trim();
+      if (prevStr !== nextStr) {
+        newEntries.push({ at: nowAt, by: actorName, field: f, from: prevStr, to: nextStr });
+      }
+    }
+    if (newEntries.length > 0) {
+      const existingLog = Array.isArray(customer.auditLog) ? customer.auditLog : [];
+      customer.auditLog = [...existingLog, ...newEntries].slice(-50);
+    }
+
     customer.data = mergedData;
     customer.markModified('data');
 
@@ -575,6 +594,214 @@ const bulkImportCustomers = async (req, res) => {
   }
 };
 
+// @desc Bulk reassign salesperson and/or reschedule nextFollowUp for selected customers
+// @route POST /api/customers/bulk-update
+const bulkUpdateCustomers = async (req, res) => {
+  try {
+    const { ids, salesperson, nextFollowUp } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'Select at least one customer.' });
+    }
+    const cleanSales = typeof salesperson === 'string' && salesperson.trim() ? salesperson.trim() : '';
+    const cleanFollow = typeof nextFollowUp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(nextFollowUp.trim()) ? nextFollowUp.trim() : '';
+    if (!cleanSales && !cleanFollow) {
+      return res.status(400).json({ success: false, message: 'Choose a new salesperson or follow-up date.' });
+    }
+
+    const safeIds = ids.slice(0, 200).map((id) => String(id).trim()).filter(Boolean);
+    const objIds = safeIds.filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
+    const customers = await Customer.find({
+      $or: [{ _id: { $in: objIds } }, { customerId: { $in: safeIds } }],
+    });
+
+    const actorName = req.user?.name || 'Staff';
+    const nowAt = new Date();
+    let updatedCount = 0;
+
+    for (const c of customers) {
+      const dataObj = c.data instanceof Map ? Object.fromEntries(c.data) : { ...(c.data || {}) };
+      const entries = [];
+      let changed = false;
+
+      if (cleanSales && String(dataObj.salesperson || '').trim() !== cleanSales) {
+        entries.push({ at: nowAt, by: actorName, field: 'salesperson', from: String(dataObj.salesperson || ''), to: cleanSales });
+        dataObj.salesperson = cleanSales;
+        changed = true;
+      }
+      if (cleanFollow && String(dataObj.nextFollowUp || '').trim() !== cleanFollow) {
+        entries.push({ at: nowAt, by: actorName, field: 'nextFollowUp', from: String(dataObj.nextFollowUp || ''), to: cleanFollow });
+        dataObj.nextFollowUp = cleanFollow;
+        changed = true;
+      }
+
+      if (changed) {
+        c.data = dataObj;
+        c.markModified('data');
+        c.auditLog = [...(Array.isArray(c.auditLog) ? c.auditLog : []), ...entries].slice(-50);
+        c.updatedBy = { userId: req.user?._id, name: actorName, role: req.user?.role || 'employee' };
+        c.updatedAt = nowAt;
+        await c.save();
+        updatedCount += 1;
+      }
+    }
+
+    res.json({
+      success: true,
+      updatedCount,
+      message: `Updated ${updatedCount} customer${updatedCount === 1 ? '' : 's'}.`,
+    });
+  } catch (error) {
+    console.error('Error in bulkUpdateCustomers:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc Find duplicate customers sharing the same 10-digit phone number
+// @route GET /api/customers/duplicates
+const findDuplicateCustomers = async (req, res) => {
+  try {
+    const all = await Customer.find({})
+      .select('customerId status notes data createdAt updatedAt')
+      .sort({ createdAt: 1 })
+      .lean();
+
+    const groups = new Map();
+    for (const c of all) {
+      const d = c.data instanceof Map ? Object.fromEntries(c.data) : c.data || {};
+      const digits = String(d.phone || '').replace(/\D/g, '');
+      const key = digits.length >= 10 ? digits.slice(-10) : '';
+      if (!key) continue;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({
+        _id: c._id,
+        customerId: c.customerId,
+        customerName: d.customerName || 'Unknown',
+        phone: d.phone || '',
+        status: d.status || c.status || 'New Lead',
+        salesperson: d.salesperson || '',
+        quotationValue: Number(d.quotationValue || 0),
+        orderValue: Number(d.orderValue || 0),
+        nextFollowUp: d.nextFollowUp || '',
+        siteLocation: d.siteLocation || '',
+        notes: c.notes || '',
+        createdAt: c.createdAt,
+        data: d,
+      });
+    }
+
+    const duplicates = [];
+    for (const [phoneKey, records] of groups.entries()) {
+      if (records.length > 1) duplicates.push({ phoneKey, records });
+    }
+    duplicates.sort((a, b) => b.records.length - a.records.length);
+
+    res.json({ success: true, count: duplicates.length, data: duplicates });
+  } catch (error) {
+    console.error('Error finding duplicate customers:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc Merge duplicate customer into primary record (re-links quotations, commissions, lost sales)
+// @route POST /api/customers/merge
+const mergeCustomers = async (req, res) => {
+  try {
+    const { primaryId, duplicateId } = req.body || {};
+    if (!primaryId || !duplicateId || String(primaryId) === String(duplicateId)) {
+      return res.status(400).json({ success: false, message: 'Choose two different customer records to merge.' });
+    }
+    const queryFor = (id) => ({
+      $or: [{ _id: /^[0-9a-fA-F]{24}$/.test(String(id)) ? id : null }, { customerId: String(id) }],
+    });
+
+    const [primary, duplicate] = await Promise.all([
+      Customer.findOne(queryFor(primaryId)),
+      Customer.findOne(queryFor(duplicateId)),
+    ]);
+    if (!primary || !duplicate) {
+      return res.status(404).json({ success: false, message: 'One or both customer records were not found.' });
+    }
+
+    const pData = primary.data instanceof Map ? Object.fromEntries(primary.data) : { ...(primary.data || {}) };
+    const dData = duplicate.data instanceof Map ? Object.fromEntries(duplicate.data) : { ...(duplicate.data || {}) };
+    const mergedData = { ...pData };
+
+    for (const [k, v] of Object.entries(dData)) {
+      const pEmpty = mergedData[k] === undefined || mergedData[k] === null || String(mergedData[k]).trim() === '';
+      if (pEmpty && v !== undefined && v !== null && String(v).trim() !== '') {
+        mergedData[k] = v;
+      }
+    }
+    if ((Number(dData.quotationValue) || 0) > (Number(pData.quotationValue) || 0)) {
+      mergedData.quotationValue = Number(dData.quotationValue);
+    }
+    if ((Number(dData.orderValue) || 0) > (Number(pData.orderValue) || 0)) {
+      mergedData.orderValue = Number(dData.orderValue);
+    }
+    if (dData.nextFollowUp && (!pData.nextFollowUp || dData.nextFollowUp > pData.nextFollowUp)) {
+      mergedData.nextFollowUp = dData.nextFollowUp;
+    }
+
+    const combinedNotes = [
+      String(primary.notes || '').trim(),
+      duplicate.notes && String(duplicate.notes).trim()
+        ? `[Merged from ${duplicate.customerId}] ${String(duplicate.notes).trim()}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const actorName = req.user?.name || 'Staff';
+    primary.data = mergedData;
+    primary.markModified('data');
+    primary.notes = combinedNotes;
+    primary.auditLog = [
+      ...(Array.isArray(primary.auditLog) ? primary.auditLog : []),
+      { at: new Date(), by: actorName, field: 'merged', from: duplicate.customerId, to: primary.customerId },
+    ].slice(-50);
+    primary.updatedBy = { userId: req.user?._id, name: actorName, role: req.user?.role || 'employee' };
+    primary.updatedAt = new Date();
+    await primary.save();
+
+    // Re-link related records cleanly
+    try {
+      const Quotation = require('../models/Quotation');
+      await Quotation.updateMany(
+        { $or: [{ customerRef: duplicate._id }, { customerId: duplicate.customerId }] },
+        { $set: { customerRef: primary._id, customerId: primary.customerId } }
+      );
+    } catch (e) {}
+    try {
+      const Commission = require('../models/Commission');
+      const primaryHas = await Commission.exists({ customerRef: primary._id });
+      if (!primaryHas) {
+        await Commission.updateMany(
+          { customerRef: duplicate._id },
+          { $set: { customerRef: primary._id, customerId: primary.customerId } }
+        );
+      }
+    } catch (e) {}
+    try {
+      await LostSale.updateMany(
+        { $or: [{ customerRef: duplicate._id }, { customerId: duplicate.customerId }] },
+        { $set: { customerRef: primary._id, customerId: primary.customerId } }
+      );
+    } catch (e) {}
+
+    await Customer.deleteOne({ _id: duplicate._id });
+    await syncCustomerCommission(primary, mergedData, req.user);
+
+    res.json({
+      success: true,
+      message: `Merged ${duplicate.customerId} into ${primary.customerId}.`,
+      data: primary,
+    });
+  } catch (error) {
+    console.error('Error merging customers:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   getCustomers,
   getCustomerById,
@@ -583,5 +810,8 @@ module.exports = {
   deleteCustomer,
   lookupCustomerByPhone,
   bulkImportCustomers,
+  bulkUpdateCustomers,
+  findDuplicateCustomers,
+  mergeCustomers,
   syncCustomerLostSaleStatus,
 };

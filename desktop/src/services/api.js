@@ -15,6 +15,12 @@ const getApiBaseUrl = () => {
 
 const API_BASE = getApiBaseUrl();
 
+export const getEventsStreamUrl = () => {
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('vasantham_crm_token') : null;
+  if (!token) return null;
+  return `${API_BASE}/events?token=${encodeURIComponent(token)}`;
+};
+
 const getAuthHeaders = () => {
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('vasantham_crm_token') : null;
   return {
@@ -207,6 +213,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ data: customerData, notes }),
     });
+  },
+
+  async bulkUpdateCustomers(payload) {
+    return request('/customers/bulk-update', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  async getDuplicateCustomers() {
+    return request('/customers/duplicates');
+  },
+
+  async mergeCustomers(primaryId, duplicateId) {
+    return request('/customers/merge', { method: 'POST', body: JSON.stringify({ primaryId, duplicateId }) });
   },
 
   async bulkImportCustomers(rows = []) {
@@ -479,8 +497,13 @@ export const api = {
   },
 
   // Users & Staff Management
-  async getUsers() {
-    return request('/users');
+  async getUsers(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return request(`/users${query ? `?${query}` : ''}`);
+  },
+
+  async resetUserPassword(id, password) {
+    return request(`/users/${id}/reset-password`, { method: 'POST', body: JSON.stringify({ password }) });
   },
 
   async createUser(userData) {
