@@ -11,7 +11,7 @@ export const qtyForArea = (area, wastagePct, coverage) => {
 
 export const lineQty = (l) => (num(l.area) > 0 ? qtyForArea(l.area, l.wastagePct, num(l.coveragePerUnit)) : num(l.qty));
 
-export const computeTotals = (lines, discountType = 'percent', discountValue = 0) => {
+export const computeTotals = (lines, discountType = 'percent', discountValue = 0, additionalCharges = []) => {
   let subtotal = 0, lineDisc = 0, netSum = 0, taxSum = 0;
   const priced = lines.map((l) => {
     const qty = lineQty(l);
@@ -25,6 +25,10 @@ export const computeTotals = (lines, discountType = 'percent', discountValue = 0
   const overall = discountType === 'amount' ? Math.min(dv, netSum) : netSum * (Math.min(dv, 100) / 100);
   const taxTotal = netSum > 0 ? taxSum * ((netSum - overall) / netSum) : 0;
   const discountTotal = lineDisc + overall;
+  const chargesTotal = (Array.isArray(additionalCharges) ? additionalCharges : []).reduce(
+    (sum, c) => sum + Math.max(num(c?.amount), 0),
+    0
+  );
   return {
     lines: priced,
     subtotal: r2(subtotal),
@@ -33,7 +37,8 @@ export const computeTotals = (lines, discountType = 'percent', discountValue = 0
     discountTotal: r2(discountTotal),
     discountPct: subtotal > 0 ? r2((discountTotal / subtotal) * 100) : 0,
     taxTotal: r2(taxTotal),
-    total: Math.round(netSum - overall + taxTotal),
+    chargesTotal: r2(chargesTotal),
+    total: Math.round(netSum - overall + taxTotal + chargesTotal),
   };
 };
 

@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X, FileText, Search, Plus, Trash2, Ruler, Download, Printer, MessageCircle, CheckCircle2, XCircle,
-  ShieldAlert, ShieldCheck, Copy, PackageOpen, Save, Clock, PenTool, Link2,
+  ShieldAlert, ShieldCheck, Copy, PackageOpen, Save, Clock, PenTool, Link2, GitBranch, IndianRupee, BookmarkPlus,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -47,6 +47,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   const customerName = quote?.customerName || cData.customerName || seed?.customerName || '';
 
   const [lines, setLines] = useState([]);
+  const [additionalCharges, setAdditionalCharges] = useState([]);
   const [discountType, setDiscountType] = useState('percent');
   const [discountValue, setDiscountValue] = useState('');
   const [validUntil, setValidUntil] = useState('');
@@ -66,9 +67,18 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   const [signerPhone, setSignerPhone] = useState(quotePhone || '');
   const [signing, setSigning] = useState(false);
   const [signErr, setSignErr] = useState('');
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [advanceInput, setAdvanceInput] = useState('');
+  const [paymentMode, setPaymentMode] = useState('UPI');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [confirmingOrder, setConfirmingOrder] = useState(false);
+  const [orderErr, setOrderErr] = useState('');
+  const [savingToCatalogKey, setSavingToCatalogKey] = useState('');
+  const [saveCatByLine, setSaveCatByLine] = useState({});
   const customerPhone = quotePhone || quote?.phone || cData.phone || seed?.phone || '';
 
   useEscapeKey(showSignModal, () => !signing && setShowSignModal(false));
+  useEscapeKey(showOrderModal, () => !confirmingOrder && setShowOrderModal(false));
 
   useEffect(() => {
     let live = true;
@@ -80,6 +90,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
       const src = initialQuote || seed;
       if (src) {
         setLines((src.lines || []).map((l) => fromQuoteLine(l, data.categories)));
+        setAdditionalCharges((src.additionalCharges || []).map((c) => ({ key: newKey(), label: c.label || '', amount: c.amount ? String(c.amount) : '' })));
         setDiscountType(src.discountType || 'percent');
         setDiscountValue(src.discountValue ? String(src.discountValue) : '');
         setNotes(src.notes || '');
@@ -135,7 +146,46 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   const patch = (key, p) => setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)));
   const remove = (key) => setLines((prev) => prev.filter((l) => l.key !== key));
 
-  const live = useMemo(() => computeTotals(lines.map((l) => ({ ...l, area: l.useArea ? l.area : 0 })), discountType, discountValue), [lines, discountType, discountValue]);
+  const addCharge = (label = '') => setAdditionalCharges((p) => [...p, { key: newKey(), label, amount: '' }]);
+  const patchCharge = (key, patchObj) => setAdditionalCharges((p) => p.map((c) => (c.key === key ? { ...c, ...patchObj } : c)));
+  const removeCharge = (key) => setAdditionalCharges((p) => p.filter((c) => c.key !== key));
+
+  const saveLineToCatalog = async (line) => {
+    const catId = saveCatByLine[line.key] || categories[0]?._id;
+    if (!catId || !line.name.trim()) {
+      toast.warning('Enter an item name and choose a category first.');
+      return;
+    }
+    setSavingToCatalogKey(line.key);
+    try {
+      const cat = catById.get(String(catId));
+      const res = await api.createCatalogItem({
+        category: catId,
+        name: line.name.trim(),
+        size: line.size || '',
+        unit: line.unit || cat?.unit || 'nos',
+        price: Number(line.rate || 0),
+        taxPct: line.taxPct === '' || line.taxPct === undefined ? null : Number(line.taxPct),
+        coveragePerUnit: Number(line.coveragePerUnit) || 0,
+        active: true,
+      });
+      const created = res?.data;
+      if (created?._id) {
+        patch(line.key, { item: created._id, category: cat?.name || '' });
+        setCatalog((prev) => (prev ? { ...prev, items: [...prev.items, created] } : prev));
+        toast.success(`"${created.name}" saved to ${cat?.name || 'Catalog'}.`, 'Catalog Updated');
+      }
+    } catch (e) {
+      toast.error(e?.message || 'Could not save item to catalog.');
+    } finally {
+      setSavingToCatalogKey('');
+    }
+  };
+
+  const live = useMemo(
+    () => computeTotals(lines.map((l) => ({ ...l, area: l.useArea ? l.area : 0 })), discountType, discountValue, additionalCharges),
+    [lines, discountType, discountValue, additionalCharges]
+  );
   const view = readOnly ? quote : { ...live, lines: live.lines };
   const needsApproval = settings.requireApproval && live.discountPct > Number(settings.approvalThresholdPct || 0);
   const approval = quote?.approval?.status;
@@ -152,6 +202,9 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
       wastagePct: Number(l.wastagePct) || 0, coveragePerUnit: Number(l.coveragePerUnit) || 0, qty: Number(l.qty) || 0,
       rate: Number(l.rate || 0), discountPct: Number(l.discountPct) || 0, taxPct: Number(l.taxPct) || 0,
     })),
+    additionalCharges: additionalCharges
+      .filter((c) => c.label.trim() && Number(c.amount) > 0)
+      .map((c) => ({ label: c.label.trim(), amount: Number(c.amount) || 0 })),
     discountType, discountValue: Number(discountValue) || 0, validUntil, notes, terms,
   });
 
@@ -162,7 +215,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
     onSaved && onSaved(res.data);
     return res.data;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quote, lines, discountType, discountValue, validUntil, notes, terms, documentTitle, quotePhone, siteLocation, salesperson, customer]);
+  }, [quote, lines, additionalCharges, discountType, discountValue, validUntil, notes, terms, documentTitle, quotePhone, siteLocation, salesperson, customer]);
 
   const run = async (name, fn) => {
     setBusy(name); setError(null);
@@ -256,10 +309,49 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
     toast.success('Customer view & e-sign link copied to clipboard.', 'Link Copied');
   });
 
+  const onCreateRevision = () => run('revise', async () => {
+    const res = await api.reviseQuotation(quote._id);
+    toast.success(`Revision ${res.data.number} created.`, 'Revision Created');
+    onSaved && onSaved(res.data, { openQuote: res.data });
+  });
+
+  const onSubmitConfirmOrder = async () => {
+    const adv = Number(advanceInput || 0);
+    if (!Number.isFinite(adv) || adv < 0 || adv > (quote?.total || 0)) {
+      setOrderErr(`Enter an advance amount between 0 and ${inr(quote?.total || 0, sym)}.`);
+      return;
+    }
+    setConfirmingOrder(true);
+    setOrderErr('');
+    try {
+      const res = await api.confirmOrderFromQuotation(quote._id, {
+        advancePaid: adv,
+        paymentMode,
+        notes: orderNotes.trim(),
+      });
+      setQuote(res.data);
+      onSaved && onSaved(res.data);
+      setShowOrderModal(false);
+      toast.success(
+        `${res.data.number} converted to Order Confirmed${res.customerUpdated ? ' and customer record updated' : ''}.`,
+        'Order Confirmed'
+      );
+    } catch (e) {
+      setOrderErr(e?.message || 'Could not confirm order.');
+    } finally {
+      setConfirmingOrder(false);
+    }
+  };
+
   const whyNot = lines.length === 0 ? 'Add at least one product to the quotation.' : lines.some((l) => !l.name.trim()) ? 'Every line needs a name.' : lines.some((l) => l.rate !== '' && Number(l.rate) < 0) ? 'Price must be 0 or more.' : lines.some((l) => !(lineQty({ ...l, area: l.useArea ? l.area : 0 }) > 0)) ? 'Every line needs a quantity or an area above 0.' : '';
   const canSave = lines.length > 0 && lines.every((l) => l.name.trim() && Number(l.rate || 0) >= 0 && lineQty({ ...l, area: l.useArea ? l.area : 0 }) > 0);
   const isSigned = Boolean(quote?.signature?.signedAt);
-  const canESign = !isSigned && quote?.status !== 'declined' && approval !== 'pending' && approval !== 'rejected' && (readOnly || canSave);
+  const isOrderConfirmed = Boolean(quote?.orderConfirmation?.confirmedAt);
+  const canESign = !isSigned && !isOrderConfirmed && quote?.status !== 'declined' && approval !== 'pending' && approval !== 'rejected' && (readOnly || canSave);
+  const canConfirmOrder = readOnly && quote?.status === 'accepted' && !isOrderConfirmed;
+  const revDelta = quote?.previousTotal !== null && quote?.previousTotal !== undefined
+    ? Math.round((Number(quote?.total) || 0) - Number(quote.previousTotal))
+    : null;
 
   return createPortal(
     <div className="qb-backdrop" onClick={onClose} role="presentation">
@@ -366,6 +458,27 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
                             <label>Disc %<input type="number" min="0" max="100" value={l.discountPct} onChange={(e) => patch(l.key, { discountPct: e.target.value })} /></label>
                             <label>{settings.taxLabel || 'Tax'} %<input type="number" min="0" max="100" value={l.taxPct} onChange={(e) => patch(l.key, { taxPct: e.target.value })} /></label>
                           </div>
+                          {!l.item && isOwner && categories.length > 0 && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, paddingTop: 8, borderTop: '1px dashed #E2E8F0', flexWrap: 'wrap' }}>
+                              <select
+                                className="cs-select"
+                                style={{ height: 30, fontSize: 12, padding: '0 8px' }}
+                                value={saveCatByLine[l.key] || categories[0]?._id || ''}
+                                onChange={(e) => setSaveCatByLine((p) => ({ ...p, [l.key]: e.target.value }))}
+                              >
+                                {categories.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+                              </select>
+                              <button
+                                type="button"
+                                className="cs-secondary"
+                                style={{ height: 30, fontSize: 12, padding: '0 10px' }}
+                                disabled={!l.name.trim() || savingToCatalogKey === l.key}
+                                onClick={() => saveLineToCatalog(l)}
+                              >
+                                <BookmarkPlus size={13} /> {savingToCatalogKey === l.key ? 'Saving…' : 'Save to catalog'}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -391,8 +504,64 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
                 )}
                 {view.overallDiscount > 0 && <div className="qb-row"><span>Extra discount</span><b>−{inr(view.overallDiscount, sym)}</b></div>}
                 {view.taxTotal > 0 && <div className="qb-row"><span>{settings.taxLabel || 'Tax'}</span><b>{inr(view.taxTotal, sym)}</b></div>}
+                {readOnly && (quote.additionalCharges || []).filter((c) => c?.label && Number(c.amount) > 0).map((c, idx) => (
+                  <div key={idx} className="qb-row"><span>{c.label}</span><b>{inr(c.amount, sym)}</b></div>
+                ))}
+                {!readOnly && (
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed #E2E8F0', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748B' }}>Additional Charges</span>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                        {['Delivery', 'Unloading', 'Grouting'].map((preset) => (
+                          <button key={preset} type="button" onClick={() => addCharge(preset)} style={{ border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#334155', borderRadius: 6, padding: '2px 7px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                            + {preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {additionalCharges.map((ch) => (
+                      <div key={ch.key} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <input
+                          value={ch.label}
+                          maxLength={80}
+                          placeholder="Charge label"
+                          onChange={(e) => patchCharge(ch.key, { label: e.target.value })}
+                          style={{ flex: 1, minWidth: 0, height: 32, padding: '0 8px', border: '1.5px solid #E2E8F0', borderRadius: 8, fontSize: 12.5 }}
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          value={ch.amount}
+                          placeholder={sym}
+                          onChange={(e) => patchCharge(ch.key, { amount: e.target.value })}
+                          style={{ width: 82, height: 32, padding: '0 8px', border: '1.5px solid #E2E8F0', borderRadius: 8, fontSize: 12.5, textAlign: 'right' }}
+                        />
+                        <button type="button" className="qb-del" onClick={() => removeCharge(ch.key)} aria-label="Remove charge" style={{ width: 26, height: 26 }}>
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="qb-total"><span>Total</span><b>{inr(view.total, sym)}</b></div>
                 {view.discountTotal > 0 && <p className="qb-save-note">Customer saves {inr(view.discountTotal, sym)} ({view.discountPct}%)</p>}
+                {revDelta !== null && revDelta !== 0 && (
+                  <p className="qb-save-note" style={{ color: revDelta > 0 ? '#B45309' : '#047857' }}>
+                    {revDelta > 0 ? `+${inr(revDelta, sym)}` : `−${inr(Math.abs(revDelta), sym)}`} vs previous revision ({inr(quote.previousTotal, sym)})
+                  </p>
+                )}
+                {isOrderConfirmed && (
+                  <div style={{ marginTop: 10, padding: '9px 11px', borderRadius: 10, background: '#ECFDF5', border: '1px solid #A7F3D0', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#047857', fontWeight: 700 }}>
+                      <span>Advance Paid {quote.orderConfirmation.paymentMode ? `(${quote.orderConfirmation.paymentMode})` : ''}</span>
+                      <span>{inr(quote.orderConfirmation.advancePaid, sym)}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#B45309', fontWeight: 700 }}>
+                      <span>Balance Due</span>
+                      <span>{inr(quote.orderConfirmation.balanceDue, sym)}</span>
+                    </div>
+                  </div>
+                )}
               </section>
 
               {(needsApproval || (approval && approval !== 'not_required')) && (
@@ -478,8 +647,31 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
                 <button type="button" className="qb-btn qb-btn-no" disabled={Boolean(busy)} onClick={() => onStatus('declined')}><XCircle size={15} /> Declined</button>
               </>
             )}
-            {readOnly && (
+            {readOnly && !isOrderConfirmed && (
+              <>
+                <button type="button" className="qb-btn" disabled={Boolean(busy)} onClick={onCreateRevision} title="Create next revision (R1, R2...) linked to this quotation">
+                  <GitBranch size={15} /> {busy === 'revise' ? 'Creating…' : 'Create Revision'}
+                </button>
+                <button type="button" className="qb-btn" onClick={() => onSaved && onSaved(null, { duplicate: quote })}><Copy size={15} /> Duplicate</button>
+              </>
+            )}
+            {readOnly && isOrderConfirmed && (
               <button type="button" className="qb-btn" onClick={() => onSaved && onSaved(null, { duplicate: quote })}><Copy size={15} /> Duplicate</button>
+            )}
+            {canConfirmOrder && (
+              <button
+                type="button"
+                className="qb-btn qb-btn-ok"
+                disabled={Boolean(busy)}
+                onClick={() => {
+                  setAdvanceInput('');
+                  setOrderNotes('');
+                  setOrderErr('');
+                  setShowOrderModal(true);
+                }}
+              >
+                <IndianRupee size={15} /> Confirm Order
+              </button>
             )}
           </div>
           <div className="qb-foot-right">
@@ -534,6 +726,52 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
               <button type="button" className="cs-secondary" onClick={() => setShowSignModal(false)} disabled={signing}>Cancel</button>
               <button type="button" className="cs-primary" style={{ background: '#059669' }} onClick={submitSignature} disabled={signing}>
                 <PenTool size={14} /> {signing ? 'Signing…' : 'Accept & Sign Quotation'}
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
+      {showOrderModal && (
+        <div className="cs-modal-backdrop" style={{ zIndex: 100026 }} onClick={() => !confirmingOrder && setShowOrderModal(false)} role="presentation">
+          <div className="cs-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <header>
+              <h3>Confirm Order &amp; Advance</h3>
+              <button type="button" className="qb-x" onClick={() => !confirmingOrder && setShowOrderModal(false)} aria-label="Close"><X size={18} /></button>
+            </header>
+            <div className="cs-body">
+              <div className="cs-note">
+                Converts <b>{quote?.number}</b> into <b>Order Confirmed</b> for <b>{customerName}</b> ({inr(quote?.total || 0, sym)}) and updates the customer record &amp; referrer commission.
+              </div>
+              <div className="cs-form">
+                <label className="cs-field">
+                  Advance Paid ({sym})
+                  <input type="number" min="0" max={quote?.total || 0} value={advanceInput} onChange={(e) => setAdvanceInput(e.target.value)} placeholder="0" />
+                </label>
+                <label className="cs-field">
+                  Payment Mode
+                  <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)}>
+                    <option value="UPI">UPI</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Card</option>
+                    <option value="Cheque">Cheque</option>
+                  </select>
+                </label>
+                <label className="cs-field wide">
+                  Payment / Dispatch Notes (optional)
+                  <input value={orderNotes} maxLength={300} onChange={(e) => setOrderNotes(e.target.value)} placeholder="e.g. Phase 1 floor tiles delivery next Tuesday" />
+                </label>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 10, background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: 13.5, fontWeight: 700 }}>
+                <span>Balance Due After Advance</span>
+                <span style={{ color: '#B45309' }}>{inr(Math.max(0, Math.round((quote?.total || 0) - (Number(advanceInput) || 0))), sym)}</span>
+              </div>
+              {orderErr && <p className="cs-err" style={{ margin: 0 }}>{orderErr}</p>}
+            </div>
+            <footer>
+              <button type="button" className="cs-secondary" onClick={() => setShowOrderModal(false)} disabled={confirmingOrder}>Cancel</button>
+              <button type="button" className="cs-primary" style={{ background: '#059669' }} onClick={onSubmitConfirmOrder} disabled={confirmingOrder}>
+                <CheckCircle2 size={14} /> {confirmingOrder ? 'Confirming…' : 'Confirm Order'}
               </button>
             </footer>
           </div>

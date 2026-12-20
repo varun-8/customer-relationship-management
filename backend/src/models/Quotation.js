@@ -30,6 +30,18 @@ const quotationSchema = new mongoose.Schema(
     salesperson: { type: String, trim: true, default: '' },
     lines: { type: [lineSchema], default: [] },
 
+    additionalCharges: {
+      type: [
+        {
+          _id: false,
+          label: { type: String, trim: true, default: '' },
+          amount: { type: Number, default: 0 },
+        },
+      ],
+      default: [],
+    },
+    chargesTotal: { type: Number, default: 0 },
+
     discountType: { type: String, enum: ['percent', 'amount'], default: 'percent' },
     discountValue: { type: Number, default: 0 },
 
@@ -40,6 +52,23 @@ const quotationSchema = new mongoose.Schema(
     discountPct: { type: Number, default: 0 }, // effective share of the subtotal
     taxTotal: { type: Number, default: 0 },
     total: { type: Number, default: 0 },
+
+    // Revision thread tracking (QT-00012 -> QT-00012-R1 -> -R2)
+    baseNumber: { type: String, trim: true, default: '', index: true },
+    revision: { type: Number, default: 0 },
+    parentQuotationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Quotation' },
+    previousTotal: { type: Number, default: null },
+    supersededBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Quotation' },
+    supersededByNumber: { type: String, trim: true, default: '' },
+
+    orderConfirmation: {
+      confirmedAt: { type: Date },
+      confirmedBy: { type: String, trim: true, default: '' },
+      advancePaid: { type: Number, default: 0 },
+      balanceDue: { type: Number, default: 0 },
+      paymentMode: { type: String, trim: true, default: '' },
+      notes: { type: String, trim: true, default: '' },
+    },
 
     status: { type: String, enum: ['draft', 'sent', 'accepted', 'declined'], default: 'draft', index: true },
     approval: {

@@ -21,6 +21,8 @@ router.delete('/:id', q.deleteQuotation);
 router.post('/:id/approval', requireOwnerOrAdmin, q.decideApproval);
 router.post('/:id/status', q.setStatus);
 router.post('/:id/sign', q.signQuotation);
+router.post('/:id/revise', q.reviseQuotation);
+router.post('/:id/confirm-order', q.confirmOrderFromQuotation);
 router.get('/:id/print-link', q.getPrintLink);
 
 module.exports = router;

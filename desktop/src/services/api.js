@@ -270,6 +270,8 @@ export const api = {
   async decideQuotationApproval(id, decision, note = '') { return request(`/quotations/${id}/approval`, { method: 'POST', body: JSON.stringify({ decision, note }) }); },
   async setQuotationStatus(id, status) { return request(`/quotations/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }); },
   async signQuotation(id, body) { return request(`/quotations/${id}/sign`, { method: 'POST', body: JSON.stringify(body) }); },
+  async reviseQuotation(id) { return request(`/quotations/${id}/revise`, { method: 'POST' }); },
+  async confirmOrderFromQuotation(id, body) { return request(`/quotations/${id}/confirm-order`, { method: 'POST', body: JSON.stringify(body) }); },
   async getQuotationPrintLink(id) { return request(`/quotations/${id}/print-link`); },
 
   async getWhatsAppTemplates() {

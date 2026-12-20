@@ -242,6 +242,18 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   if ((q.taxTotal || 0) > 0 || tpl.showTaxCol === 'always') {
     totalRows.push([settings.taxLabel || 'Tax', money(q.taxTotal, sym)]);
   }
+  (q.additionalCharges || []).forEach((ch) => {
+    if (ch?.label && Number(ch.amount) > 0) {
+      totalRows.push([String(ch.label).slice(0, 26), money(ch.amount, sym)]);
+    }
+  });
+  const hasOrderConf = Boolean(q.orderConfirmation?.confirmedAt);
+  const advanceRows = hasOrderConf
+    ? [
+        ['Advance Paid', money(q.orderConfirmation.advancePaid, sym)],
+        ['Balance Due', money(q.orderConfirmation.balanceDue, sym)],
+      ]
+    : [];
 
   const leftInfoW = (W - 2 * M) * 0.54;
   const totW = (W - 2 * M) * 0.42;
@@ -263,7 +275,7 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   const leftH = (wordsLines.length ? 8 + wordsLines.length * 4 + 3 : 0)
     + (tpl.showSavingsBadge && Number(q.discountTotal) > 0 ? 8 : 0)
     + (paymentEntries.length ? 8 + paymentEntries.length * 4 : 0);
-  const totH = 10 + totalRows.length * 5.6 + 10;
+  const totH = 10 + totalRows.length * 5.6 + 10 + (advanceRows.length ? advanceRows.length * 5.4 + 3 : 0);
   const summaryH = Math.max(leftH, totH);
 
   if (y + summaryH > bottomLimit) {
@@ -307,6 +319,16 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(15, 23, 42);
   doc.text('Grand Total', totX + 4, ty + 4.8);
   doc.setTextColor(...color).text(money(q.total, sym), totX + totW - 4, ty + 4.8, { align: 'right' });
+  if (advanceRows.length) {
+    let ay = ty + 10.2;
+    doc.setFont('helvetica', 'bold').setFontSize(8.8);
+    advanceRows.forEach(([k, v], idx) => {
+      doc.setTextColor(idx === 0 ? 4 : 180, idx === 0 ? 120 : 83, idx === 0 ? 87 : 9);
+      doc.text(k, totX + 4, ay);
+      doc.text(v, totX + totW - 4, ay, { align: 'right' });
+      ay += 5.2;
+    });
+  }
 
   y += summaryH + 6;
 

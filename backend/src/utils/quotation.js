@@ -263,7 +263,7 @@ const qtyForArea = (area, wastagePct, coveragePerUnit) => {
  * The one place the money is worked out. The apps show the same numbers, but the server's answer is the one stored.
  * Returns { lines, totals } or { error }.
  */
-const computeQuotation = (rawLines, { discountType = 'percent', discountValue = 0 } = {}) => {
+const computeQuotation = (rawLines, { discountType = 'percent', discountValue = 0, additionalCharges = [] } = {}) => {
   if (!Array.isArray(rawLines) || rawLines.length === 0) return { error: 'Add at least one item to the quotation.' };
   if (rawLines.length > 200) return { error: 'A quotation can have up to 200 items.' };
 
@@ -321,10 +321,27 @@ const computeQuotation = (rawLines, { discountType = 'percent', discountValue = 
   // tax is charged on what the customer actually pays for
   const taxTotal = netSum > 0 ? taxSum * ((netSum - overall) / netSum) : 0;
   const discountTotal = lineDiscountTotal + overall;
-  const total = netSum - overall + taxTotal;
+
+  const charges = [];
+  let chargesTotal = 0;
+  if (Array.isArray(additionalCharges)) {
+    for (let i = 0; i < Math.min(additionalCharges.length, 30); i += 1) {
+      const ch = additionalCharges[i] || {};
+      const label = typeof ch.label === 'string' ? ch.label.trim().slice(0, 80) : '';
+      const amount = num(ch.amount, 0);
+      if (!label && amount === 0) continue;
+      if (!label) return { error: `Charge ${i + 1}: enter a description.` };
+      if (!Number.isFinite(amount) || amount < 0 || amount > 1e9) return { error: `Charge ${i + 1}: enter a valid amount.` };
+      charges.push({ label, amount: round2(amount) });
+      chargesTotal += amount;
+    }
+  }
+
+  const total = netSum - overall + taxTotal + chargesTotal;
 
   return {
     lines,
+    additionalCharges: charges,
     totals: {
       subtotal: round2(subtotal),
       lineDiscountTotal: round2(lineDiscountTotal),
@@ -332,6 +349,7 @@ const computeQuotation = (rawLines, { discountType = 'percent', discountValue = 
       discountTotal: round2(discountTotal),
       discountPct: subtotal > 0 ? round2((discountTotal / subtotal) * 100) : 0,
       taxTotal: round2(taxTotal),
+      chargesTotal: round2(chargesTotal),
       total: Math.round(total), // whole rupees on the quote
     },
   };

@@ -4,6 +4,7 @@ const Customer = require('../models/Customer');
 const SystemSetting = require('../models/SystemSetting');
 const Branding = require('../models/Branding');
 const { generateNextId } = require('../utils/idGenerator');
+const { syncCustomerCommission } = require('../utils/commissionSync');
 const { getJwtSecret } = require('../utils/secrets');
 const { toDateString } = require('../utils/date');
 const { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, sanitizeTemplate, safeSignatureDataUrl, computeQuotation } = require('../utils/quotation');
@@ -84,13 +85,23 @@ exports.updateQuotationSettings = async (req, res) => {
 // ---------- list / read ----------
 exports.listQuotations = async (req, res) => {
   try {
-    const { status, approval, customerRef, customerId, search } = req.query;
+    const { status, approval, customerRef, customerId, search, salesperson, month } = req.query;
     const query = {};
     if (!isPrivileged(req.user)) query['createdBy.userId'] = req.user._id;
     if (typeof status === 'string' && ['draft', 'sent', 'accepted', 'declined'].includes(status)) query.status = status;
     if (typeof approval === 'string' && ['pending', 'approved', 'rejected', 'not_required'].includes(approval)) query['approval.status'] = approval;
     if (typeof customerRef === 'string' && /^[0-9a-fA-F]{24}$/.test(customerRef)) query.customerRef = customerRef;
     if (typeof customerId === 'string' && customerId.trim()) query.customerId = customerId.trim().slice(0, 40);
+    if (typeof salesperson === 'string' && salesperson.trim() && salesperson !== 'all') {
+      const rx = new RegExp(`^${salesperson.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 60)}$`, 'i');
+      query.salesperson = rx;
+    }
+    if (typeof month === 'string' && /^\d{4}-\d{2}$/.test(month)) {
+      const [y, m] = month.split('-').map(Number);
+      const start = new Date(y, m - 1, 1);
+      const end = new Date(y, m, 1);
+      query.createdAt = { $gte: start, $lt: end };
+    }
     if (typeof search === 'string' && search.trim()) {
       const rx = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').slice(0, 60), 'i');
       query.$or = [{ customerName: rx }, { number: rx }, { phone: rx }];
@@ -124,7 +135,11 @@ exports.createQuotation = async (req, res) => {
   try {
     const body = req.body || {};
     const settings = await getSettings();
-    const calc = computeQuotation(body.lines, { discountType: body.discountType === 'amount' ? 'amount' : 'percent', discountValue: body.discountValue });
+    const calc = computeQuotation(body.lines, {
+      discountType: body.discountType === 'amount' ? 'amount' : 'percent',
+      discountValue: body.discountValue,
+      additionalCharges: body.additionalCharges,
+    });
     if (calc.error) return fail(res, calc.error);
 
     const customer = await resolveCustomer(body);
@@ -139,6 +154,8 @@ exports.createQuotation = async (req, res) => {
 
     const doc = new Quotation({
       number,
+      baseNumber: number,
+      revision: 0,
       customerRef: customer?._id,
       customerId: customer?.customerId || clean(body.customerId, 40),
       customerName,
@@ -146,6 +163,7 @@ exports.createQuotation = async (req, res) => {
       siteLocation: clean(body.siteLocation !== undefined ? body.siteLocation : d.location, 160),
       salesperson: clean(body.salesperson !== undefined ? body.salesperson : d.salesperson, 80) || req.user.name || '',
       lines: calc.lines,
+      additionalCharges: calc.additionalCharges,
       discountType: body.discountType === 'amount' ? 'amount' : 'percent',
       discountValue: Math.max(Number(body.discountValue) || 0, 0),
       ...calc.totals,
@@ -173,12 +191,14 @@ exports.updateQuotation = async (req, res) => {
     const calc = computeQuotation(body.lines ?? q.lines.map((l) => l.toObject()), {
       discountType: (body.discountType ?? q.discountType) === 'amount' ? 'amount' : 'percent',
       discountValue: body.discountValue ?? q.discountValue,
+      additionalCharges: body.additionalCharges ?? (q.additionalCharges || []).map((c) => (c.toObject ? c.toObject() : c)),
     });
     if (calc.error) return fail(res, calc.error);
 
     // the approval is judged against the discount as it was BEFORE this edit
     const before = { approval: q.approval, discountPct: q.discountPct };
     q.lines = calc.lines;
+    q.additionalCharges = calc.additionalCharges;
     q.discountType = (body.discountType ?? q.discountType) === 'amount' ? 'amount' : 'percent';
     q.discountValue = Math.max(Number(body.discountValue ?? q.discountValue) || 0, 0);
     Object.assign(q, calc.totals);
@@ -297,6 +317,124 @@ const applyCustomerSignature = async (q, body, via) => {
   await q.save();
   await syncCustomer(q);
   return { quotation: q };
+};
+
+// ---------- revisions (QT-00012 -> QT-00012-R1) ----------
+exports.reviseQuotation = async (req, res) => {
+  try {
+    const src = await Quotation.findById(req.params.id);
+    if (!src || !canSee(req.user, src)) return fail(res, 'Quotation not found', 404);
+    if (src.orderConfirmation?.confirmedAt) return fail(res, 'This quotation is already converted into a confirmed order.', 409);
+
+    const settings = await getSettings();
+    const baseNumber = src.baseNumber || String(src.number || '').replace(/-R\d+$/i, '');
+    const latestRev = await Quotation.findOne({ $or: [{ baseNumber }, { number: baseNumber }] })
+      .sort({ revision: -1 })
+      .select('revision')
+      .lean();
+    const nextRevision = (Number(latestRev?.revision) || 0) + 1;
+    const revNumber = `${baseNumber}-R${nextRevision}`;
+
+    const revDoc = new Quotation({
+      number: revNumber,
+      baseNumber,
+      revision: nextRevision,
+      parentQuotationId: src._id,
+      previousTotal: Number(src.total) || 0,
+      customerRef: src.customerRef,
+      customerId: src.customerId,
+      customerName: src.customerName,
+      phone: src.phone,
+      siteLocation: src.siteLocation,
+      salesperson: src.salesperson || req.user.name || '',
+      lines: (src.lines || []).map((l) => (l.toObject ? l.toObject() : l)),
+      additionalCharges: (src.additionalCharges || []).map((c) => (c.toObject ? c.toObject() : c)),
+      chargesTotal: src.chargesTotal || 0,
+      discountType: src.discountType,
+      discountValue: src.discountValue,
+      subtotal: src.subtotal,
+      lineDiscountTotal: src.lineDiscountTotal,
+      overallDiscount: src.overallDiscount,
+      discountTotal: src.discountTotal,
+      discountPct: src.discountPct,
+      taxTotal: src.taxTotal,
+      total: src.total,
+      status: 'draft',
+      validUntil: addDays(settings.validityDays),
+      notes: src.notes,
+      terms: src.terms,
+      documentTitle: src.documentTitle,
+      createdBy: { userId: req.user._id, name: req.user.name || 'Staff', role: req.user.role || 'employee' },
+    });
+    revDoc.approval = approvalFor(settings, { discountPct: revDoc.discountPct }, req.user, null);
+    await revDoc.save();
+
+    src.supersededBy = revDoc._id;
+    src.supersededByNumber = revNumber;
+    await src.save();
+
+    res.status(201).json({ success: true, data: revDoc });
+  } catch (e) {
+    serverFail(res, e);
+  }
+};
+
+// ---------- convert accepted quote to Order Confirmed + advance/balance ----------
+exports.confirmOrderFromQuotation = async (req, res) => {
+  try {
+    const q = await Quotation.findById(req.params.id);
+    if (!q || !canSee(req.user, q)) return fail(res, 'Quotation not found', 404);
+    if (q.status !== 'accepted') return fail(res, 'Mark the quotation as accepted or e-sign it before converting to an order.', 409);
+    if (q.orderConfirmation?.confirmedAt) return fail(res, 'This quotation is already converted to an order.', 409);
+
+    const advancePaid = Math.max(0, Number(req.body?.advancePaid) || 0);
+    if (!Number.isFinite(advancePaid) || advancePaid > q.total) {
+      return fail(res, 'Advance paid must be between 0 and the quotation total.');
+    }
+    const paymentMode = clean(req.body?.paymentMode, 40);
+    const notes = clean(req.body?.notes, 300);
+    const balanceDue = Math.max(0, Math.round(q.total - advancePaid));
+
+    q.orderConfirmation = {
+      confirmedAt: new Date(),
+      confirmedBy: req.user.name || 'Staff',
+      advancePaid: Math.round(advancePaid),
+      balanceDue,
+      paymentMode,
+      notes,
+    };
+    await q.save();
+
+    let customerUpdated = false;
+    if (q.customerRef || q.customerId) {
+      try {
+        const c = q.customerRef
+          ? await Customer.findById(q.customerRef)
+          : await Customer.findOne({ customerId: q.customerId });
+        if (c) {
+          const d = asData(c);
+          d.status = 'Order Confirmed';
+          c.status = 'Order Confirmed';
+          d.orderValue = q.total;
+          d.quotationValue = q.total;
+          d.quotationNumber = q.number;
+          d.advancePaid = Math.round(advancePaid);
+          d.balanceDue = balanceDue;
+          c.data = d;
+          c.markModified('data');
+          await c.save();
+          await syncCustomerCommission(c, d, req.user);
+          customerUpdated = true;
+        }
+      } catch (err) {
+        console.warn('Could not sync order confirmation to customer:', err.message);
+      }
+    }
+
+    res.json({ success: true, data: q, customerUpdated });
+  } catch (e) {
+    serverFail(res, e);
+  }
 };
 
 // ---------- e-signature (authenticated desktop / mobile) ----------

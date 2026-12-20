@@ -272,7 +272,12 @@ tbody tr:nth-child(even){background:#FAFBFC}
         ${Number(q.overallDiscount) > 0 ? `<div><span>Extra Discount</span><span>-${inr(q.overallDiscount, sym)}</span></div>` : ''}
         ${Number(q.lineDiscountTotal) === 0 && Number(q.overallDiscount) === 0 && Number(q.discountTotal) > 0 ? `<div><span>Discount</span><span>-${inr(q.discountTotal, sym)}</span></div>` : ''}
         ${showTaxRow ? `<div><span>${esc(s.taxLabel || 'Tax')}</span><span>${inr(q.taxTotal, sym)}</span></div>` : ''}
+        ${(q.additionalCharges || []).filter((ch) => ch?.label && Number(ch.amount) > 0).map((ch) => `<div><span>${esc(ch.label)}</span><span>${inr(ch.amount, sym)}</span></div>`).join('')}
         <div class="g"><span>Grand Total</span><span>${inr(q.total, sym)}</span></div>
+        ${q.orderConfirmation?.confirmedAt ? `
+          <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #CBD5E1;color:#047857;font-weight:700"><span>Advance Paid${q.orderConfirmation.paymentMode ? ` (${esc(q.orderConfirmation.paymentMode)})` : ''}</span><span>${inr(q.orderConfirmation.advancePaid, sym)}</span></div>
+          <div style="color:#B45309;font-weight:700"><span>Balance Due</span><span>${inr(q.orderConfirmation.balanceDue, sym)}</span></div>
+        ` : ''}
       </div>
     </div>
 
