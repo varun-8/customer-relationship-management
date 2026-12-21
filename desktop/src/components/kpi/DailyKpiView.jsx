@@ -33,6 +33,7 @@ import { useToast } from '../../context/ToastContext';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import { useLiveEvents } from '../../hooks/useLiveEvents';
 import { exportToCSV } from '../../utils/reportPdfGenerator';
+import { isLostStatus } from '../../utils/status';
 import './kpi.css';
 
 export const DailyKpiView = () => {
@@ -179,11 +180,9 @@ export const DailyKpiView = () => {
       .reduce((sum, c) => sum + (Number(c.orderValue) || Number(c.quotationValue) || 0), 0);
   }, [dayCustomers]);
 
-  const LOST_STATUSES = new Set(['Lost', 'Lost Sale', 'Sale Lost']);
-
   const totalDayQuotes = useMemo(() => {
     return dayCustomers
-      .filter((c) => c.status !== 'Order Confirmed' && !LOST_STATUSES.has(c.status))
+      .filter((c) => c.status !== 'Order Confirmed' && !isLostStatus(c.status))
       .reduce((sum, c) => sum + (Number(c.quotationValue) || Number(c.orderValue) || 0), 0);
   }, [dayCustomers]);
 

@@ -14,7 +14,6 @@ import { SignaturePad } from '../common/SignaturePad';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { copyText } from '../../utils/clipboard';
 import { computeTotals, lineQty, inr, dmy, quotationMessage, whatsappLink } from './quoteMath';
-import { downloadQuotationPdf, printQuotationPdf } from './quotationPdf';
 import './quotations.css';
 
 const asData = (c) => (c?.data instanceof Map ? Object.fromEntries(c.data) : (c?.data || {}));
@@ -318,11 +317,13 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   });
   const onPdf = () => run('pdf', async () => {
     const q = readOnly ? quote : await save();
+    const { downloadQuotationPdf } = await import('./quotationPdf');
     await downloadQuotationPdf(q, branding, settings);
     toast.success(`${q.number} was downloaded as a PDF.`, 'Quotation');
   });
   const onPrint = () => run('print', async () => {
     const q = readOnly ? quote : await save();
+    const { printQuotationPdf } = await import('./quotationPdf');
     await printQuotationPdf(q, branding, settings);
   });
   const onWhatsApp = () => run('wa', async () => {
@@ -333,6 +334,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
       q = (await api.setQuotationStatus(q._id, 'sent')).data;
       setQuote(q); onSaved && onSaved(q);
     }
+    const { downloadQuotationPdf } = await import('./quotationPdf');
     await downloadQuotationPdf(q, branding, settings);
     const text = quotationMessage(q, { appName: branding.appName, phone: branding.phone, sym });
     const win = window.open(whatsappLink(customerPhone, text), '_blank', 'noopener');

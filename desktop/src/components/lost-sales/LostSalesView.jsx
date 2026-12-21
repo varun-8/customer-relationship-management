@@ -34,6 +34,7 @@ import { LostSaleDetailModal } from './LostSaleDetailModal';
 import { WinBackModal } from './WinBackModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
 
 // Format date nicely (e.g. 12 Sep 2026)
 const formatDateLabel = (dateStr) => {
@@ -131,6 +132,12 @@ export const LostSalesView = ({ onNavigateTab }) => {
 
   useEffect(() => {
     fetchData();
+  }, [selectedMonth, productFilter, staffFilter]);
+  useLiveEvents(['lost-sales', 'customers'], () => fetchData());
+  useEffect(() => {
+    const onRefresh = () => fetchData();
+    window.addEventListener('vasantham_manual_refresh', onRefresh);
+    return () => window.removeEventListener('vasantham_manual_refresh', onRefresh);
   }, [selectedMonth, productFilter, staffFilter]);
 
   const handleSearchSubmit = (e) => {

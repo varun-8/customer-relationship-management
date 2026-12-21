@@ -27,6 +27,7 @@ import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useToneDown } from '../../context/ToneDownContext';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
 import { AiLostSalesReportModal } from '../lost-sales/AiLostSalesReportModal';
 
 
@@ -353,6 +354,11 @@ export const ReportsView = () => {
 
   useEffect(() => {
     fetchReportData();
+  }, [fetchReportData]);
+  useLiveEvents(['customers', 'quotations', 'referrers', 'followups', 'lost-sales'], fetchReportData);
+  useEffect(() => {
+    window.addEventListener('vasantham_manual_refresh', fetchReportData);
+    return () => window.removeEventListener('vasantham_manual_refresh', fetchReportData);
   }, [fetchReportData]);
 
   // Client-side Filtered Records

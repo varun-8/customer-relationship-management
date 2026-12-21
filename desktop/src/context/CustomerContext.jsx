@@ -3,6 +3,7 @@ import { api } from '../services/api';
 import { useToast } from './ToastContext';
 import { useAuth } from './AuthContext';
 import { useVisiblePolling } from '../hooks/useVisiblePolling';
+import { useLiveEvents } from '../hooks/useLiveEvents';
 
 const CustomerContext = createContext(null);
 
@@ -153,10 +154,17 @@ export const CustomerProvider = ({ children }) => {
     return () => clearTimeout(retryTimeoutRef.current);
   }, [userId, fetchCustomers]);
 
-  // Real-time automatic synchronization: poll every 5 seconds so mobile phone additions/updates and follow-up counts appear instantly on desktop
+  // Instant SSE updates + 45s safety-net poll when visible
+  useLiveEvents(
+    ['customers', 'followups'],
+    () => {
+      if (userId) Promise.allSettled([fetchCustomers(true, true), fetchFollowupCounts()]);
+    },
+    { enabled: Boolean(userId) }
+  );
   useVisiblePolling(
     () => (userId ? Promise.allSettled([fetchCustomers(true, true), fetchFollowupCounts()]) : null),
-    20000,
+    45000,
     [userId, fetchCustomers, fetchFollowupCounts]
   );
 

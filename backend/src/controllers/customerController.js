@@ -7,6 +7,7 @@ const { containsRegex } = require('../utils/text');
 const { staffNameRegex } = require('../utils/staff');
 const { toDateString } = require('../utils/date');
 const { cleanData } = require('../utils/input');
+const { LOST_STATUS_VALUES, isLostStatus, normalizeStatus } = require('../utils/status');
 
 // @desc Get all customers with dynamic search, filter, sort & pagination
 // @route GET /api/customers
@@ -53,10 +54,10 @@ const getCustomers = async (req, res) => {
       query['data.customerType'] = customerType;
     }
 
-    // Status filter if provided (treat legacy 'Lost Sale' uniformly with 'Lost')
+    // Status filter if provided (treat legacy 'Lost Sale' / 'Sale Lost' uniformly with 'Lost')
     if (status && status !== 'all' && status !== 'undefined') {
-      if (status === 'Lost' || status === 'Lost Sale') {
-        query['data.status'] = { $in: ['Lost', 'Lost Sale', 'Sale Lost'] };
+      if (isLostStatus(status)) {
+        query['data.status'] = { $in: LOST_STATUS_VALUES };
       } else {
         query['data.status'] = status;
       }
@@ -262,11 +263,8 @@ const createCustomer = async (req, res) => {
     const formVersion = req.activeFormVersion || 1;
 
     const rawCreateStatus = customerData.status || req.body.status || 'New Lead';
-    const normalizedCreateStatus =
-      rawCreateStatus === 'Lost Sale' || rawCreateStatus === 'Sale Lost'
-        ? 'Lost'
-        : rawCreateStatus;
-    if (customerData.status === 'Lost Sale' || customerData.status === 'Sale Lost') {
+    const normalizedCreateStatus = normalizeStatus(rawCreateStatus);
+    if (isLostStatus(customerData.status)) {
       customerData.status = 'Lost';
     }
 
@@ -330,7 +328,7 @@ const updateCustomer = async (req, res) => {
 
     // Merge existing data with new updated fields
     const mergedData = { ...existingData, ...customerData };
-    if (mergedData.status === 'Lost Sale' || mergedData.status === 'Sale Lost') {
+    if (isLostStatus(mergedData.status)) {
       mergedData.status = 'Lost';
     }
 
@@ -358,10 +356,7 @@ const updateCustomer = async (req, res) => {
 
     if (req.body.notes !== undefined) customer.notes = req.body.notes;
     if (req.body.status) {
-      customer.status =
-        req.body.status === 'Lost Sale' || req.body.status === 'Sale Lost'
-          ? 'Lost'
-          : req.body.status;
+      customer.status = normalizeStatus(req.body.status);
     } else if (mergedData.status) {
       customer.status = mergedData.status;
     }

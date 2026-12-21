@@ -5,6 +5,7 @@ import { Plus, FileText, Download, Printer, LayoutTemplate, Search, Trash2, Copy
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { LostSaleModal } from '../lost-sales/LostSaleModal';
 import { notifyError } from './quoteErrors';
@@ -146,6 +147,11 @@ export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => 
     } catch (e) { setError(e); } finally { setLoading(false); }
   }, [customer?._id]);
   useEffect(() => { load(); }, [load]);
+  useLiveEvents(['quotations'], load);
+  useEffect(() => {
+    window.addEventListener('vasantham_manual_refresh', load);
+    return () => window.removeEventListener('vasantham_manual_refresh', load);
+  }, [load]);
 
   const pending = rows.filter((r) => r.approval?.status === 'pending').length;
   const expiringCount = rows.filter((r) => ['expired', 'expiring'].includes(validityState(r.validUntil, r.status))).length;

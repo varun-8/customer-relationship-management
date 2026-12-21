@@ -23,6 +23,7 @@ import { EmployeeFormModal } from './EmployeeFormModal';
 import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
 import { copyText } from '../../utils/clipboard';
 
 export const EmployeeManagementView = () => {
@@ -70,6 +71,12 @@ export const EmployeeManagementView = () => {
 
   useEffect(() => {
     fetchUsers();
+  }, []);
+  useLiveEvents(['users', 'customers', 'quotations'], () => fetchUsers());
+  useEffect(() => {
+    const onRefresh = () => fetchUsers();
+    window.addEventListener('vasantham_manual_refresh', onRefresh);
+    return () => window.removeEventListener('vasantham_manual_refresh', onRefresh);
   }, []);
 
   const handleToggleStatus = async (user) => {

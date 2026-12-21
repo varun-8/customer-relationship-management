@@ -25,6 +25,7 @@ import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { useToneDown } from '../../context/ToneDownContext';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { useVisiblePolling } from '../../hooks/useVisiblePolling';
+import { useLiveEvents } from '../../hooks/useLiveEvents';
 import './dashboardResponsive.css';
 import './dashboardModern.css';
 import { Delta } from './dashCharts';
@@ -179,8 +180,14 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
     fetchDashboardData();
   }, [selectedMonth, fetchDashboardData]);
 
-  // Quiet refresh once a minute while the window is visible and focused
+  // Live SSE updates + quiet refresh once a minute while visible + header manual refresh
+  useLiveEvents(['customers', 'quotations', 'referrers', 'kpi', 'lost-sales', 'dashboard'], () => fetchDashboardData(true));
   useVisiblePolling(() => fetchDashboardData(true), 60000, [fetchDashboardData]);
+  useEffect(() => {
+    const onRefresh = () => fetchDashboardData(true);
+    window.addEventListener('vasantham_manual_refresh', onRefresh);
+    return () => window.removeEventListener('vasantham_manual_refresh', onRefresh);
+  }, [fetchDashboardData]);
 
   // Keep the "Updated … ago" label current
   useEffect(() => {

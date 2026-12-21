@@ -190,18 +190,54 @@ export const buildQuotationPdf = (q, branding = {}, settings = {}) => {
   if (showTaxCol) headRow.push(settings.taxLabel || 'Tax');
   headRow.push('Amount');
 
-  const bodyRows = (q.lines || []).map((l, i) => {
+  const buildPdfRow = (l, idx) => {
     const descParts = [`${l.name}${tpl.showItemSize && l.size ? ` (${l.size})` : ''}`];
     if (tpl.showItemCategory && l.category) descParts.push(l.category);
     if (tpl.showAreaDetails && Number(l.area) > 0) descParts.push(`${l.area} sq.ft + ${l.wastagePct || 0}% wastage`);
     if (tpl.showCoverageInfo && Number(l.coveragePerUnit) > 0) descParts.push(`Coverage: ${l.coveragePerUnit} sq.ft/${l.unit || 'unit'}`);
 
-    const row = [i + 1, descParts.join('\n'), `${l.qty} ${l.unit}`, money(l.rate, sym)];
+    const row = [idx, descParts.join('\n'), `${l.qty} ${l.unit}`, money(l.rate, sym)];
     if (showDiscCol) row.push(Number(l.discountPct) > 0 ? `${l.discountPct}%` : '-');
     if (showTaxCol) row.push(Number(l.taxPct) > 0 ? `${l.taxPct}%` : '-');
     row.push(money(l.amount, sym));
     return row;
-  });
+  };
+
+  const hasRooms = (q.lines || []).some((l) => String(l.room || '').trim());
+  const bodyRows = [];
+  if (hasRooms) {
+    const groups = new Map();
+    (q.lines || []).forEach((l) => {
+      const key = String(l.room || '').trim() || 'General Items';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(l);
+    });
+    let idx = 1;
+    const totalCols = headRow.length;
+    for (const [roomName, items] of groups.entries()) {
+      const roomSum = items.reduce((s, x) => s + Number(x.amount || 0), 0);
+      bodyRows.push([
+        {
+          content: `${roomName.toUpperCase()}  —  Subtotal: ${money(roomSum, sym)}`,
+          colSpan: totalCols,
+          styles: {
+            fillColor: [241, 245, 249],
+            textColor: [15, 23, 42],
+            fontStyle: 'bold',
+            fontSize: 8.1,
+            cellPadding: { top: 2.2, bottom: 2.2, left: 3, right: 3 },
+          },
+        },
+      ]);
+      items.forEach((l) => {
+        bodyRows.push(buildPdfRow(l, idx++));
+      });
+    }
+  } else {
+    (q.lines || []).forEach((l, i) => {
+      bodyRows.push(buildPdfRow(l, i + 1));
+    });
+  }
 
   const columnStyles = { 0: { cellWidth: 9, halign: 'center' } };
   let colIdx = 2;

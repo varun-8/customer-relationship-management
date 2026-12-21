@@ -23,6 +23,8 @@ import { ReferrerQuickAdd } from '../referrers/ReferrerQuickAdd';
 import { useCustomer } from '../../context/CustomerContext';
 import { api } from '../../services/api';
 import { LostSaleModal } from '../lost-sales/LostSaleModal';
+import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import './customerForm.css';
 
 const STANDARD_MOBILE_FIELDS = [
@@ -220,6 +222,16 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
     fetchActiveForm && fetchActiveForm();
   }, [fetchActiveForm]);
   const [pendingLostCustomer, setPendingLostCustomer] = useState(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+
+  const requestClose = () => {
+    if (submitting) return;
+    if (isDirty) setShowDiscardConfirm(true);
+    else onClose();
+  };
+
+  useEscapeKey(!pendingLostCustomer && !showDiscardConfirm, requestClose);
 
   // Fetch live showroom sales executives to populate salesperson dropdown
   useEffect(() => {
@@ -324,6 +336,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
   };
 
   const handleFieldChange = (name, value) => {
+    setIsDirty(true);
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (name === 'phone') {
       checkPhoneLookup(value);
@@ -502,14 +515,14 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
         className="form-textarea"
         placeholder="Add any internal showroom instructions, delivery terms, or quotation notes..."
         value={notes}
-        onChange={(e) => setNotes(e.target.value)}
+        onChange={(e) => { setIsDirty(true); setNotes(e.target.value); }}
         rows={3}
       />
     </div>
   );
 
   return createPortal(
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={requestClose}>
       <div className="modal-card cf-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         {/* ---------- left rail: who / where am I / how far along ---------- */}
         <aside className="cf-rail">
@@ -579,7 +592,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
               </p>
             </div>
             {!showAll && <span className="cf-step-count">Step {currentSectionIndex + 1} of {activeSections.length}</span>}
-            <button type="button" onClick={onClose} className="cf-close" aria-label="Close">
+            <button type="button" onClick={requestClose} className="cf-close" aria-label="Close">
               <X size={18} />
             </button>
           </header>
@@ -658,7 +671,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
               ) : null}
             </div>
             <div className="cf-foot-actions">
-              <button type="button" onClick={onClose} className="btn btn-secondary" disabled={submitting}>
+              <button type="button" onClick={requestClose} className="btn btn-secondary" disabled={submitting}>
                 Cancel
               </button>
               {!isLastStep ? (
@@ -690,6 +703,19 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
           }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={showDiscardConfirm}
+        title="Discard Unsaved Changes?"
+        message="You have unsaved customer details. Close without saving?"
+        confirmLabel="Discard"
+        tone="warning"
+        onCancel={() => setShowDiscardConfirm(false)}
+        onConfirm={() => {
+          setShowDiscardConfirm(false);
+          onClose();
+        }}
+      />
     </div>,
     document.body
   );

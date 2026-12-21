@@ -282,6 +282,7 @@ const runTests = async () => {
 
     await require('./commissionChecks')({ makeRequest, ownerToken });
     await require('./robustnessChecks')({ makeRequest, ownerToken });
+    await require('./newFeaturesChecks')({ makeRequest, baseUrl, ownerToken });
 
     // Test 12: Developer Wipe Security (Wrong Dev Key -> 403 Forbidden)
     console.log('\n[Test 12] Developer Wipe Security (Invalid Dev Key rejection)...');

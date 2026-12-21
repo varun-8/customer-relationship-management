@@ -8,6 +8,7 @@ try {
 }
 const bcrypt = require('bcryptjs');
 const { isPublishedPassword } = require('../utils/secrets');
+const { LOST_STATUS_VALUES } = require('../utils/status');
 
 const PUBLISHED_PASSWORD_MESSAGE = 'That password is built into the app and publicly known. Please choose a different one.';
 
@@ -70,7 +71,7 @@ const getUsers = async (req, res) => {
                       $and: [
                         { $ne: ['$nextFollowUp', ''] },
                         { $lt: ['$nextFollowUp', todayStr] },
-                        { $not: { $in: ['$status', ['Order Confirmed', 'Lost', 'Lost Sale', 'Sale Lost']] } },
+                        { $not: { $in: ['$status', ['Order Confirmed', ...LOST_STATUS_VALUES]] } },
                       ],
                     },
                     1,
