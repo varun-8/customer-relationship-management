@@ -5,7 +5,7 @@ const SETTINGS_KEY = 'quotation_settings';
 
 const DEFAULT_TEMPLATE = {
   layout: 'classic', // 'classic' | 'modern' | 'minimal'
-  accentColor: '', // empty = Showroom Branding primaryColor
+  accentColor: '#111111', // monochrome black & white by default
   paperSize: 'a4', // 'a4' | 'letter'
   documentTitle: 'QUOTATION',
   documentSubtitle: '',
@@ -29,7 +29,7 @@ const DEFAULT_TEMPLATE = {
   showTaxCol: 'auto', // 'auto' | 'always' | 'never'
   compactRows: false,
   showAmountInWords: true,
-  showSavingsBadge: true,
+  showSavingsBadge: false,
   showPaymentDetails: false,
   bankName: '',
   accountName: '',
@@ -45,7 +45,7 @@ const DEFAULT_TEMPLATE = {
   signatorySignatureImage: '',
   showCustomerSignature: true,
   customerSignatureLabel: 'Customer Acceptance',
-  showWatermarkStatus: true,
+  showWatermarkStatus: false,
 };
 
 const DEFAULT_SETTINGS = {

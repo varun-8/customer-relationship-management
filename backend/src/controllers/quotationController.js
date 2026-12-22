@@ -437,21 +437,155 @@ exports.confirmOrderFromQuotation = async (req, res) => {
   }
 };
 
-// ---------- e-signature (authenticated desktop / mobile) ----------
-exports.signQuotation = async (req, res) => {
+// ---------- custom template schema & JSON quotation import ----------
+exports.getTemplateSchema = async (req, res) => {
   try {
-    const q = await Quotation.findById(req.params.id);
-    if (!q || !canSee(req.user, q)) return fail(res, 'Quotation not found', 404);
-    const via = req.body?.signedVia === 'mobile' ? 'mobile' : 'desktop';
-    const result = await applyCustomerSignature(q, req.body || {}, via);
-    if (result.error) return fail(res, result.error, result.code || 400);
-    res.json({ success: true, data: result.quotation });
+    const [branding, settings] = await Promise.all([Branding.findOne().lean(), getSettings()]);
+    res.json({
+      success: true,
+      data: {
+        branding: {
+          appName: branding?.appName || 'Vasantham Tiles & Sanitary Wares',
+          tagline: branding?.tagline || '',
+          address: branding?.address || '',
+          phone: branding?.phone || '',
+          gstin: branding?.gstin || '',
+          hasLogo: Boolean(branding?.logoImage),
+        },
+        settings,
+        endpoints: {
+          getSchema: 'GET /api/quotations/template-schema',
+          getSettings: 'GET /api/quotations/settings',
+          updateTemplate: 'PUT /api/quotations/settings',
+          listQuotations: 'GET /api/quotations',
+          createQuotation: 'POST /api/quotations',
+          importQuotation: 'POST /api/quotations/import',
+          printLink: 'GET /api/quotations/:id/print-link',
+          printPage: 'GET /api/quotations/public/:id/print?t=<token>',
+        },
+        sampleImportPayload: {
+          customerName: 'Ramesh Kumar',
+          phone: '9876543210',
+          siteLocation: 'Madurai, Anna Nagar',
+          documentTitle: 'QUOTATION',
+          validUntil: addDays(settings.validityDays || 15),
+          discountType: 'percent',
+          discountValue: 0,
+          lines: [
+            {
+              room: 'Living Floor',
+              category: 'Tiles',
+              name: 'Glazed Vitrified Tile 600x1200mm',
+              size: '600x1200mm',
+              unit: 'box',
+              area: 500,
+              wastagePct: 10,
+              coveragePerUnit: 15.5,
+              qty: 36,
+              rate: 850,
+              discountPct: 0,
+              taxPct: 18,
+            },
+          ],
+          additionalCharges: [
+            { label: 'Delivery & Unloading', amount: 1500 },
+          ],
+          notes: 'Prices are ex-showroom.',
+          terms: settings.terms,
+        },
+      },
+    });
   } catch (e) {
     serverFail(res, e);
   }
 };
 
-// ---------- printable page (opened from the phone or shared as a link) ----------
+exports.importQuotation = async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : null;
+    if (!body) return fail(res, 'Provide a valid JSON quotation object.');
+
+    const customerName = clean(body.customerName, 120);
+    if (!customerName) return fail(res, 'customerName is required in the imported quotation.');
+
+    if (!Array.isArray(body.lines) || body.lines.length === 0) {
+      return fail(res, 'At least one item is required in "lines".');
+    }
+
+    const settings = await getSettings();
+    const rawLines = body.lines.map((l) => ({
+      room: clean(l?.room, 60),
+      category: clean(l?.category, 60),
+      name: clean(l?.name, 120),
+      size: clean(l?.size, 40),
+      unit: clean(l?.unit, 20) || 'nos',
+      area: Number(l?.area) || 0,
+      wastagePct: Number(l?.wastagePct) || 0,
+      coveragePerUnit: Number(l?.coveragePerUnit) || 0,
+      qty: Number(l?.qty) || 0,
+      rate: Number(l?.rate) || 0,
+      discountPct: Number(l?.discountPct) || 0,
+      taxPct: l?.taxPct !== undefined && l?.taxPct !== null && l?.taxPct !== '' ? Number(l.taxPct) : Number(settings.defaultTaxPct || 0),
+    }));
+
+    const discountType = body.discountType === 'amount' ? 'amount' : 'percent';
+    const discountValue = Number(body.discountValue) || 0;
+    const additionalCharges = Array.isArray(body.additionalCharges) ? body.additionalCharges : [];
+
+    const calc = computeQuotation(rawLines, { discountType, discountValue, additionalCharges });
+    if (calc.error) return fail(res, calc.error);
+
+    let customerDoc = null;
+    if (body.customerId) {
+      customerDoc = await Customer.findOne({ customerId: clean(body.customerId, 40) }).lean();
+    } else if (body.customerRef && /^[0-9a-fA-F]{24}$/.test(String(body.customerRef))) {
+      customerDoc = await Customer.findById(body.customerRef).lean();
+    }
+
+    const number = await generateNextId('quotation_no', { prefix: settings.prefix || 'QT-', padding: 5 });
+    const rawValid = clean(body.validUntil, 10);
+    const validUntil = /^\d{4}-\d{2}-\d{2}$/.test(rawValid) ? rawValid : addDays(settings.validityDays || 15);
+    const needsApproval = Boolean(settings.requireApproval && calc.totals.discountPct > Number(settings.approvalThresholdPct || 0) && !isPrivileged(req.user));
+
+    const created = await Quotation.create({
+      number,
+      baseNumber: number,
+      revision: 0,
+      customerRef: customerDoc?._id || undefined,
+      customerId: customerDoc?.customerId || clean(body.customerId, 40),
+      customerName,
+      phone: clean(body.phone, 25),
+      siteLocation: clean(body.siteLocation, 200),
+      salesperson: clean(body.salesperson, 80) || req.user?.name || 'Staff',
+      documentTitle: clean(body.documentTitle, 40),
+      lines: calc.lines,
+      additionalCharges: calc.additionalCharges || [],
+      chargesTotal: calc.totals.chargesTotal || 0,
+      discountType,
+      discountValue,
+      ...calc.totals,
+      status: 'draft',
+      approval: {
+        status: needsApproval ? 'pending' : 'not_required',
+        requestedBy: needsApproval ? (req.user?.name || 'Staff') : '',
+      },
+      validUntil,
+      notes: clean(body.notes, 2000),
+      terms: body.terms !== undefined ? clean(body.terms, 4000) : (settings.terms || ''),
+      createdBy: {
+        userId: req.user?._id,
+        name: req.user?.name || 'Staff',
+        role: req.user?.role || 'employee',
+      },
+    });
+
+    res.status(201).json({ success: true, message: `Imported quotation ${created.number}.`, data: created });
+  } catch (e) {
+    serverFail(res, e);
+  }
+};
+
+// ---------- printable page (opened from the phone or shared as a clean B&W document) ----------
 exports.getPrintLink = async (req, res) => {
   try {
     const q = await Quotation.findById(req.params.id).lean();
@@ -479,25 +613,9 @@ exports.printPage = async (req, res) => {
     if (!q) return res.status(404).type('text/plain').send('Quotation not found.');
     const [branding, settings] = await Promise.all([Branding.findOne().lean(), getSettings()]);
     res.set('Cache-Control', 'no-store');
-    res.type('html').send(renderQuotationHtml(q, branding || {}, settings, {
-      canPublicSign: true,
-      signToken: String(req.query.t || ''),
-    }));
+    res.type('html').send(renderQuotationHtml(q, branding || {}, settings));
   } catch (e) {
     res.status(500).type('text/plain').send('Could not open the quotation.');
-  }
-};
-
-exports.publicSignQuotation = async (req, res) => {
-  try {
-    if (!verifyPublicPrintToken(req)) return fail(res, 'This quotation link has expired. Ask for a new one.', 403);
-    const q = await Quotation.findById(req.params.id);
-    if (!q) return fail(res, 'Quotation not found.', 404);
-    const result = await applyCustomerSignature(q, req.body || {}, 'public_link');
-    if (result.error) return fail(res, result.error, result.code || 400);
-    res.json({ success: true, data: { status: result.quotation.status, signature: result.quotation.signature } });
-  } catch (e) {
-    serverFail(res, e);
   }
 };
 
