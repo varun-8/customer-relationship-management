@@ -65,7 +65,7 @@ export const quotationMessage = (q, { appName = '', phone = '', sym = '₹' } = 
 
 export const DEFAULT_TEMPLATE = {
   layout: 'classic',
-  accentColor: '',
+  accentColor: '#111111',
   paperSize: 'a4',
   documentTitle: 'QUOTATION',
   documentSubtitle: '',
@@ -89,7 +89,7 @@ export const DEFAULT_TEMPLATE = {
   showTaxCol: 'auto',
   compactRows: false,
   showAmountInWords: true,
-  showSavingsBadge: true,
+  showSavingsBadge: false,
   showPaymentDetails: false,
   bankName: '',
   accountName: '',

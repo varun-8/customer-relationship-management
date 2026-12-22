@@ -14,6 +14,7 @@ const Sequence = require('../models/Sequence');
 const Branding = require('../models/Branding');
 const User = require('../models/User');
 const SalesTarget = require('../models/SalesTarget');
+const YearlyTarget = require('../models/YearlyTarget');
 const Referrer = require('../models/Referrer');
 const Commission = require('../models/Commission');
 const Payout = require('../models/Payout');
@@ -21,15 +22,27 @@ const SystemSetting = require('../models/SystemSetting');
 const CatalogCategory = require('../models/CatalogCategory');
 const CatalogItem = require('../models/CatalogItem');
 const Quotation = require('../models/Quotation');
+const AiReport = require('../models/AiReport');
 const { SETTINGS_KEY: QUOTATION_SETTINGS_KEY } = require('../utils/quotation');
 const { SETTINGS_KEY: COMMISSION_SETTINGS_KEY } = require('../utils/commission');
+const { generateNextId } = require('../utils/idGenerator');
+const {
+  computeBackupChecksum,
+  normalizeBackupPayload,
+  normalizeCustomerRecord,
+  safeObjectId,
+  toValidDate,
+} = require('../utils/backupNormalizer');
+
+const WHATSAPP_TEMPLATES_KEY = 'whatsapp_status_templates';
+const NON_SECRET_AI_KEYS = ['aiProvider', 'geminiModel', 'openaiModel'];
 
 // Default Backup Directory (Configurable by User)
 const DEFAULT_BACKUP_DIR = process.env.VASANTHAM_BACKUP_DIR || path.join(process.env.USERPROFILE || 'C:\\', 'Vasantham_CRM_Backups');
 const MAX_BACKUPS_RETAINED = 30;
 
 // User AppData directory for persistent runtime config
-const USER_DATA_DIR = process.env.APPDATA 
+const USER_DATA_DIR = process.env.APPDATA
   ? path.join(process.env.APPDATA, 'vasantham-crm-desktop')
   : path.join(process.env.USERPROFILE || 'C:\\', 'Vasantham_CRM_Data');
 
@@ -60,9 +73,39 @@ const getBackupConfig = () => {
 
 const saveBackupConfig = (config) => {
   try {
-    fs.writeFileSync(CONFIG_FILE_PATH, JSON.stringify(config, null, 2), 'utf8');
+    writeFileAtomic(CONFIG_FILE_PATH, JSON.stringify(config, null, 2));
   } catch (e) {
     console.error('Failed to save backup_config.json:', e);
+  }
+};
+
+/**
+ * Atomic file write (writes to a temp file first, then renames into place)
+ * so a sudden shutdown or disk error never corrupts an existing backup file.
+ */
+const writeFileAtomic = (targetPath, content) => {
+  const dir = path.dirname(targetPath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`;
+  try {
+    fs.writeFileSync(tmpPath, content, 'utf8');
+    fs.renameSync(tmpPath, targetPath);
+  } catch (err) {
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (e) {}
+    throw err;
+  }
+};
+
+const copyFileAtomic = (srcPath, destPath) => {
+  const dir = path.dirname(destPath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${destPath}.tmp-${process.pid}-${Date.now()}`;
+  try {
+    fs.copyFileSync(srcPath, tmpPath);
+    fs.renameSync(tmpPath, destPath);
+  } catch (err) {
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (e) {}
+    throw err;
   }
 };
 
@@ -106,9 +149,42 @@ const enforceRetentionPolicy = (targetDir, maxRetained = MAX_BACKUPS_RETAINED) =
   return files.slice(0, maxRetained);
 };
 
-/** Everything needed to rebuild the CRM. Passwords are deliberately left out of backup files. */
+/** Extracts the largest numeric suffix from an array of ID strings. */
+const maxNumericSuffix = (ids) =>
+  ids.reduce((max, id) => {
+    const match = String(id || '').match(/(\d+)(?!.*\d)/);
+    const num = match ? parseInt(match[1], 10) : 0;
+    return Number.isFinite(num) && num > max ? num : max;
+  }, 0);
+
+/**
+ * Everything needed to rebuild the CRM.
+ * Passwords, passwordVersion, and AI API keys are deliberately excluded for security.
+ * Ephemeral LAN session records (ConnectedDevice) are intentionally excluded.
+ */
 const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())) => {
-  const [rawCustomers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, users, salesTargets, referrers, commissions, payouts, commissionSetting, catalogCategories, catalogItems, quotations, quotationSetting] = await Promise.all([
+  const [
+    rawCustomers,
+    lostSales,
+    dailyKpis,
+    customerForms,
+    sequenceConfigs,
+    branding,
+    users,
+    salesTargets,
+    yearlyTargets,
+    referrers,
+    commissions,
+    payouts,
+    commissionSetting,
+    catalogCategories,
+    catalogItems,
+    quotations,
+    quotationSetting,
+    aiReports,
+    whatsappSetting,
+    aiSettingDocs,
+  ] = await Promise.all([
     Customer.find({}).lean(),
     LostSale.find({}).lean(),
     DailyKPI.find({}).lean(),
@@ -117,6 +193,7 @@ const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())
     Branding.find({}).lean(),
     User.find({}, '-password -passwordVersion').lean(),
     SalesTarget.find({}).lean(),
+    YearlyTarget.find({}).lean(),
     Referrer.find({}).lean(),
     Commission.find({}).lean(),
     Payout.find({}).lean(),
@@ -125,22 +202,61 @@ const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())
     CatalogItem.find({}).lean(),
     Quotation.find({}).lean(),
     SystemSetting.findOne({ key: QUOTATION_SETTINGS_KEY }).lean(),
+    AiReport.find({}).lean(),
+    SystemSetting.findOne({ key: WHATSAPP_TEMPLATES_KEY }).lean(),
+    SystemSetting.find({ key: { $in: NON_SECRET_AI_KEYS } }).lean(),
   ]);
 
-  const customers = rawCustomers.map((c) => ({ ...c, data: c.data instanceof Map ? Object.fromEntries(c.data) : c.data || {} }));
+  const customers = rawCustomers.map((c) => ({
+    ...c,
+    data: c.data instanceof Map ? Object.fromEntries(c.data) : c.data || {},
+  }));
+
+  const aiSettings = {};
+  for (const doc of aiSettingDocs || []) {
+    if (NON_SECRET_AI_KEYS.includes(doc.key) && doc.value !== undefined) {
+      aiSettings[doc.key] = doc.value;
+    }
+  }
+
+  const data = {
+    customers,
+    lostSales,
+    dailyKpis,
+    customerForms,
+    sequenceConfigs,
+    branding,
+    salesTargets,
+    yearlyTargets,
+    users,
+    referrers,
+    commissions,
+    payouts,
+    commissionSettings: commissionSetting?.value || null,
+    catalogCategories,
+    catalogItems,
+    quotations,
+    quotationSettings: quotationSetting?.value || null,
+    aiReports,
+    whatsappTemplates: whatsappSetting?.value || null,
+    aiSettings: Object.keys(aiSettings).length > 0 ? aiSettings : null,
+  };
 
   return {
     app: 'Vasantham Tiles & Sanitary Wares CRM',
-    version: '1.0.0',
+    version: '2.0.0',
+    schemaVersion: 2,
     backupType,
     createdAt: new Date().toISOString(),
     dateStr,
+    checksum: computeBackupChecksum(data),
     counts: {
       customers: customers.length,
       lostSales: lostSales.length,
       dailyKpis: dailyKpis.length,
       customerForms: customerForms.length,
       salesTargets: salesTargets.length,
+      yearlyTargets: yearlyTargets.length,
       users: users.length,
       referrers: referrers.length,
       commissions: commissions.length,
@@ -148,14 +264,16 @@ const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())
       catalogCategories: catalogCategories.length,
       catalogItems: catalogItems.length,
       quotations: quotations.length,
+      aiReports: aiReports.length,
+      whatsappTemplates: whatsappSetting?.value ? Object.keys(whatsappSetting.value).length : 0,
     },
-    data: { customers, lostSales, dailyKpis, customerForms, sequenceConfigs, branding, salesTargets, users, referrers, commissions, payouts, commissionSettings: commissionSetting?.value || null, catalogCategories, catalogItems, quotations, quotationSettings: quotationSetting?.value || null },
+    data,
   };
 };
 
 /**
  * GET /api/backup/export
- * The complete backup as a download (every record, however many there are).
+ * The complete backup as a download (every persistent collection, no passwords or API keys).
  */
 exports.exportBackup = async (req, res) => {
   try {
@@ -322,9 +440,8 @@ exports.openBackupFolder = async (req, res) => {
 
 /**
  * POST /api/backup/run
- * Performs full database backup (Customers, LostSales, KPIs, Forms, Sequence, Branding, Users, SalesTarget)
- * Only runs once per day unless force=true is passed.
- * Automatically enforces 30-backup retention policy.
+ * Performs full database backup (all persistent CRM collections) efficiently as compact JSON
+ * with atomic temp-file write + rename. Only runs once per day unless force=true is passed.
  */
 exports.runFullBackup = async (req, res) => {
   try {
@@ -356,8 +473,9 @@ exports.runFullBackup = async (req, res) => {
 
     const backupPayload = await buildBackupPayload(force ? 'Manual Backup' : 'Daily Auto-Backup', todayStr);
 
-    // Write file to disk
-    fs.writeFileSync(fullPath, JSON.stringify(backupPayload, null, 2), 'utf8');
+    // Compact JSON + atomic write (smaller disk footprint, faster on low-end PCs, crash-safe)
+    const serialized = JSON.stringify(backupPayload);
+    writeFileAtomic(fullPath, serialized);
 
     // Optional off-PC secondary mirror copy (OneDrive, Google Drive, USB, LAN share)
     let mirroredTo = null;
@@ -366,7 +484,7 @@ exports.runFullBackup = async (req, res) => {
         const mDir = path.resolve(config.mirrorDir.trim());
         if (!fs.existsSync(mDir)) fs.mkdirSync(mDir, { recursive: true });
         const mirrorPath = path.join(mDir, fileName);
-        fs.copyFileSync(fullPath, mirrorPath);
+        copyFileAtomic(fullPath, mirrorPath);
         enforceRetentionPolicy(mDir, config.maxRetained || MAX_BACKUPS_RETAINED);
         config.lastMirrorDate = todayStr;
         config.lastMirrorError = '';
@@ -393,6 +511,9 @@ exports.runFullBackup = async (req, res) => {
       fileName,
       filePath: fullPath,
       mirroredTo,
+      sizeBytes: Buffer.byteLength(serialized, 'utf8'),
+      schemaVersion: backupPayload.schemaVersion,
+      checksum: backupPayload.checksum,
       createdAt: now.toISOString(),
       counts: backupPayload.counts,
       totalBackupsRetained: remainingBackups.length,
@@ -405,61 +526,81 @@ exports.runFullBackup = async (req, res) => {
 
 /**
  * POST /api/backup/restore
- * Restores CRM database from uploaded/provided JSON backup
- * Supports both auto-backup ({ data: { customers, ... } }) and manual export ({ customers, ... })
+ * Restores CRM database from uploaded/provided JSON backup.
+ * Fully backward-compatible: accepts v2 backups, v1 backups, flat legacy exports,
+ * and old basic customer arrays — WITHOUT wiping newer collections or fields that
+ * are absent from the older backup.
  */
 exports.restoreBackup = async (req, res) => {
   try {
-    const payload = req.body?.backupData || req.body;
-    if (!payload || typeof payload !== 'object') {
-      return res.status(400).json({ success: false, message: 'Invalid backup data provided.' });
+    const payload = req.body?.backupData !== undefined ? req.body.backupData : req.body;
+    const normalized = normalizeBackupPayload(payload);
+    if (!normalized.valid) {
+      return res.status(400).json({ success: false, message: normalized.error });
     }
 
-    // Support both data-wrapped and flat backup objects
-    const sourceData = (payload.data && typeof payload.data === 'object') ? payload.data : payload;
-    const rawCustomers = sourceData.customers || [];
-    const branding = sourceData.branding || null;
-    const sequenceConfigs = sourceData.sequenceConfigs || (sourceData.sequenceConfig ? [sourceData.sequenceConfig] : []);
-    const customerForms = sourceData.customerForms || (sourceData.formSchema ? [sourceData.formSchema] : []);
-    const lostSales = sourceData.lostSales || [];
-    const dailyKpis = sourceData.dailyKpis || [];
-    const salesTargets = sourceData.salesTargets || [];
+    const { sections, format, checksumValid } = normalized;
+    const warnings = [];
+    if (checksumValid === false) {
+      warnings.push('Backup checksum did not match (the file may have been edited manually). Compatible records were still restored.');
+    }
 
     let restoredCustomers = 0;
+    let generatedCustomerIds = 0;
     let maxIdVal = 0;
 
-    // 1. Restore Customers via resilient bulkWrite upsert
-    if (Array.isArray(rawCustomers) && rawCustomers.length > 0) {
-      const ops = [];
-      for (const item of rawCustomers) {
-        const customerData = item.data ? (item.data instanceof Map ? Object.fromEntries(item.data) : item.data) : item;
-        const customerId = item.customerId || customerData.customerId;
-        if (!customerId) continue;
-
-        const numMatch = String(customerId).match(/\d+/);
-        if (numMatch) {
-          const num = parseInt(numMatch[0], 10);
-          if (num > maxIdVal) maxIdVal = num;
+    // 1. Restore Customers non-destructively (dot-notation $set keeps newer fields on existing docs intact)
+    if (Array.isArray(sections.customers) && sections.customers.length > 0) {
+      const normalizedRows = sections.customers.map(normalizeCustomerRecord).filter(Boolean);
+      const hasMissingIds = normalizedRows.some((r) => !r.customerId);
+      if (hasMissingIds) {
+        const existingIds = (await Customer.find({}, 'customerId').lean()).map((c) => c.customerId);
+        const batchIds = normalizedRows.map((r) => r.customerId).filter(Boolean);
+        const floor = maxNumericSuffix([...existingIds, ...batchIds]);
+        if (floor > 0) {
+          await Sequence.findOneAndUpdate({ key: 'customer_id' }, { $max: { currentValue: floor } }, { upsert: true });
         }
+      }
+
+      const ops = [];
+      for (const norm of normalizedRows) {
+        let customerId = norm.customerId;
+        if (!customerId) {
+          const seq = await generateNextId('customer_id');
+          customerId = seq.id;
+          generatedCustomerIds += 1;
+        }
+
+        const num = maxNumericSuffix([customerId]);
+        if (num > maxIdVal) maxIdVal = num;
+
+        const setFields = {
+          customerId,
+          formVersion: norm.formVersion,
+          status: norm.status,
+          notes: norm.notes || 'Restored from Backup',
+        };
+        if (norm.updatedBy) setFields.updatedBy = norm.updatedBy;
+        if (norm.updatedAt) setFields.updatedAt = norm.updatedAt;
+        if (norm.auditLog) setFields.auditLog = norm.auditLog;
+
+        const dataEntries = Object.entries(norm.data);
+        for (const [k, v] of dataEntries) {
+          setFields[`data.${k}`] = v;
+        }
+
+        const setOnInsert = {
+          createdAt: norm.createdAt || new Date(),
+          createdBy: norm.createdBy || { name: 'System Restore' },
+        };
+        if (!norm.updatedAt) setOnInsert.updatedAt = new Date();
+        if (!norm.auditLog) setOnInsert.auditLog = [];
+        if (dataEntries.length === 0) setOnInsert.data = {};
 
         ops.push({
           updateOne: {
             filter: { customerId },
-            update: {
-              $set: {
-                customerId,
-                formVersion: item.formVersion || 1,
-                data: customerData,
-                status: item.status || customerData.status || 'Newly Contacted',
-                notes: item.notes || customerData.notes || 'Restored from Backup',
-                updatedBy: item.updatedBy || item.createdBy || { name: 'System Restore' },
-                updatedAt: new Date(),
-              },
-              $setOnInsert: {
-                createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
-                createdBy: item.createdBy || { name: 'System Restore' },
-              },
-            },
+            update: { $set: setFields, $setOnInsert: setOnInsert },
             upsert: true,
           },
         });
@@ -471,151 +612,302 @@ exports.restoreBackup = async (req, res) => {
       }
     }
 
-    // 2. Synchronize Sequence Counter to prevent subsequent ID collisions
-    if (maxIdVal > 0) {
+    // Build customerId -> MongoDB _id map for re-linking LostSale, Quotation, and Commission references
+    const allCustomersRef = await Customer.find({}, '_id customerId').lean();
+    const customerIdMap = new Map();
+    const dbCustomerIds = [];
+    for (const c of allCustomersRef) {
+      if (c.customerId) {
+        customerIdMap.set(c.customerId, c._id);
+        dbCustomerIds.push(c.customerId);
+      }
+    }
+    const safeMaxCustomerNum = Math.max(maxIdVal, maxNumericSuffix(dbCustomerIds));
+
+    // 2. Restore Sequence configurations WITHOUT ever lowering currentValue below existing records
+    if (Array.isArray(sections.sequenceConfigs) && sections.sequenceConfigs.length > 0) {
+      for (const seq of sections.sequenceConfigs) {
+        if (!seq || !seq.key) continue;
+        const seqCopy = { ...seq };
+        const incomingVal = Number(seqCopy.currentValue) || 0;
+        delete seqCopy._id;
+        delete seqCopy.__v;
+        delete seqCopy.currentValue;
+        delete seqCopy.key;
+
+        const update = { $max: { currentValue: seq.key === 'customer_id' ? Math.max(incomingVal, safeMaxCustomerNum) : incomingVal } };
+        if (Object.keys(seqCopy).length > 0) {
+          update.$set = seqCopy;
+        }
+        await Sequence.findOneAndUpdate({ key: seq.key }, update, { upsert: true });
+      }
+    }
+    if (safeMaxCustomerNum > 0) {
       await Sequence.findOneAndUpdate(
         { key: 'customer_id' },
-        { $max: { currentValue: maxIdVal } },
+        { $max: { currentValue: safeMaxCustomerNum } },
         { upsert: true }
       );
     }
 
     // 3. Restore Branding if provided
     let restoredBranding = false;
-    if (branding && typeof branding === 'object') {
-      const bObj = Array.isArray(branding) ? branding[0] : branding;
-      if (bObj) {
-        delete bObj._id;
-        delete bObj.__v;
+    if (sections.branding && typeof sections.branding === 'object') {
+      const bObj = { ...sections.branding };
+      delete bObj._id;
+      delete bObj.__v;
+      if (Object.keys(bObj).length > 0) {
         await Branding.findOneAndUpdate({}, { $set: bObj }, { upsert: true });
         restoredBranding = true;
       }
     }
 
-    // 4. Restore Sequence configurations if provided
-    if (Array.isArray(sequenceConfigs) && sequenceConfigs.length > 0) {
-      for (const seq of sequenceConfigs) {
-        if (!seq.key) continue;
-        const seqData = { ...seq };
-        delete seqData._id;
-        delete seqData.__v;
-        if (seq.key === 'customer_id' && maxIdVal > 0) {
-          seqData.currentValue = Math.max(seqData.currentValue || 0, maxIdVal);
-        }
-        await Sequence.findOneAndUpdate({ key: seq.key }, { $set: seqData }, { upsert: true });
-      }
-    }
-
-    // 5. Restore Lost Sales if provided
+    // 4. Restore Lost Sales (safe ObjectId / composite filter + re-linked customerRef)
     let restoredLostSales = 0;
-    if (Array.isArray(lostSales) && lostSales.length > 0) {
-      const lsOps = lostSales.map((ls) => {
+    if (Array.isArray(sections.lostSales) && sections.lostSales.length > 0) {
+      const lsOps = [];
+      let skippedLost = 0;
+      for (const ls of sections.lostSales) {
+        if (!ls || typeof ls !== 'object') continue;
         const copy = { ...ls };
-        const id = copy._id;
+        const oid = safeObjectId(copy._id);
         delete copy._id;
         delete copy.__v;
-        return {
+
+        if (!copy.customerName && !copy.customerId) {
+          skippedLost += 1;
+          continue;
+        }
+        if (copy.customerId && customerIdMap.has(copy.customerId)) {
+          copy.customerRef = customerIdMap.get(copy.customerId);
+        } else if (copy.customerRef && !safeObjectId(copy.customerRef)) {
+          delete copy.customerRef;
+        }
+        if (copy.date) copy.date = toValidDate(copy.date, new Date());
+        if (copy.winBackDate) copy.winBackDate = toValidDate(copy.winBackDate, undefined);
+        if (!copy.dateString) copy.dateString = toDateString(copy.date || new Date());
+        if (!copy.salesperson) copy.salesperson = 'Unassigned';
+        if (!copy.lostReason) copy.lostReason = 'Unspecified';
+        if (copy.quoteValue === undefined || copy.quoteValue === null) copy.quoteValue = 0;
+
+        const filter = oid
+          ? { _id: oid }
+          : (copy.customerId
+            ? { customerId: copy.customerId, dateString: copy.dateString }
+            : { customerName: copy.customerName, dateString: copy.dateString, quoteValue: Number(copy.quoteValue) || 0 });
+
+        lsOps.push({
           updateOne: {
-            filter: id ? { _id: id } : { customerId: copy.customerId },
+            filter,
             update: { $set: copy },
             upsert: true,
           },
-        };
-      });
+        });
+      }
       if (lsOps.length > 0) {
         await LostSale.bulkWrite(lsOps, { ordered: false });
         restoredLostSales = lsOps.length;
       }
+      if (skippedLost > 0) warnings.push(`Skipped ${skippedLost} incomplete lost sale record(s).`);
     }
 
-    // 5b. Restore the product catalog, quotation settings and quotations
-    const restoredQuotes = { categories: 0, items: 0, quotations: 0 };
-    try {
-      const idMap = new Map();
-      for (const cat of Array.isArray(sourceData.catalogCategories) ? sourceData.catalogCategories : []) {
+    // 5. Restore the product catalog, quotation settings and quotations (with re-linked refs + sequence sync)
+    const restoredQuotes = { catalogCategories: 0, catalogItems: 0, quotations: 0 };
+    if (Array.isArray(sections.catalogCategories) && sections.catalogCategories.length > 0) {
+      const catIdMap = new Map();
+      for (const cat of sections.catalogCategories) {
+        if (!cat || !cat.name) continue;
         const copy = { ...cat };
         const oldId = String(copy._id || '');
         delete copy._id;
         delete copy.__v;
-        if (!copy.name) continue;
         copy.nameKey = String(copy.nameKey || copy.name).toLowerCase();
-        const saved = await CatalogCategory.findOneAndUpdate({ nameKey: copy.nameKey }, { $set: copy }, { upsert: true, new: true });
-        if (oldId) idMap.set(oldId, saved._id);
-        restoredQuotes.categories += 1;
+        try {
+          const saved = await CatalogCategory.findOneAndUpdate({ nameKey: copy.nameKey }, { $set: copy }, { upsert: true, new: true });
+          if (oldId) catIdMap.set(oldId, saved._id);
+          restoredQuotes.catalogCategories += 1;
+        } catch (e) {
+          warnings.push(`Skipped catalog category "${copy.name}": ${e.message}`);
+        }
       }
-      for (const it of Array.isArray(sourceData.catalogItems) ? sourceData.catalogItems : []) {
+      if (restoredQuotes.catalogCategories > 0) {
+        await SystemSetting.updateOne({ key: 'catalog_seeded' }, { $set: { value: true } }, { upsert: true });
+      }
+
+      if (Array.isArray(sections.catalogItems) && sections.catalogItems.length > 0) {
+        const existingCats = await CatalogCategory.find({}, '_id nameKey').lean();
+        const existingCatIds = new Set(existingCats.map((c) => String(c._id)));
+        const existingCatByName = new Map(existingCats.map((c) => [c.nameKey, c._id]));
+        for (const it of sections.catalogItems) {
+          if (!it || !it.name) continue;
+          const copy = { ...it };
+          delete copy._id;
+          delete copy.__v;
+          const mappedId = catIdMap.get(String(copy.category))
+            || (existingCatIds.has(String(copy.category)) ? safeObjectId(copy.category) : null)
+            || (copy.categoryName ? existingCatByName.get(String(copy.categoryName).toLowerCase()) : null);
+          if (!mappedId) {
+            warnings.push(`Skipped catalog item "${copy.name}" (missing category).`);
+            continue;
+          }
+          copy.category = mappedId;
+          try {
+            await CatalogItem.findOneAndUpdate(
+              { category: mappedId, name: copy.name, size: copy.size || '' },
+              { $set: copy },
+              { upsert: true }
+            );
+            restoredQuotes.catalogItems += 1;
+          } catch (e) {
+            warnings.push(`Skipped catalog item "${copy.name}": ${e.message}`);
+          }
+        }
+      }
+    } else if (Array.isArray(sections.catalogItems) && sections.catalogItems.length > 0) {
+      // Partial backup containing items without categories: match against existing categories
+      const existingCats = await CatalogCategory.find({}, '_id nameKey').lean();
+      const existingCatIds = new Set(existingCats.map((c) => String(c._id)));
+      const existingCatByName = new Map(existingCats.map((c) => [c.nameKey, c._id]));
+      for (const it of sections.catalogItems) {
+        if (!it || !it.name) continue;
         const copy = { ...it };
         delete copy._id;
         delete copy.__v;
-        const catId = idMap.get(String(copy.category));
-        if (!catId || !copy.name) continue;
-        copy.category = catId;
-        await CatalogItem.findOneAndUpdate({ category: catId, name: copy.name, size: copy.size || '' }, { $set: copy }, { upsert: true });
-        restoredQuotes.items += 1;
+        const mappedId = (existingCatIds.has(String(copy.category)) ? safeObjectId(copy.category) : null)
+          || (copy.categoryName ? existingCatByName.get(String(copy.categoryName).toLowerCase()) : null);
+        if (!mappedId) continue;
+        copy.category = mappedId;
+        await CatalogItem.findOneAndUpdate(
+          { category: mappedId, name: copy.name, size: copy.size || '' },
+          { $set: copy },
+          { upsert: true }
+        );
+        restoredQuotes.catalogItems += 1;
       }
-      if (sourceData.quotationSettings && typeof sourceData.quotationSettings === 'object') {
-        await SystemSetting.updateOne({ key: QUOTATION_SETTINGS_KEY }, { $set: { value: sourceData.quotationSettings } }, { upsert: true });
-      }
-      if (restoredQuotes.categories > 0) await SystemSetting.updateOne({ key: 'catalog_seeded' }, { $set: { value: true } }, { upsert: true });
-      for (const q of Array.isArray(sourceData.quotations) ? sourceData.quotations : []) {
+    }
+
+    if (sections.quotationSettings && typeof sections.quotationSettings === 'object') {
+      await SystemSetting.updateOne({ key: QUOTATION_SETTINGS_KEY }, { $set: { value: sections.quotationSettings } }, { upsert: true });
+    }
+
+    if (Array.isArray(sections.quotations) && sections.quotations.length > 0) {
+      const quoteIdMap = new Map();
+      const revisionLinks = [];
+      for (const q of sections.quotations) {
+        if (!q || !q.number) continue;
         const copy = { ...q };
+        const oldId = copy._id ? String(copy._id) : '';
+        const oldParent = copy.parentQuotationId ? String(copy.parentQuotationId) : '';
+        const oldSuperseded = copy.supersededBy ? String(copy.supersededBy) : '';
         delete copy._id;
         delete copy.__v;
-        if (!copy.number) continue;
-        await Quotation.findOneAndUpdate({ number: copy.number }, { $set: copy }, { upsert: true });
-        restoredQuotes.quotations += 1;
+        delete copy.parentQuotationId;
+        delete copy.supersededBy;
+        if (copy.customerId && customerIdMap.has(copy.customerId)) {
+          copy.customerRef = customerIdMap.get(copy.customerId);
+        } else if (copy.customerRef && !safeObjectId(copy.customerRef)) {
+          delete copy.customerRef;
+        }
+        try {
+          const saved = await Quotation.findOneAndUpdate({ number: copy.number }, { $set: copy }, { upsert: true, new: true });
+          if (oldId) quoteIdMap.set(oldId, saved._id);
+          if (oldParent || oldSuperseded) revisionLinks.push({ id: saved._id, oldParent, oldSuperseded });
+          restoredQuotes.quotations += 1;
+        } catch (e) {
+          warnings.push(`Skipped quotation "${copy.number}": ${e.message}`);
+        }
       }
-    } catch (quoteErr) {
-      console.warn('[Restore] Catalog / quotation restore notice:', quoteErr.message);
+      // Remap revision thread references after all quotations exist
+      for (const link of revisionLinks) {
+        const patch = {};
+        if (link.oldParent && quoteIdMap.has(link.oldParent)) patch.parentQuotationId = quoteIdMap.get(link.oldParent);
+        if (link.oldSuperseded && quoteIdMap.has(link.oldSuperseded)) patch.supersededBy = quoteIdMap.get(link.oldSuperseded);
+        if (Object.keys(patch).length > 0) {
+          await Quotation.updateOne({ _id: link.id }, { $set: patch });
+        }
+      }
+      // Sync quotation_no sequence counter strictly upward ($max) so new quotes never collide
+      const allQuoteNums = await Quotation.find({}, 'baseNumber number').lean();
+      const maxQuoteNum = maxNumericSuffix(
+        allQuoteNums.map((x) => {
+          const base = String(x.baseNumber || x.number || '').replace(/-R\d+$/i, '');
+          return base;
+        })
+      );
+      if (maxQuoteNum > 0) {
+        await Sequence.findOneAndUpdate(
+          { key: 'quotation_no' },
+          { $max: { currentValue: maxQuoteNum } },
+          { upsert: true }
+        );
+      }
     }
 
     // 6. Restore Customer Forms if provided
     let restoredForms = 0;
-    if (Array.isArray(customerForms) && customerForms.length > 0) {
-      for (const form of customerForms) {
+    if (Array.isArray(sections.customerForms) && sections.customerForms.length > 0) {
+      for (const form of sections.customerForms) {
+        if (!form || typeof form !== 'object') continue;
         const fCopy = { ...form };
         delete fCopy._id;
         delete fCopy.__v;
         if (fCopy.version) {
           await CustomerForm.findOneAndUpdate({ version: fCopy.version }, { $set: fCopy }, { upsert: true });
-          restoredForms++;
+          restoredForms += 1;
         }
       }
     }
 
-    // 7. Restore Sales Targets if provided
+    // 7. Restore Monthly Sales Targets & Yearly Targets if provided
     let restoredTargets = 0;
-    if (Array.isArray(salesTargets) && salesTargets.length > 0) {
-      for (const target of salesTargets) {
+    if (Array.isArray(sections.salesTargets) && sections.salesTargets.length > 0) {
+      for (const target of sections.salesTargets) {
+        if (!target || !target.month) continue;
         const tCopy = { ...target };
         delete tCopy._id;
         delete tCopy.__v;
-        if (tCopy.month) {
-          await SalesTarget.findOneAndUpdate({ month: tCopy.month }, { $set: tCopy }, { upsert: true });
-          restoredTargets++;
-        }
+        await SalesTarget.findOneAndUpdate({ month: tCopy.month }, { $set: tCopy }, { upsert: true });
+        restoredTargets += 1;
+      }
+    }
+
+    let restoredYearlyTargets = 0;
+    if (Array.isArray(sections.yearlyTargets) && sections.yearlyTargets.length > 0) {
+      for (const yt of sections.yearlyTargets) {
+        if (!yt || !yt.year) continue;
+        const yCopy = { ...yt };
+        delete yCopy._id;
+        delete yCopy.__v;
+        await YearlyTarget.findOneAndUpdate({ year: String(yCopy.year) }, { $set: yCopy }, { upsert: true });
+        restoredYearlyTargets += 1;
       }
     }
 
     // 8. Restore daily KPI history (one entry per person per day)
     let restoredKpis = 0;
-    const kpiOps = (Array.isArray(dailyKpis) ? dailyKpis : [])
+    const kpiOps = (Array.isArray(sections.dailyKpis) ? sections.dailyKpis : [])
       .filter((k) => k && k.dateString && k.staffName)
       .map((k) => {
         const copy = { ...k };
         delete copy._id;
         delete copy.__v;
-        return { updateOne: { filter: { dateString: copy.dateString, staffName: copy.staffName }, update: { $set: copy }, upsert: true } };
+        if (copy.date) copy.date = toValidDate(copy.date, new Date());
+        return {
+          updateOne: {
+            filter: { dateString: copy.dateString, staffName: copy.staffName },
+            update: { $set: copy },
+            upsert: true,
+          },
+        };
       });
     if (kpiOps.length > 0) {
       await DailyKPI.bulkWrite(kpiOps, { ordered: false });
       restoredKpis = kpiOps.length;
     }
 
-    // 8b. Referrers, their commission and payments (commission is matched to customers by customer ID,
-    //     because customer records get new internal ids when restored into an empty database)
+    // 8b. Referrers, their commission and payments (re-linked by customerId + $max sequence sync)
     const restoredReferral = { referrers: 0, commissions: 0, payouts: 0 };
-    for (const r of Array.isArray(sourceData.referrers) ? sourceData.referrers : []) {
+    for (const r of Array.isArray(sections.referrers) ? sections.referrers : []) {
       if (!r || !r.code || !r.phoneKey) continue;
       const copy = { ...r };
       delete copy._id;
@@ -624,18 +916,23 @@ exports.restoreBackup = async (req, res) => {
         await Referrer.findOneAndUpdate({ code: copy.code }, { $set: copy }, { upsert: true });
         restoredReferral.referrers += 1;
       } catch (e) {
-        console.warn('[Restore] Skipped referrer', copy.code, e.message);
+        warnings.push(`Skipped referrer ${copy.code}: ${e.message}`);
       }
     }
     if (restoredReferral.referrers > 0) {
-      const max = (await Referrer.find({}, 'code').lean()).reduce((m, r) => Math.max(m, parseInt((String(r.code).match(/\d+/) || ['0'])[0], 10)), 0);
-      await Sequence.updateOne({ key: 'referrer_id' }, { $max: { currentValue: max }, $setOnInsert: { prefix: 'REF-', padding: 4, startValue: 1, step: 1, description: 'Referrer code counter' } }, { upsert: true });
+      const maxRef = maxNumericSuffix((await Referrer.find({}, 'code').lean()).map((r) => r.code));
+      await Sequence.updateOne(
+        { key: 'referrer_id' },
+        {
+          $max: { currentValue: maxRef },
+          $setOnInsert: { prefix: 'REF-', padding: 4, startValue: 1, step: 1, description: 'Referrer code counter' },
+        },
+        { upsert: true }
+      );
     }
-    for (const c of Array.isArray(sourceData.commissions) ? sourceData.commissions : []) {
+    for (const c of Array.isArray(sections.commissions) ? sections.commissions : []) {
       if (!c || !c.customerId || !c.referrerCode) continue;
-      // a deleted customer's cancelled commission keeps its original link, so its history is not lost
-      const customer = await Customer.findOne({ customerId: c.customerId }).select('_id').lean();
-      const ref = customer ? customer._id : c.customerRef;
+      const ref = customerIdMap.get(c.customerId) || safeObjectId(c.customerRef);
       if (!ref) continue;
       const copy = { ...c, customerRef: ref };
       delete copy._id;
@@ -644,31 +941,74 @@ exports.restoreBackup = async (req, res) => {
         await Commission.findOneAndUpdate({ customerRef: ref }, { $set: copy }, { upsert: true });
         restoredReferral.commissions += 1;
       } catch (e) {
-        console.warn('[Restore] Skipped commission', c.customerId, e.message);
+        warnings.push(`Skipped commission for ${c.customerId}: ${e.message}`);
       }
     }
-    for (const p of Array.isArray(sourceData.payouts) ? sourceData.payouts : []) {
+    for (const p of Array.isArray(sections.payouts) ? sections.payouts : []) {
       if (!p || !p._id || !p.referrerCode) continue;
+      const oid = safeObjectId(p._id);
+      if (!oid) continue;
       const copy = { ...p };
-      const id = copy._id;
       delete copy._id;
       delete copy.__v;
       try {
-        await Payout.findOneAndUpdate({ _id: id }, { $set: copy }, { upsert: true });
+        await Payout.findOneAndUpdate({ _id: oid }, { $set: copy }, { upsert: true });
         restoredReferral.payouts += 1;
       } catch (e) {
-        console.warn('[Restore] Skipped payout', id, e.message);
+        warnings.push(`Skipped payout ${p._id}: ${e.message}`);
       }
     }
-    if (sourceData.commissionSettings && typeof sourceData.commissionSettings === 'object') {
-      await SystemSetting.findOneAndUpdate({ key: COMMISSION_SETTINGS_KEY }, { $set: { value: sourceData.commissionSettings } }, { upsert: true });
+    if (sections.commissionSettings && typeof sections.commissionSettings === 'object') {
+      await SystemSetting.findOneAndUpdate({ key: COMMISSION_SETTINGS_KEY }, { $set: { value: sections.commissionSettings } }, { upsert: true });
+    }
+
+    // 8c. Restore AI Strategic Reports
+    let restoredAiReports = 0;
+    for (const rep of Array.isArray(sections.aiReports) ? sections.aiReports : []) {
+      if (!rep || !rep.reportType || !rep.period) continue;
+      const copy = { ...rep };
+      delete copy._id;
+      delete copy.__v;
+      try {
+        await AiReport.findOneAndUpdate({ reportType: copy.reportType, period: copy.period }, { $set: copy }, { upsert: true });
+        restoredAiReports += 1;
+      } catch (e) {
+        warnings.push(`Skipped AI report ${copy.reportType}/${copy.period}: ${e.message}`);
+      }
+    }
+
+    // 8d. Merge WhatsApp Templates safely (never drops newer templates absent from old backups)
+    let restoredWaTemplates = 0;
+    if (sections.whatsappTemplates && typeof sections.whatsappTemplates === 'object') {
+      const existingWa = await SystemSetting.findOne({ key: WHATSAPP_TEMPLATES_KEY }).lean();
+      const mergedWa = { ...(existingWa?.value && typeof existingWa.value === 'object' ? existingWa.value : {}) };
+      let changed = 0;
+      for (const [k, v] of Object.entries(sections.whatsappTemplates)) {
+        if (typeof v === 'string' && v.length <= 2500 && !k.startsWith('$') && !k.includes('.')) {
+          mergedWa[k] = v;
+          changed += 1;
+        }
+      }
+      if (changed > 0) {
+        await SystemSetting.updateOne({ key: WHATSAPP_TEMPLATES_KEY }, { $set: { value: mergedWa } }, { upsert: true });
+        restoredWaTemplates = changed;
+      }
+    }
+
+    // 8e. Restore non-secret AI settings only (never overwrites or imports API keys)
+    if (sections.aiSettings && typeof sections.aiSettings === 'object') {
+      for (const key of NON_SECRET_AI_KEYS) {
+        if (typeof sections.aiSettings[key] === 'string' && sections.aiSettings[key].trim()) {
+          await SystemSetting.updateOne({ key }, { $set: { value: sections.aiSettings[key].trim() } }, { upsert: true });
+        }
+      }
     }
 
     // 9. Recreate staff accounts that are missing. Backups hold no passwords, so they come back switched off with a
     //    random password: the owner sets a new one and activates them. Existing accounts are never changed, and a
     //    backup file can never create an owner.
     let restoredUsers = 0;
-    for (const u of Array.isArray(sourceData.users) ? sourceData.users : []) {
+    for (const u of Array.isArray(sections.users) ? sections.users : []) {
       const email = String(u?.email || '').trim().toLowerCase();
       if (!email || !u.name || (await User.exists({ email }))) continue;
       await new User({
@@ -685,16 +1025,26 @@ exports.restoreBackup = async (req, res) => {
 
     res.json({
       success: true,
+      formatDetected: format,
+      checksumValid,
+      warnings,
       message: `${restoredUsers > 0 ? `${restoredUsers} staff account(s) came back switched off: set a new password and activate them under Employees. ` : ''}` +
-        `Database successfully restored! Restored ${restoredCustomers} customers, updated ID counter to ${maxIdVal}, and restored system configurations.`,
+        `Database successfully restored from ${format === 'v2-full' ? 'full v2' : format} backup! Restored ${restoredCustomers} customer(s)` +
+        `${generatedCustomerIds > 0 ? ` (${generatedCustomerIds} assigned new IDs)` : ''}` +
+        `${safeMaxCustomerNum > 0 ? `, ID counter safely at ${safeMaxCustomerNum}` : ''}.`,
       counts: {
         customers: restoredCustomers,
+        generatedCustomerIds,
         lostSales: restoredLostSales,
         dailyKpis: restoredKpis,
         users: restoredUsers,
         forms: restoredForms,
         salesTargets: restoredTargets,
+        yearlyTargets: restoredYearlyTargets,
         branding: restoredBranding,
+        aiReports: restoredAiReports,
+        whatsappTemplates: restoredWaTemplates,
+        ...restoredQuotes,
         ...restoredReferral,
       },
     });

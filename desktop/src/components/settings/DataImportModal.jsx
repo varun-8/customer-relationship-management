@@ -27,6 +27,8 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
   const [previewRows, setPreviewRows] = useState([]);
   const [allParsedRows, setAllParsedRows] = useState([]);
   const [jsonBackupData, setJsonBackupData] = useState(null);
+  const [jsonSummary, setJsonSummary] = useState(null);
+  const [restoreWarnings, setRestoreWarnings] = useState([]);
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [resultMessage, setResultMessage] = useState(null);
@@ -158,18 +160,64 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
     reader.onload = (evt) => {
       try {
         const parsed = JSON.parse(evt.target.result);
-        const dataSection = (parsed?.data && typeof parsed.data === 'object') ? parsed.data : parsed;
-        const customersList = dataSection?.customers || parsed?.customers || [];
-        const brandingData = dataSection?.branding || parsed?.branding || null;
-        const formsList = dataSection?.customerForms || (parsed?.formSchema ? [parsed.formSchema] : []);
+        const isArr = Array.isArray(parsed);
+        const dataSection = isArr
+          ? { customers: parsed }
+          : (parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed);
 
-        if (!parsed || (customersList.length === 0 && !brandingData && formsList.length === 0)) {
+        const listCount = (...keys) => {
+          for (const k of keys) {
+            if (Array.isArray(dataSection?.[k])) return dataSection[k].length;
+          }
+          return 0;
+        };
+
+        const customersList = Array.isArray(dataSection?.customers)
+          ? dataSection.customers
+          : (Array.isArray(dataSection?.records) ? dataSection.records : (Array.isArray(dataSection?.leads) ? dataSection.leads : []));
+
+        const summary = {
+          format: isArr
+            ? 'Old Basic Customers List'
+            : (parsed?.schemaVersion >= 2 ? 'Full v2 Backup' : (parsed?.data ? 'Legacy v1 Backup' : 'Legacy Flat Backup')),
+          customers: customersList.length,
+          lostSales: listCount('lostSales', 'lost_sales'),
+          dailyKpis: listCount('dailyKpis', 'dailyKPIs', 'kpis'),
+          quotations: listCount('quotations'),
+          catalogCategories: listCount('catalogCategories', 'categories'),
+          catalogItems: listCount('catalogItems', 'items'),
+          referrers: listCount('referrers'),
+          commissions: listCount('commissions'),
+          payouts: listCount('payouts'),
+          salesTargets: listCount('salesTargets', 'targets'),
+          yearlyTargets: listCount('yearlyTargets', 'yearly_targets'),
+          aiReports: listCount('aiReports', 'ai_reports', 'reports'),
+          customerForms: listCount('customerForms', 'forms') + (dataSection?.formSchema ? 1 : 0) + (dataSection?.customerForm ? 1 : 0),
+          users: listCount('users'),
+          hasBranding: Boolean(dataSection?.branding || (!isArr && parsed?.branding)),
+          hasWhatsAppTemplates: Boolean(dataSection?.whatsappTemplates || (!isArr && parsed?.whatsappTemplates)),
+          hasChecksum: Boolean(!isArr && parsed?.checksum),
+        };
+
+        const totalRecognized =
+          summary.customers + summary.lostSales + summary.dailyKpis + summary.quotations +
+          summary.catalogCategories + summary.catalogItems + summary.referrers + summary.commissions +
+          summary.payouts + summary.salesTargets + summary.yearlyTargets + summary.aiReports +
+          summary.customerForms + summary.users + (summary.hasBranding ? 1 : 0) + (summary.hasWhatsAppTemplates ? 1 : 0);
+
+        if (!parsed || typeof parsed !== 'object' || totalRecognized === 0) {
+          setJsonBackupData(null);
+          setJsonSummary(null);
+          setAllParsedRows([]);
+          setPreviewRows([]);
           setError('Invalid CRM JSON backup format or no recognizable CRM data inside.');
           return;
         }
 
         setJsonBackupData(parsed);
-        if (Array.isArray(customersList) && customersList.length > 0) {
+        setJsonSummary(summary);
+        setRestoreWarnings([]);
+        if (customersList.length > 0) {
           setAllParsedRows(customersList);
           setPreviewRows(customersList.slice(0, 5));
         } else {
@@ -177,6 +225,8 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
           setPreviewRows([]);
         }
       } catch (err) {
+        setJsonBackupData(null);
+        setJsonSummary(null);
         setError('Error parsing JSON backup file: ' + err.message);
       }
     };
@@ -201,10 +251,18 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
         setProgress(75);
         if (restoreRes && restoreRes.success) {
           if (fetchCustomers) await fetchCustomers();
+          if (restoreRes.counts?.branding && updateBranding) {
+            try {
+              const bRes = await api.getBranding();
+              if (bRes?.success && bRes.data) updateBranding(bRes.data);
+            } catch (e) {}
+          }
+          window.dispatchEvent(new CustomEvent('vasantham_manual_refresh'));
+          setRestoreWarnings(Array.isArray(restoreRes.warnings) ? restoreRes.warnings : []);
           setProgress(100);
           setResultMessage({
             success: true,
-            text: restoreRes.message || `Successfully restored database from backup!`,
+            text: restoreRes.message || 'Successfully restored database from backup!',
           });
           return;
         } else {
@@ -316,9 +374,19 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
           )}
 
           {resultMessage && (
-            <div style={{ padding: '14px 18px', borderRadius: '10px', background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#047857', fontSize: '13.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <CheckCircle size={18} color="#10B981" />
-              <span>{resultMessage.text}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ padding: '14px 18px', borderRadius: '10px', background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#047857', fontSize: '13.5px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <CheckCircle size={18} color="#10B981" />
+                <span>{resultMessage.text}</span>
+              </div>
+              {restoreWarnings.length > 0 && (
+                <div style={{ padding: '10px 14px', borderRadius: '10px', background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontSize: '12px', lineHeight: 1.5 }}>
+                  <b>Notes:</b>
+                  <ul style={{ margin: '4px 0 0', paddingLeft: '18px' }}>
+                    {restoreWarnings.map((w, i) => <li key={i}>{w}</li>)}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 
@@ -368,6 +436,47 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
                   style={{ display: 'none' }}
                 />
               </label>
+            </div>
+          )}
+
+          {/* JSON Backup Contents Summary */}
+          {mode === 'json' && jsonSummary && !resultMessage && (
+            <div style={{ padding: '14px 16px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                <span style={{ fontSize: '12.5px', fontWeight: '800', color: '#0F172A' }}>
+                  Detected Format: {jsonSummary.format}
+                </span>
+                <span style={{ fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '999px', background: jsonSummary.hasChecksum ? '#ECFDF5' : '#FEF3C7', color: jsonSummary.hasChecksum ? '#047857' : '#92400E' }}>
+                  {jsonSummary.hasChecksum ? 'Integrity Checksum Present' : 'Legacy / No Checksum (Safe Merge)'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '11.5px', color: '#334155', fontWeight: '600' }}>
+                {[
+                  ['Customers', jsonSummary.customers],
+                  ['Quotations', jsonSummary.quotations],
+                  ['Lost Sales', jsonSummary.lostSales],
+                  ['Daily KPIs', jsonSummary.dailyKpis],
+                  ['Referrers', jsonSummary.referrers],
+                  ['Commissions', jsonSummary.commissions],
+                  ['Payouts', jsonSummary.payouts],
+                  ['Catalog Categories', jsonSummary.catalogCategories],
+                  ['Catalog Items', jsonSummary.catalogItems],
+                  ['Monthly Targets', jsonSummary.salesTargets],
+                  ['Yearly Targets', jsonSummary.yearlyTargets],
+                  ['AI Reports', jsonSummary.aiReports],
+                  ['Forms', jsonSummary.customerForms],
+                  ['Staff Accounts', jsonSummary.users],
+                  ...(jsonSummary.hasBranding ? [['Branding', 'Yes']] : []),
+                  ...(jsonSummary.hasWhatsAppTemplates ? [['WhatsApp Templates', 'Yes']] : []),
+                ].filter(([, v]) => v === 'Yes' || Number(v) > 0).map(([label, v]) => (
+                  <span key={label} style={{ padding: '3px 9px', borderRadius: '999px', background: '#FFFFFF', border: '1px solid #CBD5E1' }}>
+                    {label}: <b>{v}</b>
+                  </span>
+                ))}
+              </div>
+              <p style={{ margin: 0, fontSize: '11.5px', color: '#64748B' }}>
+                Existing newer records, passwords, API keys, and audit history are preserved and never erased when restoring an older backup.
+              </p>
             </div>
           )}
 
@@ -460,7 +569,7 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
           {!resultMessage && (
             <button
               type="button"
-              disabled={importing || allParsedRows.length === 0}
+              disabled={importing || (mode === 'json' ? !jsonBackupData : allParsedRows.length === 0)}
               onClick={handleRunImport}
               className="btn btn-primary"
               style={{
@@ -475,7 +584,13 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
               }}
             >
               <CheckCircle size={15} />
-              <span>{importing ? `Importing (${progress}%)...` : `Import ${allParsedRows.length} Records Now`}</span>
+              <span>
+                {importing
+                  ? `Importing (${progress}%)...`
+                  : mode === 'json'
+                    ? (allParsedRows.length > 0 ? `Restore Backup (${allParsedRows.length} Customers)` : 'Restore Backup Now')
+                    : `Import ${allParsedRows.length} Records Now`}
+              </span>
             </button>
           )}
         </div>

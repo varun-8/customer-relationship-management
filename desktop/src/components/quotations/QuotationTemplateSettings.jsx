@@ -11,24 +11,15 @@ import {
   Printer,
   Check,
   Sparkles,
+  FileJson,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { QuoteError } from './QuoteError';
 import { DEFAULT_TEMPLATE, amountInWords, dmy, inr, mergeTemplate } from './quoteMath';
-import { SignaturePad } from '../common/SignaturePad';
+import { QuotationImportModal } from './QuotationImportModal';
 import './quotations.css';
-
-const ACCENT_PRESETS = [
-  { label: 'Showroom Brand', value: '' },
-  { label: 'Royal Blue', value: '#2563EB' },
-  { label: 'Emerald', value: '#0F766E' },
-  { label: 'Slate Ink', value: '#0F172A' },
-  { label: 'Indigo', value: '#4F46E5' },
-  { label: 'Warm Amber', value: '#B45309' },
-  { label: 'Burgundy', value: '#9F1239' },
-];
 
 const TITLE_PRESETS = ['QUOTATION', 'ESTIMATE', 'PROFORMA INVOICE', 'PRICE QUOTE'];
 
@@ -166,6 +157,7 @@ export const QuotationTemplateSettings = () => {
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState('');
+  const [showImportModal, setShowImportModal] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
   const savedTimerRef = useRef(null);
 
@@ -265,9 +257,7 @@ export const QuotationTemplateSettings = () => {
     );
   }
 
-  const activeColor = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(tpl.accentColor || '')
-    ? tpl.accentColor
-    : (branding?.primaryColor || '#2563EB');
+  const activeColor = '#111111';
   const sym = settings.currencySymbol || '₹';
   const showTaxCol = tpl.showTaxCol === 'always' || (tpl.showTaxCol !== 'never' && (sampleQuote.taxTotal > 0));
   const paymentEntries = tpl.showPaymentDetails
@@ -302,9 +292,12 @@ export const QuotationTemplateSettings = () => {
           <button type="button" className="cs-secondary" onClick={resetDefaults} disabled={busy}>
             <RotateCcw size={14} /> Reset Default
           </button>
-          <button type="button" className="cs-primary" onClick={handleSave} disabled={busy}>
-            <Save size={15} /> {busy ? 'Saving…' : 'Save Template'}
-          </button>
+            <button type="button" className="cs-secondary" onClick={() => setShowImportModal(true)}>
+              <FileJson size={15} /> Endpoints, Prompt &amp; Import
+            </button>
+            <button type="button" className="cs-primary" onClick={handleSave} disabled={busy}>
+              <Save size={15} /> {busy ? 'Saving…' : 'Save Template'}
+            </button>
         </div>
       </div>
 
@@ -355,31 +348,9 @@ export const QuotationTemplateSettings = () => {
               </div>
 
               <div className="qt-group">
-                <label className="qt-label">Accent Color</label>
-                <div className="qt-colors">
-                  {ACCENT_PRESETS.map((c) => {
-                    const selected = (tpl.accentColor || '') === c.value;
-                    const swatchColor = c.value || branding?.primaryColor || '#2563EB';
-                    return (
-                      <button
-                        key={c.label}
-                        type="button"
-                        className={`qt-color-pill ${selected ? 'is-on' : ''}`}
-                        onClick={() => setField('accentColor', c.value)}
-                      >
-                        <span className="qt-dot" style={{ background: swatchColor }} />
-                        <span>{c.label}</span>
-                      </button>
-                    );
-                  })}
-                  <label className="qt-color-picker" title="Custom hex accent color">
-                    <input
-                      type="color"
-                      value={activeColor}
-                      onChange={(e) => setField('accentColor', e.target.value.toUpperCase())}
-                    />
-                    <span>Custom</span>
-                  </label>
+                <label className="qt-label">Color Theme</label>
+                <div style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: 12.5, color: '#334155', lineHeight: 1.45 }}>
+                  <b>Black &amp; White (Print-Ready Executive Mode)</b> — Quotations render in crisp monochrome with your company logo on PDFs and printable pages.
                 </div>
               </div>
 
@@ -606,16 +577,6 @@ export const QuotationTemplateSettings = () => {
                         Signatory Role Label
                         <input value={tpl.signatoryLabel} maxLength={60} onChange={(e) => setField('signatoryLabel', e.target.value)} />
                       </label>
-                      <div className="cs-field wide">
-                        Authorized E-Signature (drawn or uploaded)
-                        <SignaturePad
-                          value={tpl.signatorySignatureImage}
-                          onChange={(img) => setField('signatorySignatureImage', img)}
-                          height={120}
-                          allowUpload
-                          placeholder="Draw authorized signature or upload PNG stamp"
-                        />
-                      </div>
                     </>
                   )}
                 </div>
@@ -797,11 +758,6 @@ export const QuotationTemplateSettings = () => {
                     )}
                     {tpl.showSignatory && (
                       <div className="qtp-sig is-right">
-                        {tpl.signatorySignatureImage && (
-                          <div style={{ marginBottom: 4, display: 'flex', justifyContent: 'flex-end' }}>
-                            <img src={tpl.signatorySignatureImage} alt="Authorized Signature" style={{ maxHeight: 34, maxWidth: 130, objectFit: 'contain' }} />
-                          </div>
-                        )}
                         <b>{tpl.signatoryName || `For ${branding?.appName || 'Showroom'}`}</b>
                         <span>{tpl.signatoryLabel || 'Authorized Signatory'}</span>
                       </div>
@@ -818,6 +774,19 @@ export const QuotationTemplateSettings = () => {
           </div>
         </div>
       </div>
+
+      {showImportModal && (
+        <QuotationImportModal
+          initialTab="endpoints"
+          onClose={() => setShowImportModal(false)}
+          onTemplateImported={(nextSettings) => {
+            if (nextSettings) {
+              setSettings(nextSettings);
+              setTpl(mergeTemplate(nextSettings));
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -524,8 +524,10 @@ export const SettingsView = ({
     try {
       const res = await api.exportBackup();
       if (!res?.success || !res.data) throw new Error(res?.message || 'Could not build the backup');
-      const backupData = { ...res.data, whatsappTemplates: waTemplates };
-      const jsonStr = JSON.stringify(backupData, null, 2);
+      const backupData = res.data?.data?.whatsappTemplates
+        ? res.data
+        : { ...res.data, whatsappTemplates: waTemplates };
+      const jsonStr = JSON.stringify(backupData);
       const blob = new Blob([jsonStr], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');

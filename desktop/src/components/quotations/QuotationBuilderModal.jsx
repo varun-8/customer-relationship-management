@@ -3,16 +3,14 @@ import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X, FileText, Search, Plus, Trash2, Ruler, Download, Printer, MessageCircle, CheckCircle2, XCircle,
-  ShieldAlert, ShieldCheck, Copy, PackageOpen, Save, Clock, PenTool, Link2, GitBranch, IndianRupee, BookmarkPlus,
+  ShieldAlert, ShieldCheck, Copy, PackageOpen, Save, Clock, GitBranch, IndianRupee, BookmarkPlus,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { SignaturePad } from '../common/SignaturePad';
 import { ConfirmDialog } from '../common/ConfirmDialog';
-import { copyText } from '../../utils/clipboard';
 import { computeTotals, lineQty, inr, dmy, quotationMessage, whatsappLink } from './quoteMath';
 import './quotations.css';
 
@@ -60,12 +58,6 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState(null);
-  const [showSignModal, setShowSignModal] = useState(false);
-  const [sigImage, setSigImage] = useState('');
-  const [signerName, setSignerName] = useState(customerName || '');
-  const [signerPhone, setSignerPhone] = useState(quotePhone || '');
-  const [signing, setSigning] = useState(false);
-  const [signErr, setSignErr] = useState('');
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [advanceInput, setAdvanceInput] = useState('');
   const [paymentMode, setPaymentMode] = useState('UPI');
@@ -104,9 +96,8 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
     else onClose();
   }, [isDirty, onClose]);
 
-  useEscapeKey(!showSignModal && !showOrderModal && !showDiscardConfirm, requestClose);
+  useEscapeKey(!showOrderModal && !showDiscardConfirm, requestClose);
 
-  useEscapeKey(showSignModal, () => !signing && setShowSignModal(false));
   useEscapeKey(showOrderModal, () => !confirmingOrder && setShowOrderModal(false));
 
   useEffect(() => {
@@ -352,55 +343,6 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
     toast.success(decision === 'approved' ? 'Discount approved.' : 'Discount rejected.', 'Quotation');
   });
 
-  const onOpenESign = () => run('sign', async () => {
-    let q = quote;
-    if (!readOnly) {
-      q = await save();
-    }
-    if (q.approval?.status === 'pending') throw Object.assign(new Error('The discount needs owner approval before this quotation can be signed.'), { status: 403 });
-    if (q.approval?.status === 'rejected') throw Object.assign(new Error('The discount was rejected. Reduce the discount first.'), { status: 403 });
-    setSignerName(q.customerName || customerName || '');
-    setSignerPhone(q.phone || customerPhone || '');
-    setSigImage('');
-    setSignErr('');
-    setShowSignModal(true);
-  });
-
-  const submitSignature = async () => {
-    if (!signerName.trim()) { setSignErr('Enter the signer name.'); return; }
-    if (!sigImage) { setSignErr('Please draw the signature above.'); return; }
-    setSigning(true); setSignErr('');
-    try {
-      const res = await api.signQuotation(quote._id, {
-        signatureImage: sigImage,
-        signerName: signerName.trim(),
-        signerPhone: signerPhone.trim(),
-        signedVia: 'desktop',
-      });
-      setQuote(res.data);
-      onSaved && onSaved(res.data);
-      setShowSignModal(false);
-      toast.success(`${res.data.number} digitally signed & accepted.`, 'E-Sign Complete');
-    } catch (e) {
-      setSignErr(e?.message || 'Could not save signature.');
-    } finally {
-      setSigning(false);
-    }
-  };
-
-  const onCopySignLink = () => run('link', async () => {
-    const q = readOnly ? quote : await save();
-    const res = await api.getQuotationPrintLink(q._id);
-    const relPath = res?.data?.path;
-    if (!relPath) throw new Error('Could not generate quotation link.');
-    const origin = window.location.origin && !window.location.origin.startsWith('file:')
-      ? window.location.origin
-      : (localStorage.getItem('vasantham_api_origin') || 'http://localhost:5000');
-    const fullUrl = `${origin.replace(/\/$/, '')}${relPath}`;
-    await copyText(fullUrl);
-    toast.success('Customer view & e-sign link copied to clipboard.', 'Link Copied');
-  });
-
   const onCreateRevision = () => run('revise', async () => {
     const res = await api.reviseQuotation(quote._id);
     toast.success(`Revision ${res.data.number} created.`, 'Revision Created');
@@ -437,9 +379,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
 
   const whyNot = lines.length === 0 ? 'Add at least one product to the quotation.' : lines.some((l) => !l.name.trim()) ? 'Every line needs a name.' : lines.some((l) => l.rate !== '' && Number(l.rate) < 0) ? 'Price must be 0 or more.' : lines.some((l) => !(lineQty({ ...l, area: l.useArea ? l.area : 0 }) > 0)) ? 'Every line needs a quantity or an area above 0.' : '';
   const canSave = lines.length > 0 && lines.every((l) => l.name.trim() && Number(l.rate || 0) >= 0 && lineQty({ ...l, area: l.useArea ? l.area : 0 }) > 0);
-  const isSigned = Boolean(quote?.signature?.signedAt);
   const isOrderConfirmed = Boolean(quote?.orderConfirmation?.confirmedAt);
-  const canESign = !isSigned && !isOrderConfirmed && quote?.status !== 'declined' && approval !== 'pending' && approval !== 'rejected' && (readOnly || canSave);
   const canConfirmOrder = readOnly && quote?.status === 'accepted' && !isOrderConfirmed;
   const revDelta = quote?.previousTotal !== null && quote?.previousTotal !== undefined
     ? Math.round((Number(quote?.total) || 0) - Number(quote.previousTotal))
@@ -730,24 +670,6 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
                 </label>
               </section>
 
-              {isSigned && (
-                <section className="qb-approval is-approved">
-                  <ShieldCheck size={18} />
-                  <div style={{ flex: 1 }}>
-                    <b>Digitally Signed &amp; Accepted</b>
-                    <span>
-                      Signed by {quote.signature.signerName || customerName}
-                      {quote.signature.signedAt ? ` on ${new Date(quote.signature.signedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}
-                      {quote.signature.signedVia ? ` (${quote.signature.signedVia.replace('_', ' ')})` : ''}
-                    </span>
-                    {quote.signature.customerImage && (
-                      <div style={{ marginTop: 8, padding: 8, background: '#fff', borderRadius: 8, border: '1px solid #A7F3D0', display: 'inline-block' }}>
-                        <img src={quote.signature.customerImage} alt="Customer signature" style={{ maxHeight: 54, maxWidth: 180, display: 'block', objectFit: 'contain' }} />
-                      </div>
-                    )}
-                  </div>
-                </section>
-              )}
             </aside>
           </div>
         )}
@@ -792,17 +714,9 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
             )}
           </div>
           <div className="qb-foot-right">
-            <button type="button" className="qb-btn" onClick={onCopySignLink} disabled={Boolean(busy) || (!readOnly && !canSave)} title="Copy view & e-sign link for customer">
-              <Link2 size={15} /> {busy === 'link' ? 'Copying…' : 'Sign Link'}
-            </button>
             <button type="button" className="qb-btn" onClick={onPrint} disabled={Boolean(busy) || (!readOnly && !canSave)}><Printer size={15} /> {busy === 'print' ? 'Opening…' : 'Print'}</button>
             <button type="button" className="qb-btn" onClick={onPdf} disabled={Boolean(busy) || (!readOnly && !canSave)}><Download size={15} /> {busy === 'pdf' ? 'Preparing…' : 'PDF'}</button>
             <button type="button" className="qb-btn qb-btn-wa" onClick={onWhatsApp} disabled={Boolean(busy) || (!readOnly && !canSave) || !customerPhone}><MessageCircle size={15} /> {busy === 'wa' ? 'Opening…' : readOnly ? 'WhatsApp' : 'Send on WhatsApp'}</button>
-            {canESign && (
-              <button type="button" className="qb-btn qb-btn-ok" onClick={onOpenESign} disabled={Boolean(busy)}>
-                <PenTool size={15} /> {busy === 'sign' ? 'Preparing…' : 'E-Sign & Accept'}
-              </button>
-            )}
             {!readOnly && (
               <button type="button" className="qb-btn qb-btn-primary" onClick={onSaveDraft} disabled={Boolean(busy) || !canSave}>
                 {needsApproval && !isOwner ? <Clock size={15} /> : <Save size={15} />} {busy === 'save' ? 'Saving…' : needsApproval && !isOwner ? 'Save & ask approval' : 'Save draft'}
@@ -812,42 +726,6 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
         </footer>
       </div>
 
-      {showSignModal && (
-        <div className="cs-modal-backdrop" style={{ zIndex: 100025 }} onClick={() => !signing && setShowSignModal(false)} role="presentation">
-          <div className="cs-modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <header>
-              <h3>Customer E-Sign &amp; Accept</h3>
-              <button type="button" className="qb-x" onClick={() => !signing && setShowSignModal(false)} aria-label="Close"><X size={18} /></button>
-            </header>
-            <div className="cs-body">
-              <div className="cs-note">
-                Quotation <b>{quote?.number}</b> · Grand Total <b>{inr(quote?.total ?? view.total, sym)}</b>. Signing marks this quotation as accepted and embeds the signature on the PDF.
-              </div>
-              <div className="cs-form">
-                <label className="cs-field">
-                  Signer Name *
-                  <input value={signerName} maxLength={80} onChange={(e) => setSignerName(e.target.value)} placeholder="Customer full name" />
-                </label>
-                <label className="cs-field">
-                  Signer Phone
-                  <input value={signerPhone} maxLength={30} onChange={(e) => setSignerPhone(e.target.value)} placeholder="Optional" />
-                </label>
-                <div className="cs-field wide">
-                  Draw Customer Signature *
-                  <SignaturePad value={sigImage} onChange={setSigImage} height={150} placeholder="Customer signs here with mouse, trackpad, or touch" />
-                </div>
-              </div>
-              {signErr && <p className="cs-err" style={{ margin: 0 }}>{signErr}</p>}
-            </div>
-            <footer>
-              <button type="button" className="cs-secondary" onClick={() => setShowSignModal(false)} disabled={signing}>Cancel</button>
-              <button type="button" className="cs-primary" style={{ background: '#059669' }} onClick={submitSignature} disabled={signing}>
-                <PenTool size={14} /> {signing ? 'Signing…' : 'Accept & Sign Quotation'}
-              </button>
-            </footer>
-          </div>
-        </div>
-      )}
       {showOrderModal && (
         <div className="cs-modal-backdrop" style={{ zIndex: 100026 }} onClick={() => !confirmingOrder && setShowOrderModal(false)} role="presentation">
           <div className="cs-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">

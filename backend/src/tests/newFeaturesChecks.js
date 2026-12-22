@@ -226,5 +226,52 @@ module.exports = async ({ makeRequest, baseUrl, ownerToken }) => {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 
+  console.log('\n[New Features] Custom B&W quotation schema, import & e-sign removal...');
+  const schemaRes = await call(ownerToken, '/api/quotations/template-schema');
+  check(
+    schemaRes.status === 200 &&
+      schemaRes.data?.data?.endpoints?.importQuotation === 'POST /api/quotations/import' &&
+      Boolean(schemaRes.data?.data?.sampleImportPayload?.lines?.length),
+    'template-schema returns endpoints, branding, settings & sampleImportPayload',
+    schemaRes.data
+  );
+
+  const badImport = await call(ownerToken, '/api/quotations/import', 'POST', { customerName: 'Missing Lines' });
+  check(badImport.status === 400, 'import rejects quotation without lines with 400', badImport.data);
+
+  const goodImport = await call(ownerToken, '/api/quotations/import', 'POST', {
+    customerName: 'Imported B&W Client',
+    phone: '9876543210',
+    lines: [
+      {
+        room: 'Living Floor',
+        category: 'Tiles',
+        name: 'Vitrified Tile 600x1200mm',
+        unit: 'box',
+        qty: 10,
+        rate: 800,
+        taxPct: 18,
+      },
+    ],
+  });
+  check(goodImport.status === 201 && Boolean(goodImport.data?.data?._id), 'import creates valid draft quotation', goodImport.data);
+  const importedId = goodImport.data.data._id;
+
+  const removedSign = await call(ownerToken, `/api/quotations/${importedId}/sign`, 'POST', { signerName: 'Test' });
+  check(removedSign.status === 404, 'removed e-sign route returns 404', removedSign.data);
+
+  const printLinkRes = await call(ownerToken, `/api/quotations/${importedId}/print-link`);
+  check(printLinkRes.status === 200 && Boolean(printLinkRes.data?.data?.path), 'print-link returns signed print URL');
+  const htmlFetch = await fetch(`${baseUrl}${printLinkRes.data.data.path}`);
+  const htmlText = await htmlFetch.text();
+  check(
+    htmlFetch.status === 200 &&
+      htmlText.includes('Grand Total') &&
+      (htmlText.includes('#111111') || htmlText.includes('#111')) &&
+      !htmlText.includes('#2563EB') &&
+      !htmlText.includes('openSignModal'),
+    'public print HTML renders monochrome B&W quotation without e-sign widgets'
+  );
+
   console.log(`  ✅ All ${passed} new-feature checks passed`);
 };

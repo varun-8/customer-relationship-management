@@ -1,13 +1,14 @@
 import { QuoteError } from './QuoteError';
 import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, FileText, Download, Printer, LayoutTemplate, Search, Trash2, Copy, Check, X, FileSpreadsheet, MessageCircle, FileX } from 'lucide-react';
+import { Plus, FileText, Download, Printer, LayoutTemplate, Search, Trash2, Copy, Check, X, FileSpreadsheet, MessageCircle, FileX, FileJson } from 'lucide-react';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useLiveEvents } from '../../hooks/useLiveEvents';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { LostSaleModal } from '../lost-sales/LostSaleModal';
+import { QuotationImportModal } from './QuotationImportModal';
 import { notifyError } from './quoteErrors';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -120,6 +121,7 @@ export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => 
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [lostQuoteCustomer, setLostQuoteCustomer] = useState(null);
+  const [importModalTab, setImportModalTab] = useState(null);
   const branding = useBranding();
   const toast = useToast();
 
@@ -304,6 +306,11 @@ export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => 
               <FileSpreadsheet size={15} /> Export CSV
             </button>
           )}
+          {!customer && (
+            <button type="button" className="cs-secondary" onClick={() => setImportModalTab('quotation')} title="Import custom quotation JSON, view API endpoints, or copy AI customization prompt">
+              <FileJson size={15} /> Import / Prompt
+            </button>
+          )}
           {!customer && isOwner && onOpenTemplateSettings && (
             <button type="button" className="cs-secondary" onClick={onOpenTemplateSettings}>
               <LayoutTemplate size={15} /> Customize template
@@ -407,7 +414,6 @@ export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => 
                     {r.orderConfirmation?.confirmedAt && (
                       <span className="qp-chip accepted" title={`Advance: ${inr(r.orderConfirmation.advancePaid)} · Balance: ${inr(r.orderConfirmation.balanceDue)}`}>Order confirmed</span>
                     )}{' '}
-                    {r.signature?.signedAt && !r.orderConfirmation?.confirmedAt && <span className="qp-chip accepted">Signed</span>}{' '}
                     {r.approval?.status === 'pending' && <span className="qp-chip pending">{isOwner ? 'Approve?' : 'Awaiting approval'}</span>}
                     {r.approval?.status === 'rejected' && <span className="qp-chip rejected">Discount rejected</span>}
                   </td>
@@ -513,6 +519,18 @@ export const QuotationsPanel = ({ customer = null, onOpenTemplateSettings }) => 
         onCancel={() => !deleting && setConfirmDelete(null)}
         onConfirm={handleDeleteConfirm}
       />
+
+      {importModalTab && (
+        <QuotationImportModal
+          initialTab={importModalTab}
+          onClose={() => setImportModalTab(null)}
+          onQuotationImported={(created) => {
+            load();
+            if (created) setBuilder({ quote: created });
+          }}
+          onTemplateImported={() => load()}
+        />
+      )}
 
       {lostQuoteCustomer && (
         <LostSaleModal

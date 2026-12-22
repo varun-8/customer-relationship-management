@@ -364,7 +364,7 @@ const RulesTab = ({ onOpenTemplate }) => {
         <label className="cs-field wide">Terms &amp; conditions<textarea rows={5} value={s.terms} onChange={(e) => set('terms', e.target.value)} /></label>
         <label className="cs-field wide">Footer line<input value={s.footerNote} onChange={(e) => set('footerNote', e.target.value)} /></label>
       </div>
-      {err && <p className="cs-err">{err}</p>}
+      {err && <QuoteError error={err} action="save the quotation settings" onDismiss={() => setErr(null)} />}
       <div><button type="button" className="cs-primary" onClick={save} disabled={busy}><Save size={15} /> {busy ? 'Saving…' : 'Save quotation settings'}</button></div>
     </>
   );

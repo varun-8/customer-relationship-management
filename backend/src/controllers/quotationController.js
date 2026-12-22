@@ -7,7 +7,7 @@ const { generateNextId } = require('../utils/idGenerator');
 const { syncCustomerCommission } = require('../utils/commissionSync');
 const { getJwtSecret } = require('../utils/secrets');
 const { toDateString } = require('../utils/date');
-const { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, sanitizeTemplate, safeSignatureDataUrl, computeQuotation } = require('../utils/quotation');
+const { SETTINGS_KEY, DEFAULT_SETTINGS, getSettings, sanitizeTemplate, computeQuotation } = require('../utils/quotation');
 const { renderQuotationHtml } = require('../utils/quotationHtml');
 
 const fail = (res, message, code = 400) => res.status(code).json({ success: false, message });
@@ -542,10 +542,11 @@ exports.importQuotation = async (req, res) => {
       customerDoc = await Customer.findById(body.customerRef).lean();
     }
 
-    const number = await generateNextId('quotation_no', { prefix: settings.prefix || 'QT-', padding: 5 });
+    const seq = await generateNextId('quotation_no');
+    const number = `${settings.prefix || ''}${String(seq.number).padStart(5, '0')}`;
     const rawValid = clean(body.validUntil, 10);
     const validUntil = /^\d{4}-\d{2}-\d{2}$/.test(rawValid) ? rawValid : addDays(settings.validityDays || 15);
-    const needsApproval = Boolean(settings.requireApproval && calc.totals.discountPct > Number(settings.approvalThresholdPct || 0) && !isPrivileged(req.user));
+    if (validUntil < toDateString(new Date())) return fail(res, 'The valid-until date cannot be in the past.');
 
     const created = await Quotation.create({
       number,
@@ -560,15 +561,11 @@ exports.importQuotation = async (req, res) => {
       documentTitle: clean(body.documentTitle, 40),
       lines: calc.lines,
       additionalCharges: calc.additionalCharges || [],
-      chargesTotal: calc.totals.chargesTotal || 0,
       discountType,
-      discountValue,
+      discountValue: Math.max(discountValue, 0),
       ...calc.totals,
       status: 'draft',
-      approval: {
-        status: needsApproval ? 'pending' : 'not_required',
-        requestedBy: needsApproval ? (req.user?.name || 'Staff') : '',
-      },
+      approval: approvalFor(settings, calc.totals, req.user, null),
       validUntil,
       notes: clean(body.notes, 2000),
       terms: body.terms !== undefined ? clean(body.terms, 4000) : (settings.terms || ''),
