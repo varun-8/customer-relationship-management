@@ -1,7 +1,7 @@
 {
   "name": "vasantham-crm-desktop",
   "private": true,
-  "version": "1.0.82",
+  "version": "1.0.83",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -59,7 +59,8 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Vasantham CRM",
       "uninstallDisplayName": "Vasantham CRM",
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
     },
     "compression": "maximum",
     "asar": true,

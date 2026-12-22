@@ -164,23 +164,11 @@ export const EmployeeManagementView = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="staff-header-actions">
           <button
             type="button"
+            className="staff-btn"
             onClick={fetchUsers}
-            style={{
-              padding: '9px 14px',
-              borderRadius: '10px',
-              border: '1px solid #E2E8F0',
-              background: '#FFFFFF',
-              color: '#475569',
-              fontSize: '12.5px',
-              fontWeight: '600',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
             title="Refresh list"
           >
             <RefreshCw size={14} className={loading ? 'spin' : ''} />
@@ -189,6 +177,7 @@ export const EmployeeManagementView = () => {
 
           <button
             type="button"
+            className="staff-btn"
             onClick={() => {
               if (!filteredUsers.length) {
                 toast.warning('No staff records to export');
@@ -223,19 +212,6 @@ export const EmployeeManagementView = () => {
               );
               toast.success('Staff spreadsheet exported');
             }}
-            style={{
-              background: '#FFFFFF',
-              color: '#334155',
-              border: '1px solid #CBD5E1',
-              borderRadius: '10px',
-              padding: '9px 14px',
-              fontSize: '13px',
-              fontWeight: '700',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
           >
             <Download size={14} />
             <span>Export CSV</span>
@@ -243,26 +219,13 @@ export const EmployeeManagementView = () => {
 
           <button
             type="button"
+            className="staff-btn primary"
             onClick={() => {
               setEditingEmployee(null);
               setShowModal(true);
             }}
-            style={{
-              background: '#2563EB',
-              color: '#FFFFFF',
-              border: 'none',
-              borderRadius: '10px',
-              padding: '9px 18px',
-              fontSize: '13px',
-              fontWeight: '700',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 2px 8px rgba(37, 99, 235, 0.25)',
-            }}
           >
-            <UserPlus size={16} />
+            <UserPlus size={15} />
             <span>Add Staff Member</span>
           </button>
         </div>
@@ -355,19 +318,34 @@ export const EmployeeManagementView = () => {
           />
         </div>
       ) : loading ? (
-        <div
-          style={{
-            background: '#FFFFFF',
-            borderRadius: '14px',
-            padding: '50px 20px',
-            textAlign: 'center',
-            border: '1px solid #E2E8F0',
-          }}
-        >
-          <RefreshCw size={24} color="#2563EB" className="spin" style={{ margin: '0 auto 10px' }} />
-          <p style={{ color: '#64748B', fontWeight: '600', fontSize: '13.5px', margin: 0 }}>
-            Loading showroom staff directory...
-          </p>
+        <div className="staff-table-card">
+          <div className="staff-table-scroll">
+            <table className="staff-table">
+              <thead>
+                <tr>
+                  <th>Staff Name</th>
+                  <th>Login Email</th>
+                  <th>Role</th>
+                  <th>Phone</th>
+                  <th>Activity</th>
+                  <th>Last Login</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[0, 1, 2, 3].map((r) => (
+                  <tr key={r}>
+                    {[140, 150, 90, 96, 170, 92, 72, 160].map((w, c) => (
+                      <td key={c}>
+                        <div className="table-skeleton-pill" style={{ width: w, height: 14, borderRadius: 6 }} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : filteredUsers.length === 0 ? (
         <div
@@ -425,27 +403,20 @@ export const EmployeeManagementView = () => {
           )}
         </div>
       ) : (
-        /* MINIMALIST TABLE VIEW */
-        <div
-          style={{
-            background: '#FFFFFF',
-            borderRadius: '14px',
-            border: '1px solid #E2E8F0',
-            overflow: 'hidden',
-          }}
-        >
-          <div className="table-responsive">
-            <table className="kpi-table staff-table" style={{ width: '100%', margin: 0 }}>
+        /* FORMATTED STAFF TABLE VIEW */
+        <div className="staff-table-card">
+          <div className="staff-table-scroll">
+            <table className="staff-table">
               <thead>
                 <tr>
-                  <th style={{ paddingLeft: '18px' }}>Staff Name</th>
+                  <th>Staff Name</th>
                   <th>Login Email</th>
                   <th>Role</th>
                   <th>Phone</th>
                   <th>Activity</th>
                   <th>Last Login</th>
                   <th>Status</th>
-                  <th style={{ textAlign: 'right', paddingRight: '18px' }}>Actions</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -454,30 +425,15 @@ export const EmployeeManagementView = () => {
                   const isPrimaryAdmin = u.email === 'owner@vasantham.com';
                   const isActive = u.active !== false;
                   const initial = (u.name || 'S').charAt(0).toUpperCase();
+                  const overdueCount = u.stats?.overdueFollowups ?? 0;
 
                   return (
                     <tr key={u._id}>
                       {/* Name */}
-                      <td style={{ paddingLeft: '18px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <div
-                            style={{
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: '50%',
-                              background: isOwner ? '#F5F3FF' : '#EFF6FF',
-                              color: isOwner ? '#7C3AED' : '#2563EB',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontWeight: '700',
-                              fontSize: '13px',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {initial}
-                          </div>
-                          <span style={{ fontWeight: '700', color: '#0F172A', fontSize: '13.5px' }}>{u.name}</span>
+                      <td>
+                        <div className="staff-name-cell">
+                          <div className={`staff-avatar ${isOwner ? 'owner' : 'exec'}`}>{initial}</div>
+                          <span className="staff-name-text">{u.name}</span>
                         </div>
                       </td>
 
@@ -488,27 +444,32 @@ export const EmployeeManagementView = () => {
 
                       {/* Role */}
                       <td>
-                        <span className={`staff-role ${isOwner ? 'owner' : 'exec'}`}>{isOwner ? 'Owner' : 'Sales executive'}</span>
+                        <span className={`staff-role ${isOwner ? 'owner' : 'exec'}`}>
+                          {isOwner ? <Crown size={12} /> : <Briefcase size={12} />}
+                          {isOwner ? 'Owner' : 'Sales Executive'}
+                        </span>
                       </td>
 
                       {/* Phone */}
                       <td>
-                        <span style={{ fontSize: '12.5px', color: '#64748B' }}>{u.phone || '—'}</span>
+                        <span className="staff-phone">{u.phone || '—'}</span>
                       </td>
 
                       {/* Activity metrics */}
                       <td>
-                        <div style={{ fontSize: '11.5px', color: '#334155', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                          <b>{u.stats?.leads ?? 0}</b> leads · <b>{u.stats?.quotes ?? 0}</b> quotes · <b style={{ color: '#059669' }}>{u.stats?.orders ?? 0}</b> won
-                          {(u.stats?.overdueFollowups ?? 0) > 0 && (
-                            <span style={{ marginLeft: 5, color: '#DC2626', fontWeight: 700 }}>({u.stats.overdueFollowups} overdue)</span>
+                        <div className="staff-metrics">
+                          <span className="staff-metric-pill"><b>{u.stats?.leads ?? 0}</b> leads</span>
+                          <span className="staff-metric-pill"><b>{u.stats?.quotes ?? 0}</b> quotes</span>
+                          <span className="staff-metric-pill won"><b>{u.stats?.orders ?? 0}</b> won</span>
+                          {overdueCount > 0 && (
+                            <span className="staff-metric-pill overdue"><b>{overdueCount}</b> overdue</span>
                           )}
                         </div>
                       </td>
 
                       {/* Last Login */}
                       <td>
-                        <span style={{ fontSize: '11.5px', color: '#64748B', whiteSpace: 'nowrap' }}>
+                        <span className="staff-login-time">
                           {u.lastLoginAt
                             ? new Date(u.lastLoginAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
                             : 'Never'}
@@ -520,28 +481,17 @@ export const EmployeeManagementView = () => {
                         <button
                           type="button"
                           onClick={() => handleToggleStatus(u)}
-                          style={{
-                            background: isActive ? '#ECFDF5' : '#F1F5F9',
-                            color: isActive ? '#059669' : '#64748B',
-                            border: 'none',
-                            padding: '3px 8px',
-                            borderRadius: '10px',
-                            fontSize: '11.5px',
-                            fontWeight: '700',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
+                          className={`staff-status-btn ${isActive ? 'active' : 'inactive'}`}
+                          title={isActive ? 'Click to deactivate login' : 'Click to activate login'}
                         >
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: isActive ? '#10B981' : '#94A3B8' }} />
+                          <span className="staff-status-dot" />
                           <span>{isActive ? 'Active' : 'Inactive'}</span>
                         </button>
                       </td>
 
                       {/* Actions */}
-                      <td style={{ textAlign: 'right', paddingRight: '18px' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                      <td>
+                        <div className="staff-actions">
                           <button
                             type="button"
                             onClick={() => {
@@ -549,8 +499,10 @@ export const EmployeeManagementView = () => {
                               setShowModal(true);
                             }}
                             className="staff-act"
+                            title="Edit staff profile & permissions"
                           >
-                            Edit
+                            <Edit2 size={13} />
+                            <span>Edit</span>
                           </button>
 
                           <button
@@ -559,10 +511,11 @@ export const EmployeeManagementView = () => {
                               setResetUser(u);
                               setResetPasswordVal('');
                             }}
-                            className="staff-act"
+                            className="staff-act warn"
                             title="Quick password reset"
                           >
-                            Reset PW
+                            <KeyRound size={13} />
+                            <span>Reset</span>
                           </button>
 
                           {!isPrimaryAdmin && (
@@ -570,8 +523,10 @@ export const EmployeeManagementView = () => {
                               type="button"
                               onClick={() => handleDeleteUser(u)}
                               className="staff-act danger"
+                              title="Remove staff member & reassign leads"
                             >
-                              Remove
+                              <Trash2 size={13} />
+                              <span>Remove</span>
                             </button>
                           )}
                         </div>

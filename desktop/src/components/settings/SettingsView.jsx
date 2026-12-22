@@ -38,6 +38,7 @@ import { useToast } from '../../context/ToastContext';
 import { FormBuilderView } from '../form-builder/FormBuilderView';
 import { SequenceConfigModal } from './SequenceConfigModal';
 import { DataImportModal } from './DataImportModal';
+import { PerformanceModeCard } from './PerformanceModeCard';
 import {
   getStatusTemplates,
   saveStatusTemplates,
@@ -1234,6 +1235,7 @@ export const SettingsView = ({
               </div>
             )}
           </div>
+          <PerformanceModeCard />
           {/* Backup & Export Options */}
           <div style={{ backgroundColor: '#FFFFFF', borderRadius: '20px', border: '1px solid #E2E8F0', padding: '24px', boxShadow: '0 4px 15px rgba(0,0,0,0.03)', display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <div style={{ borderBottom: '1px solid #F1F5F9', paddingBottom: '14px' }}>

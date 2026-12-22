@@ -185,6 +185,10 @@ const MainAppContent = () => {
       const res = await api.checkHealth();
       if (res && (res.online || res.status === 'ok' || res.data?.online || res.data?.status === 'online')) {
         setIsOnline(true);
+        const mode = res?.resourceProfile?.mode || res?.data?.resourceProfile?.mode;
+        if (mode === 'lite' || mode === 'standard') {
+          document.documentElement.setAttribute('data-perf-mode', mode);
+        }
         if (isManualRetry) {
           toast.success('Successfully connected to backend server!');
         }

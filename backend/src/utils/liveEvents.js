@@ -6,7 +6,7 @@
 
 const clients = new Set();
 const MAX_CLIENTS = 50;
-const HEARTBEAT_MS = 25000;
+const HEARTBEAT_MS = process.env.VASANTHAM_LOW_END === '1' ? 45000 : 25000;
 
 let heartbeatTimer = null;
 

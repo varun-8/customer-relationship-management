@@ -637,6 +637,14 @@ export const api = {
   },
 
   // AI Developer Configuration APIs
+  async getResourceProfile() {
+    return request('/settings/resource-profile');
+  },
+
+  async updateResourceProfile(mode) {
+    return request('/settings/resource-profile', { method: 'PUT', body: JSON.stringify({ mode }) });
+  },
+
   async getAiConfig() {
     return request('/settings/ai-config');
   },

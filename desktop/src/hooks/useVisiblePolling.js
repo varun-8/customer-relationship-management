@@ -30,8 +30,12 @@ export function useVisiblePolling(callback, intervalMs, deps = []) {
       }
     };
 
+    const isLite =
+      typeof document !== 'undefined' && document.documentElement?.getAttribute('data-perf-mode') === 'lite';
+    const effectiveIntervalMs = isLite ? Math.max(intervalMs, intervalMs * 2) : intervalMs;
+
     const start = () => {
-      if (!timer) timer = setInterval(tick, intervalMs);
+      if (!timer) timer = setInterval(tick, effectiveIntervalMs);
     };
     const stop = () => {
       if (timer) {

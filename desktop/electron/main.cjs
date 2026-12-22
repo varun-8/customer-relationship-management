@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, shell, dialog, powerMonitor, powerSaveBlocker } = require('electron');
 const { whoIsOnPort, keepPcAwake, warnIfBlocked } = require('./phoneConnection.cjs');
+const { resolveResourceProfile } = require('./resourceProfile.cjs');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -8,33 +9,37 @@ const net = require('net');
 const { spawn, exec } = require('child_process');
 
 // ---- Resource profile -------------------------------------------------------------------------------------
-// "Low-end" mode is switched on automatically for PCs with <= 4 GB RAM or <= 2 CPU cores, and can be forced:
-//   VASANTHAM_LOW_END=1  -> always on        VASANTHAM_LOW_END=0  -> always off
-// It trims the memory ceiling, turns off animations / smooth scrolling and uses fewer background threads.
-const TOTAL_MEM_GB = os.totalmem() / 1024 ** 3;
-const CPU_CORES = (os.cpus() || []).length || 1;
-const LOW_END =
-  process.env.VASANTHAM_LOW_END === '1' ||
-  (process.env.VASANTHAM_LOW_END !== '0' && (TOTAL_MEM_GB <= 4.5 || CPU_CORES <= 2));
-process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || (LOW_END ? '2' : '4');
+// Priority: 1) VASANTHAM_LOW_END env var   2) installer / Settings choice (resource-profile.json)   3) auto RAM/CPU.
+// Lite mode trims memory ceilings, caches, DB connections & animations without removing ANY CRM feature.
+let RESOURCE_PROFILE = resolveResourceProfile(null);
+try {
+  RESOURCE_PROFILE = resolveResourceProfile(app.getPath('userData'));
+} catch (e) {}
+const TOTAL_MEM_GB = RESOURCE_PROFILE.totalMemGB;
+const CPU_CORES = RESOURCE_PROFILE.cpuCores;
+const LOW_END = RESOURCE_PROFILE.isLite;
+process.env.VASANTHAM_LOW_END = LOW_END ? '1' : '0';
+process.env.VASANTHAM_RESOURCE_SOURCE = RESOURCE_PROFILE.source;
+process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || RESOURCE_PROFILE.threadPoolSize;
 
 // Disable hardware acceleration to eliminate Windows GPU crashes & shader disk-cache locking
 app.disableHardwareAcceleration();
 
 // Chromium switches to prevent Windows cache conflicts & GPU disk cache locking
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
-app.commandLine.appendSwitch('disk-cache-size', '33554432');
-app.commandLine.appendSwitch('media-cache-size', '16777216');
+app.commandLine.appendSwitch('disk-cache-size', String(RESOURCE_PROFILE.diskCacheBytes));
+app.commandLine.appendSwitch('media-cache-size', String(RESOURCE_PROFILE.mediaCacheBytes));
 
 // ---- Low RAM / low CPU tuning ----
 // Cap V8 heap per renderer, drop features this CRM never uses, and avoid extra helper processes.
 app.commandLine.appendSwitch(
   'js-flags',
-  LOW_END ? '--max-old-space-size=256 --max-semi-space-size=8' : '--max-old-space-size=384 --max-semi-space-size=16'
+  `--max-old-space-size=${RESOURCE_PROFILE.rendererHeapMb} --max-semi-space-size=${RESOURCE_PROFILE.semiSpaceMb}`
 );
 if (LOW_END) {
-  app.commandLine.appendSwitch('force-prefers-reduced-motion'); // CSS then disables animations/transitions
+  app.commandLine.appendSwitch('force-prefers-reduced-motion'); // CSS then disables animations/transitions/blurs
   app.commandLine.appendSwitch('disable-smooth-scrolling');
+  app.commandLine.appendSwitch('disable-software-rasterizer');
 }
 app.commandLine.appendSwitch(
   'disable-features',
@@ -207,9 +212,9 @@ async function startBundledMongoDB() {
           '--wiredTigerCacheSizeGB', '0.25',
           '--wiredTigerCollectionBlockCompressor', 'zstd',
           '--setParameter', 'diagnosticDataCollectionEnabled=false',
-          '--slowms', '2000',
+          '--slowms', RESOURCE_PROFILE.mongoSlowMs,
           '--syncdelay', '60',
-          '--maxConns', '60', // a showroom has a handful of PCs/phones, not thousands of clients
+          '--maxConns', RESOURCE_PROFILE.mongoMaxConns, // tighter cap in Lite Mode
           '--quiet',
         ];
 
@@ -617,7 +622,7 @@ app.whenReady().then(async () => {
     log('🚀 Vasantham CRM Electron Application Launch');
     log('UserData path:', app.getPath('userData'));
     log('Log file path:', getLogFile());
-    log(`Resource profile: ${LOW_END ? 'LOW-END (memory/animation saver)' : 'standard'} — ${TOTAL_MEM_GB.toFixed(1)} GB RAM, ${CPU_CORES} CPU cores`);
+    log(`Resource profile: ${LOW_END ? 'LITE / LOW-END (memory/animation saver)' : 'standard'} [source: ${RESOURCE_PROFILE.source}] — ${TOTAL_MEM_GB.toFixed(1)} GB RAM, ${CPU_CORES} CPU cores`);
     log('=======================================================');
 
     // Open the window immediately (splash) so the app feels instant

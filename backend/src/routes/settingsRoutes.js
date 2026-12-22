@@ -23,6 +23,10 @@ router.delete('/connected-devices/:deviceId', protect, settingsController.discon
 router.get('/whatsapp-templates', protect, settingsController.getWhatsAppTemplates);
 router.put('/whatsapp-templates', protect, requireOwnerOrAdmin, settingsController.updateWhatsAppTemplates);
 
+// Resource / Performance Mode (Standard vs Low-Resource Lite)
+router.get('/resource-profile', protect, settingsController.getResourceProfile);
+router.put('/resource-profile', protect, requireOwnerOrAdmin, settingsController.updateResourceProfile);
+
 // AI Intelligence Configuration (Developer Mode)
 router.get('/ai-config', protect, requireOwnerOrAdmin, settingsController.getAiConfig);
 router.post('/ai-config', protect, requireOwnerOrAdmin, settingsController.updateAiConfig);

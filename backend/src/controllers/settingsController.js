@@ -516,3 +516,71 @@ exports.updateWhatsAppTemplates = async (req, res) => {
   }
 };
 
+/* ---------------------------------------------------------------- Performance / Resource Profile */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const getResourceProfileFile = () => {
+  const dir = process.env.APPDATA
+    ? path.join(process.env.APPDATA, 'vasantham-crm-desktop')
+    : path.join(os.homedir(), 'vasantham-crm-desktop');
+  return path.join(dir, 'resource-profile.json');
+};
+
+exports.getResourceProfile = async (req, res) => {
+  try {
+    const file = getResourceProfileFile();
+    let savedMode = 'auto';
+    let source = process.env.VASANTHAM_RESOURCE_SOURCE || 'auto';
+    if (fs.existsSync(file)) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (['auto', 'standard', 'lite'].includes(raw?.mode)) {
+          savedMode = raw.mode;
+          if (raw.source) source = raw.source;
+        }
+      } catch (e) {}
+    }
+    const totalMemGB = Number((os.totalmem() / 1024 ** 3).toFixed(1));
+    const cpuCores = (os.cpus() || []).length || 1;
+    const activeMode = process.env.VASANTHAM_LOW_END === '1' ? 'lite' : 'standard';
+    res.json({
+      success: true,
+      data: {
+        activeMode,
+        savedMode,
+        source,
+        totalMemGB,
+        cpuCores,
+        hardwareLowEnd: totalMemGB <= 4.5 || cpuCores <= 2,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Could not read performance mode.' });
+  }
+};
+
+exports.updateResourceProfile = async (req, res) => {
+  try {
+    const mode = String(req.body?.mode || '').trim().toLowerCase();
+    if (!['auto', 'standard', 'lite'].includes(mode)) {
+      return res.status(400).json({ success: false, message: 'Mode must be auto, standard, or lite.' });
+    }
+    const file = getResourceProfileFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ mode, source: 'settings', updatedAt: new Date().toISOString() }, null, 2), 'utf8');
+    res.json({
+      success: true,
+      message: mode === 'lite'
+        ? 'Low-Resource (Lite) Mode saved. Animations are turned off now; restart the desktop app to apply memory & database limits.'
+        : mode === 'standard'
+          ? 'Standard Mode saved. Restart the desktop app to apply full memory & cache settings.'
+          : 'Auto Mode saved. Restart the desktop app to auto-tune for this PC.',
+      data: { savedMode: mode, source: 'settings' },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Could not save performance mode.' });
+  }
+};
+

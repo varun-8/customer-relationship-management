@@ -31,9 +31,11 @@ app.use(cors({
   exposedHeaders: ['ETag', 'Retry-After'],
 }));
 
-// gzip: customer lists shrink to a fraction of their size on the showroom Wi-Fi (skip SSE stream so frames flush immediately)
+// gzip: customer lists shrink to a fraction of their size on the showroom Wi-Fi (lighter CPU in Lite mode; skip SSE stream)
+const IS_LITE = process.env.VASANTHAM_LOW_END === '1';
 app.use(compression({
-  threshold: 1024,
+  level: IS_LITE ? 4 : 6,
+  threshold: IS_LITE ? 2048 : 1024,
   filter: (req, res) => (req.path === '/api/events' ? false : compression.filter(req, res)),
 }));
 app.use(require('./middlewares/readCache').invalidateOnWrite);
@@ -70,6 +72,10 @@ app.get('/api/health', (req, res) => {
     addresses: lanApiUrls(Number(process.env.PORT) || 5000),
     dbConnected: mongoose.connection.readyState === 1,
     service: 'Vasantham Tiles & Sanitary Wares CRM Backend',
+    resourceProfile: {
+      mode: process.env.VASANTHAM_LOW_END === '1' ? 'lite' : 'standard',
+      source: process.env.VASANTHAM_RESOURCE_SOURCE || 'auto',
+    },
     timestamp: new Date(),
   });
 });
