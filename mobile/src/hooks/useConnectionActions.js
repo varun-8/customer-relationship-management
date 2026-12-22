@@ -14,6 +14,7 @@ const handleTestConnection = async () => {
       setShowQrScanner(false);
       await apiClient.setApiBase(res.host || serverHost);
       await apiClient.setPairedStatus(true);
+      apiClient.sendDeviceHeartbeat(currentProfile, 'Manual Connection');
       await loadFormSchema();
       await loadCustomers();
       await loadBranding();
@@ -28,18 +29,20 @@ const handleTestConnection = async () => {
   };
 
   const handleQrConnected = async (scannedUrl) => {
-    setServerHost(scannedUrl);
-    await apiClient.setApiBase(scannedUrl);
+    const resolvedUrl = Array.isArray(scannedUrl) ? scannedUrl[0] : scannedUrl;
+    if (!resolvedUrl || typeof resolvedUrl !== 'string') return;
+    setServerHost(resolvedUrl);
+    await apiClient.setApiBase(resolvedUrl);
     await apiClient.setPairedStatus(true);
     setIsPairedState(true);
     setIsOnline(true);
     setShowQrScanner(false);
     setShowSettingsModal(false);
-    setConnectionStatus({ success: true, message: `Connected to Desktop Server at ${scannedUrl}!` });
+    setConnectionStatus({ success: true, message: `Connected to Desktop Server at ${resolvedUrl}!` });
     apiClient.sendDeviceHeartbeat(currentProfile, 'Paired via QR Code');
     Alert.alert(
       'Paired Successfully',
-      `Mobile CRM is now connected to your Desktop server at:\n${scannedUrl}\n\nConnection saved. You will connect automatically next time!`,
+      `Mobile CRM is now connected to your Desktop server at:\n${resolvedUrl}\n\nConnection saved. You will connect automatically next time!`,
       [{ text: 'Great!', style: 'default' }]
     );
     await initData(true);

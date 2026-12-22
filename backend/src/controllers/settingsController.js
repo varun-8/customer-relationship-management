@@ -168,8 +168,11 @@ exports.recordDeviceHeartbeat = async (req, res) => {
       return res.status(429).json({ success: false, message: 'Too many devices are registered. Remove old ones on the desktop.' });
     }
 
-    const rawIp = req.socket?.remoteAddress || req.ip || '';
-    const cleanIp = String(rawIp).replace(/^.*:/, '').trim() || 'Local Client';
+    const rawIp = String(req.socket?.remoteAddress || req.ip || '').trim();
+    const cleanIp =
+      rawIp === '::1' || rawIp === '::ffff:127.0.0.1'
+        ? '127.0.0.1'
+        : rawIp.replace(/^::ffff:/, '').trim() || 'Local Client';
 
     const now = new Date();
     const updateData = {

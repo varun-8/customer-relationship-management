@@ -227,21 +227,24 @@ export const MobileQrScannerModal = ({
       useNativeDriver: true,
     }).start();
 
+    const displayTarget = Array.isArray(parsedApiUrl)
+      ? `${parsedApiUrl[0]} (+${parsedApiUrl.length - 1} more)`
+      : parsedApiUrl;
     setConnecting(true);
-    setStatusMessage(`Verifying ${parsedApiUrl}...`);
+    setStatusMessage(`Verifying ${displayTarget}...`);
 
     try {
       const testRes = await apiClient.testConnection(parsedApiUrl);
-      if (testRes.success) {
+      if (testRes.success && testRes.host) {
         setStatusMessage('Desktop Workstation Paired');
         setTimeout(() => {
-          if (onConnected) onConnected(parsedApiUrl);
+          if (onConnected) onConnected(testRes.host);
           if (onClose) onClose();
         }, 500);
       } else {
         Alert.alert(
           'Connection Failed',
-          `Could not reach Desktop CRM at:\n${parsedApiUrl}\n\n1. Ensure phone & desktop are on the same Wi-Fi.\n2. Verify Desktop CRM is running.`,
+          `Could not reach Desktop CRM at:\n${Array.isArray(parsedApiUrl) ? parsedApiUrl.join('\n') : parsedApiUrl}\n\n1. Ensure phone & desktop are on the same Wi-Fi.\n2. Verify Desktop CRM is running.`,
           [
             {
               text: 'Scan Again',
@@ -290,10 +293,10 @@ export const MobileQrScannerModal = ({
     setStatusMessage(`Connecting to ${hostToUse}...`);
     try {
       const testRes = await apiClient.testConnection(hostToUse);
-      if (testRes.success) {
+      if (testRes.success && testRes.host) {
         setStatusMessage('Connected!');
         setTimeout(() => {
-          if (onConnected) onConnected(hostToUse);
+          if (onConnected) onConnected(testRes.host);
           if (onClose) onClose();
         }, 350);
       } else {

@@ -774,6 +774,22 @@ const mergeCustomers = async (req, res) => {
           { customerRef: duplicate._id },
           { $set: { customerRef: primary._id, customerId: primary.customerId } }
         );
+      } else {
+        // Cancel the duplicate's commission so referrer totals never double-count a merged order
+        await Commission.updateMany(
+          { customerRef: duplicate._id, status: { $ne: 'cancelled' } },
+          {
+            $set: { status: 'cancelled', cancelReason: `Merged into ${primary.customerId}` },
+            $push: {
+              history: {
+                at: new Date(),
+                by: actorName,
+                action: 'cancelled',
+                note: `Duplicate customer merged into ${primary.customerId}`,
+              },
+            },
+          }
+        );
       }
     } catch (e) {}
     try {

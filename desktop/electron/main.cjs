@@ -62,6 +62,7 @@ if (!gotTheLock) {
 let mainWindow = null;
 let mongoProcess = null;
 let backendProcess = null;
+let isQuitting = false;
 
 // Persistent log helper
 function getLogFile() {
@@ -241,11 +242,14 @@ async function startBundledMongoDB() {
 
     mongoProcess.on('exit', async (code) => {
       log(`⚠️ [MongoDB] Process exited with code ${code}`);
+      if (isQuitting) return;
       // Code 100 or non-zero indicates dirty shutdown or lock issue
       if (code !== 0 && !(await isPortOpen(27017))) {
         log('🔧 [MongoDB] Running auto-repair on database (--repair)...');
         const repairProc = spawnMongod(true);
+        repairProc.on('error', (rErr) => log('❌ [MongoDB Repair Error]', rErr.message));
         repairProc.on('exit', (rCode) => {
+          if (isQuitting) return;
           log(`🔧 [MongoDB] Repair completed with code ${rCode}. Restarting MongoDB...`);
           mongoProcess = spawnMongod(false);
         });
@@ -422,6 +426,7 @@ async function startEmbeddedBackend() {
 }
 
 function cleanupProcesses() {
+  isQuitting = true;
   log('🧹 [Exit Cleanup] Terminating child processes...');
   if (backendProcess && !backendProcess.killed) {
     try {

@@ -406,15 +406,21 @@ export const apiClient = {
   },
 
   async setApiBase(url) {
-    if (!url) return null;
-    let cleanUrl = url.trim().replace(/\/+$/, '');
+    const raw = Array.isArray(url) ? url[0] : url;
+    if (!raw || typeof raw !== 'string') return null;
+    let cleanUrl = raw.trim().replace(/\/+$/, '');
     if (!cleanUrl.endsWith('/api')) {
       cleanUrl += '/api';
     }
+    const previousHost = await AsyncStorage.getItem(HOST_STORAGE_KEY);
     cachedWorkingHost = cleanUrl;
     await AsyncStorage.setItem(HOST_STORAGE_KEY, cleanUrl);
     await AsyncStorage.setItem('vasantham_is_paired', 'true');
     await AsyncStorage.removeItem(MANUAL_DISCONNECT_KEY);
+    // If switching to a different desktop address, clear the old server pin until verified
+    if (previousHost && previousHost !== cleanUrl) {
+      await AsyncStorage.removeItem(SERVER_ID_KEY);
+    }
     raceHosts([cleanUrl], { concurrency: 1, timeoutMs: 3000 })
       .then((hit) => (hit ? rememberServer(hit) : null))
       .catch(() => {});
@@ -440,11 +446,12 @@ export const apiClient = {
   },
 
   async login(identifier, password, hasRetried = false) {
+    let timeoutId = null;
     try {
       const base = await this.getApiBase();
       const deviceId = await this.getDeviceId();
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      timeoutId = setTimeout(() => controller.abort(), 8000);
 
       const res = await fetch(`${base}/auth/login`, {
         method: 'POST',
@@ -459,7 +466,6 @@ export const apiClient = {
         }),
         signal: controller.signal,
       });
-      clearTimeout(timeoutId);
 
       const data = await res.json();
       if (res.ok && data.success && data.data?.token) {
@@ -480,6 +486,8 @@ export const apiClient = {
         if (found.success && found.host !== before) return this.login(identifier, password, true);
       }
       return { success: false, message: 'Cannot reach the desktop CRM. Check that it is open and on the same Wi-Fi.' };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   },
 
@@ -542,6 +550,7 @@ export const apiClient = {
 
   // Record live Mobile Device Heartbeat on Desktop CRM
   async sendDeviceHeartbeat(userProfile = null, action = 'Active Session') {
+    let timeoutId = null;
     try {
       const base = await this.getApiBase();
       const deviceId = await this.getDeviceId();
@@ -549,7 +558,7 @@ export const apiClient = {
       const headers = await this.getHeaders();
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      timeoutId = setTimeout(() => controller.abort(), 4000);
 
       const res = await request(`${base}/settings/device-heartbeat`, {
         method: 'POST',
@@ -569,12 +578,13 @@ export const apiClient = {
         }),
         signal: controller.signal,
       });
-      clearTimeout(timeoutId);
 
       const data = await res.json();
       return data;
     } catch (e) {
       return { success: false, error: friendlyError(e) };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   },
 

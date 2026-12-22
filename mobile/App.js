@@ -228,17 +228,18 @@ export default function App() {
   }, []);
 
   const handleConnectedServer = useCallback(async (connectedHost) => {
-    if (connectedHost) {
-      setServerHost(connectedHost);
-      await apiClient.setApiBase(connectedHost);
+    const resolvedHost = Array.isArray(connectedHost) ? connectedHost[0] : connectedHost;
+    if (resolvedHost && typeof resolvedHost === 'string') {
+      setServerHost(resolvedHost);
+      await apiClient.setApiBase(resolvedHost);
       await apiClient.setPairedStatus(true);
     }
     setIsPairedState(true);
     setIsOnline(true);
     setShowQrScanner(false);
-    // Show login screen immediately after successful connection
-    setAuthRoleState(null);
-  }, []);
+    // Restore an existing valid session if present; otherwise the login screen shows
+    await restoreSession();
+  }, [restoreSession]);
 
   const handleLoginSuccess = useCallback(async ({ role, profile, user, token }) => {
     setPasswordWarning(Boolean(user?.usesDefaultPassword));

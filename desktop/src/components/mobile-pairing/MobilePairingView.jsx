@@ -108,20 +108,19 @@ export const MobilePairingView = ({ isModal = false, onClose = null }) => {
   const currentApiUrl = `http://${selectedIp || '127.0.0.1'}:${customPort || 5000}/api`;
   const allHostUrlsKey = (pairingData?.allHostUrls || []).join('|');
 
-  const dynamicQrPayload = useMemo(
-    () =>
-      JSON.stringify({
-        type: 'VASANTHAM_CRM_PAIR',
-        v: 1,
-        appName: 'Vasantham CRM',
-        serverIp: selectedIp || '127.0.0.1',
-        port: Number(customPort) || 5000,
-        apiBaseUrl: currentApiUrl,
-        allHostUrls: pairingData?.allHostUrls || [currentApiUrl],
-        healthUrl: `http://${selectedIp || '127.0.0.1'}:${customPort || 5000}/api/health`,
-      }),
-    [selectedIp, customPort, currentApiUrl, allHostUrlsKey]
-  );
+  const dynamicQrPayload = useMemo(() => {
+    const orderedUrls = [...new Set([currentApiUrl, ...(pairingData?.allHostUrls || [])].filter(Boolean))];
+    return JSON.stringify({
+      type: 'VASANTHAM_CRM_PAIR',
+      v: 1,
+      appName: 'Vasantham CRM',
+      serverIp: selectedIp || '127.0.0.1',
+      port: Number(customPort) || 5000,
+      apiBaseUrl: currentApiUrl,
+      allHostUrls: orderedUrls,
+      healthUrl: `http://${selectedIp || '127.0.0.1'}:${customPort || 5000}/api/health`,
+    });
+  }, [selectedIp, customPort, currentApiUrl, allHostUrlsKey]);
 
   const handleCopyUrl = () => {
     copyText(currentApiUrl);
