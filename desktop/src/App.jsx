@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useContentWidthRef } from './hooks/useContentWidthClasses';
 import { hasActiveEscapeHandler } from './hooks/useEscapeKey';
+import { useVisiblePolling } from './hooks/useVisiblePolling';
 import { Plus, X } from 'lucide-react';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastProvider, useToast } from './context/ToastContext';
@@ -204,11 +205,9 @@ const MainAppContent = () => {
 
   useEffect(() => {
     verifyServerConnection();
-    const interval = setInterval(() => {
-      verifyServerConnection();
-    }, 30000);
-    return () => clearInterval(interval);
   }, [verifyServerConnection]);
+
+  useVisiblePolling(() => verifyServerConnection(false), 60000, [verifyServerConnection]);
 
   // Sync server-stored WhatsApp status templates on login so every tab uses latest owner edits
   useEffect(() => {

@@ -66,9 +66,9 @@ export const Header = ({
   }, [showTargetPill]);
 
   useLiveEvents(['devices'], checkDevices);
-  useLiveEvents(['customers', 'dashboard', 'quotations'], fetchTargetProgress);
-  useVisiblePolling(checkDevices, 30000);
-  useVisiblePolling(fetchTargetProgress, 60000);
+  useLiveEvents(['customers', 'dashboard', 'quotations'], fetchTargetProgress, { enabled: showTargetPill });
+  useVisiblePolling(checkDevices, 60000);
+  useVisiblePolling(fetchTargetProgress, 90000, [showTargetPill]);
 
   return (
     <header className="app-header">

@@ -143,7 +143,7 @@ function waitForUrl(url, timeoutMs = 30000) {
       if (Date.now() - startTime > timeoutMs) {
         reject(new Error(`Timeout waiting for ${url}`));
       } else {
-        setTimeout(check, 400);
+        setTimeout(check, 150);
       }
     };
     check();
@@ -262,13 +262,13 @@ async function startBundledMongoDB() {
     });
 
     // Wait for MongoDB port to become active (up to 20 seconds)
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 120; i++) {
       const active = await isPortOpen(27017);
       if (active) {
         log('🎉 [MongoDB 6.0] Server started and listening on port 27017!');
         break;
       }
-      await new Promise((r) => setTimeout(r, 500));
+      await new Promise((r) => setTimeout(r, 150));
     }
   } catch (err) {
     log('❌ [MongoDB Exception]', err.message);
@@ -539,7 +539,9 @@ function createWindow() {
   });
 
   mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
-    log(`[Renderer Console] [level ${level}] ${message} (${sourceId}:${line})`);
+    if (level >= 1) {
+      log(`[Renderer Console] [level ${level}] ${message} (${sourceId}:${line})`);
+    }
   });
 
   mainWindow.on('unresponsive', () => {

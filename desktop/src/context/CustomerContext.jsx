@@ -149,6 +149,11 @@ export const CustomerProvider = ({ children }) => {
     fetchFollowupCounts();
   }, [userId, fetchActiveForm, fetchSequenceConfig, fetchFollowupCounts]);
 
+  // Reset to page 1 when filters/search change so filtering never lands on an empty page
+  useEffect(() => {
+    setPagination((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+  }, [search, customerType, status, startDate, endDate]);
+
   useEffect(() => {
     if (userId) fetchCustomers();
     return () => clearTimeout(retryTimeoutRef.current);
@@ -165,7 +170,7 @@ export const CustomerProvider = ({ children }) => {
   useVisiblePolling(
     () => (userId ? Promise.allSettled([fetchCustomers(true, true), fetchFollowupCounts()]) : null),
     45000,
-    [userId, fetchCustomers, fetchFollowupCounts]
+    [userId]
   );
 
   const createCustomer = async (data, notes = '') => {

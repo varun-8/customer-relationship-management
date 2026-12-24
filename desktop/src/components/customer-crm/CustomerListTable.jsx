@@ -118,6 +118,19 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
   const [showTypeDropdown, setShowTypeDropdown] = useState(false);
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [showColumnModal, setShowColumnModal] = useState(false);
+  const [searchInput, setSearchInput] = useState(search);
+
+  useEffect(() => {
+    setSearchInput(search);
+  }, [search]);
+
+  useEffect(() => {
+    if (searchInput === search) return undefined;
+    const timer = setTimeout(() => {
+      setSearch(searchInput);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [searchInput, search, setSearch]);
   const [copiedId, setCopiedId] = useState(null);
 
   const typeDropdownRef = useRef(null);
@@ -357,12 +370,17 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
               id="crm-customer-search-input"
               type="text"
               placeholder="Search by customer name, ID, phone..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && searchInput !== search) {
+                  setSearch(searchInput);
+                }
+              }}
               style={{
                 width: '100%',
                 paddingLeft: '36px',
-                paddingRight: search ? '32px' : '58px',
+                paddingRight: searchInput ? '32px' : '58px',
                 paddingTop: '8px',
                 paddingBottom: '8px',
                 backgroundColor: '#F8FAFC',
@@ -375,7 +393,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                 transition: 'all 0.2s ease',
               }}
             />
-            {!search ? (
+            {!searchInput ? (
               <span
                 className="kbd-hint"
                 style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)' }}
@@ -386,7 +404,10 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
               <button
                 type="button"
                 aria-label="Clear search"
-                onClick={() => setSearch('')}
+                onClick={() => {
+                  setSearchInput('');
+                  setSearch('');
+                }}
                 style={{
                   position: 'absolute',
                   right: '8px',

@@ -4,6 +4,7 @@ router.param('id', require('../utils/input').validObjectIdParam);
 const c = require('../controllers/referrerController');
 const { protect } = require('../middlewares/authMiddleware');
 const { authorize, requireOwnerAdminOrMenu } = require('../middlewares/roleMiddleware');
+const { readCache } = require('../middlewares/readCache');
 
 const menu = requireOwnerAdminOrMenu('referrers');
 const finance = authorize('owner', 'admin');
@@ -11,14 +12,14 @@ const finance = authorize('owner', 'admin');
 router.use(protect);
 
 // any signed-in user (the lead form needs them)
-router.get('/options', c.getOptions);
+router.get('/options', readCache(20000), c.getOptions);
 router.post('/', c.createReferrer);
 
 // "Referrers" menu: owner, admin, or staff given the menu. Fixed paths come before /:code.
-router.get('/', menu, c.listReferrers);
-router.get('/summary', menu, c.getSummary);
-router.get('/unassigned-leads', menu, c.getUnassignedLeads);
-router.get('/commissions', menu, c.listCommissions);
+router.get('/', menu, readCache(20000), c.listReferrers);
+router.get('/summary', menu, readCache(20000), c.getSummary);
+router.get('/unassigned-leads', menu, readCache(20000), c.getUnassignedLeads);
+router.get('/commissions', menu, readCache(20000), c.listCommissions);
 router.get('/settings', menu, c.getCommissionSettings);
 
 // money and rates: owner and admin only
