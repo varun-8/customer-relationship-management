@@ -21,7 +21,9 @@ export const FieldConfigModal = ({ field, onClose }) => {
     required: field.required ?? false,
     active: field.active ?? true,
     defaultValue: field.defaultValue ?? '',
-    options: field.options ? JSON.parse(JSON.stringify(field.options)) : [],
+    options: Array.isArray(field.options)
+      ? field.options.map((opt) => (opt && typeof opt === 'object' ? { ...opt } : opt))
+      : [],
     validation: {
       min: field.validation?.min ?? '',
       max: field.validation?.max ?? '',

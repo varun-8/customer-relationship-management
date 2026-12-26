@@ -106,7 +106,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
           setCustomer(res.data);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (active) console.warn('Could not load full customer details/audit log:', err?.message || err);
+      });
     return () => { active = false; };
   }, [initialCustomer?._id, initialCustomer?.customerId, initialCustomer?.updatedAt]);
 

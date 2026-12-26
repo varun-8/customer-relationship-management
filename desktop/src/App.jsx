@@ -217,7 +217,9 @@ const MainAppContent = () => {
       .then((res) => {
         if (res?.success && res.data) saveStatusTemplates(res.data);
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.warn('Could not sync WhatsApp templates:', err?.message || err);
+      });
   }, [user]);
 
   // Automatic Daily Auto-Backup on Desktop App Launch (Runs once daily after owner logs in)
@@ -423,7 +425,7 @@ const MainAppContent = () => {
 
         <div className="app-content" ref={contentRef}>
           <div key={activeTab} className="tab-view-transition workspace-section">
-          <ErrorBoundary>
+          <ErrorBoundary fullScreen={false}>
             <Suspense
               fallback={
                 <div className="tab-skeleton-pulse" style={{ padding: '16px 0', display: 'flex', flexDirection: 'column', gap: '12px' }}>

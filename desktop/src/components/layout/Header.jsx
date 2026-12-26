@@ -42,7 +42,9 @@ export const Header = ({
       if (res && res.success) {
         setActiveDeviceCount(res.activeCount || 0);
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('Header device check warning:', e?.message || e);
+    }
   };
 
   const fetchTargetProgress = async () => {
@@ -57,7 +59,9 @@ export const Header = ({
         const pct = Math.round((achieved / Number(info.salesTarget)) * 100);
         setTargetProgress({ pct, salesValue: achieved, salesTarget: Number(info.salesTarget) });
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('Header target progress warning:', e?.message || e);
+    }
   };
 
   useEffect(() => {

@@ -154,7 +154,12 @@ const handleFieldChange = (name, value) => {
         await loadCustomers();
         await loadFollowups();
       } else {
-        const isConnErr = (res?.message || '').toLowerCase().includes('connection') || (res?.message || '').toLowerCase().includes('network') || (res?.message || '').toLowerCase().includes('server error');
+        const msgLower = String(res?.message || '').toLowerCase();
+        const isConnErr =
+          msgLower.includes("can't reach") ||
+          msgLower.includes('connection') ||
+          msgLower.includes('network') ||
+          msgLower.includes('timed out');
         if (isConnErr) {
           setIsOnline(false);
           toast.error(

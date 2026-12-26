@@ -5,47 +5,58 @@ export function useConnectionActions({ currentProfile, initData, loadBranding, l
 const handleTestConnection = async () => {
     setTestingConn(true);
     setConnectionStatus(null);
-    const res = await apiClient.testConnection(serverHost);
-    setTestingConn(false);
-    if (res.success) {
-      setConnectionStatus({ success: true, message: 'Connected to Desktop Server!' });
-      setIsOnline(true);
-      setIsPairedState(true);
-      setShowQrScanner(false);
-      await apiClient.setApiBase(res.host || serverHost);
-      await apiClient.setPairedStatus(true);
-      apiClient.sendDeviceHeartbeat(currentProfile, 'Manual Connection');
-      await loadFormSchema();
-      await loadCustomers();
-      await loadBranding();
-      await loadStaffProfiles();
-    } else {
+    try {
+      const res = await apiClient.testConnection(serverHost);
+      if (res?.success) {
+        setConnectionStatus({ success: true, message: 'Connected to Desktop Server!' });
+        setIsOnline(true);
+        setIsPairedState(true);
+        setShowQrScanner(false);
+        await apiClient.setApiBase(res.host || serverHost);
+        await apiClient.setPairedStatus(true);
+        apiClient.sendDeviceHeartbeat(currentProfile, 'Manual Connection');
+        await Promise.allSettled([loadFormSchema(), loadCustomers(), loadBranding(), loadStaffProfiles()]);
+      } else {
+        setConnectionStatus({
+          success: false,
+          message: `Could not connect: ${res?.error || 'Server unreachable'}. Verify your PC is on the same Wi-Fi.`,
+        });
+        setIsOnline(false);
+      }
+    } catch (e) {
       setConnectionStatus({
         success: false,
-        message: `Could not connect: ${res.error || 'Server unreachable'}. Verify your PC is on the same Wi-Fi.`,
+        message: `Could not connect: ${e?.message || 'Unexpected connection error'}.`,
       });
       setIsOnline(false);
+    } finally {
+      setTestingConn(false);
     }
   };
 
   const handleQrConnected = async (scannedUrl) => {
     const resolvedUrl = Array.isArray(scannedUrl) ? scannedUrl[0] : scannedUrl;
     if (!resolvedUrl || typeof resolvedUrl !== 'string') return;
-    setServerHost(resolvedUrl);
-    await apiClient.setApiBase(resolvedUrl);
-    await apiClient.setPairedStatus(true);
-    setIsPairedState(true);
-    setIsOnline(true);
-    setShowQrScanner(false);
-    setShowSettingsModal(false);
-    setConnectionStatus({ success: true, message: `Connected to Desktop Server at ${resolvedUrl}!` });
-    apiClient.sendDeviceHeartbeat(currentProfile, 'Paired via QR Code');
-    Alert.alert(
-      'Paired Successfully',
-      `Mobile CRM is now connected to your Desktop server at:\n${resolvedUrl}\n\nConnection saved. You will connect automatically next time!`,
-      [{ text: 'Great!', style: 'default' }]
-    );
-    await initData(true);
+    try {
+      setServerHost(resolvedUrl);
+      await apiClient.setApiBase(resolvedUrl);
+      await apiClient.setPairedStatus(true);
+      setIsPairedState(true);
+      setIsOnline(true);
+      setShowQrScanner(false);
+      setShowSettingsModal(false);
+      setConnectionStatus({ success: true, message: `Connected to Desktop Server at ${resolvedUrl}!` });
+      apiClient.sendDeviceHeartbeat(currentProfile, 'Paired via QR Code');
+      Alert.alert(
+        'Paired Successfully',
+        `Mobile CRM is now connected to your Desktop server at:\n${resolvedUrl}\n\nConnection saved. You will connect automatically next time!`,
+        [{ text: 'Great!', style: 'default' }]
+      );
+      await initData(true);
+    } catch (e) {
+      setConnectionStatus({ success: false, message: e?.message || 'Could not save desktop connection.' });
+      Alert.alert('Pairing Error', e?.message || 'Could not save desktop connection. Please scan again.');
+    }
   };
 
   const handleAutoDetect = async () => {

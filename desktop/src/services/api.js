@@ -1,3 +1,5 @@
+import { isNetworkFailure, parseResponseMessage } from '../utils/errorHelpers';
+
 const getApiBaseUrl = () => {
   if (
     typeof window !== 'undefined' &&
@@ -64,15 +66,32 @@ const request = async (endpoint, options = {}) => {
 
     let data;
     const contentType = res.headers.get('content-type') || '';
+    const rawText = await res.text();
     if (contentType.includes('application/json')) {
-      data = await res.json();
+      if (!rawText.trim()) {
+        data = { success: res.ok, message: res.ok ? '' : parseResponseMessage(res.status, contentType, '') };
+      } else {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          if (res.ok) {
+            const parseErr = new Error('Received an invalid JSON response from the CRM server. Please try again.');
+            parseErr.status = res.status;
+            parseErr.isParseError = true;
+            throw parseErr;
+          }
+          data = { success: false, message: parseResponseMessage(res.status, '', rawText) };
+        }
+      }
     } else {
-      const text = await res.text();
-      data = { success: res.ok, message: text };
+      data = {
+        success: res.ok,
+        message: res.ok ? rawText : parseResponseMessage(res.status, contentType, rawText),
+      };
     }
 
     if (!res.ok) {
-      const errMsg = data?.message || `Request failed with status ${res.status}`;
+      const errMsg = data?.message || parseResponseMessage(res.status, contentType, '');
       const err = new Error(errMsg);
       err.status = res.status;
       err.data = data;
@@ -88,7 +107,7 @@ const request = async (endpoint, options = {}) => {
       timeoutErr.isTimeout = true;
       throw timeoutErr;
     }
-    if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
+    if (isNetworkFailure(error)) {
       const netErr = new Error(`Cannot reach CRM backend server (${API_BASE}). Please ensure the server is active.`);
       netErr.isNetworkError = true;
       throw netErr;

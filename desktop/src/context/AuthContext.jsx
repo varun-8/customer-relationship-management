@@ -31,11 +31,12 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const res = await api.login(email, password);
-      if (res.success && res.data) {
+      if (res?.success && res.data) {
         localStorage.setItem('vasantham_crm_token', res.data.token);
         setUser(res.data);
         return { success: true };
       }
+      return { success: false, message: res?.message || 'Sign-in failed. Please try again.' };
     } catch (err) {
       return { success: false, message: err.message };
     } finally {

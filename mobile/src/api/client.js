@@ -84,10 +84,37 @@ const authListeners = new Set();
 /** Plain words for a failed request, instead of "Network request failed". */
 const friendlyError = (e) => {
   const m = String(e?.message || '');
+  if (e?.name === 'SyntaxError' || /json parse error|unexpected token|unexpected character/i.test(m)) {
+    return 'Received an invalid response from the desktop CRM. Please try again.';
+  }
   if (e?.name === 'AbortError' || /network request failed|failed to fetch|timeout|timed out|aborted|network/i.test(m)) {
     return "Can't reach the desktop CRM. Check that it is running and that this phone is on the same Wi-Fi. Nothing was lost.";
   }
   return m || 'Something went wrong. Please try again.';
+};
+
+const safeReadJson = async (res) => {
+  const text = await res.text();
+  if (!text || !text.trim()) {
+    return res.ok
+      ? { success: true }
+      : {
+          success: false,
+          message: res.status >= 500
+            ? `Server error (HTTP ${res.status}). Please try again.`
+            : `Request failed (HTTP ${res.status}).`,
+        };
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {
+      success: false,
+      message: res.status >= 500
+        ? `Server error (HTTP ${res.status}). Please ensure the desktop CRM is running.`
+        : 'Received an unexpected response from the desktop CRM. Please try again.',
+    };
+  }
 };
 
 const listCache = new Map();
@@ -130,7 +157,7 @@ const getJsonIfChanged = async (url, headers, timeoutMs) => {
   const cached = listCache.get(url);
   const res = await request(url, { headers: cached ? { ...headers, 'If-None-Match': cached.etag } : headers }, timeoutMs);
   if (res.status === 304 && cached) return { body: cached.body, unchanged: true };
-  const body = await res.json();
+  const body = await safeReadJson(res);
   const etag = res.headers?.get?.('etag');
   if (listCache.size > 40) listCache.clear();
   if (res.ok && etag) listCache.set(url, { etag, body });
@@ -467,7 +494,7 @@ export const apiClient = {
         signal: controller.signal,
       });
 
-      const data = await res.json();
+      const data = await safeReadJson(res);
       if (res.ok && data.success && data.data?.token) {
         listCache.clear();
         lastCustomerList = { query: null, list: null };
@@ -579,7 +606,7 @@ export const apiClient = {
         signal: controller.signal,
       });
 
-      const data = await res.json();
+      const data = await safeReadJson(res);
       return data;
     } catch (e) {
       return { success: false, error: friendlyError(e) };
@@ -754,14 +781,8 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-      const res = await request(`${base}/customer-form`, { headers, signal: controller.signal });
-      clearTimeout(timeoutId);
-
-      const data = await res.json();
+      const res = await request(`${base}/customer-form`, { headers }, 5000);
+      const data = await safeReadJson(res);
       if (data.success && data.data) {
         return data.data;
       }
@@ -806,18 +827,12 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
       const res = await request(`${base}/customers`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ data: formData }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      const data = await res.json();
-      return data;
+      }, 8000);
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -830,7 +845,7 @@ export const apiClient = {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
       const res = await request(`${base}${path}`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) }, 20000);
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -853,7 +868,7 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const res = await request(`${base}/referrers/options`, { headers: await this.getHeaders() }, 8000);
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -864,7 +879,7 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const res = await request(`${base}/referrers`, { method: 'POST', headers: await this.getHeaders(), body: JSON.stringify(body) }, 10000);
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -875,18 +890,12 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
       const res = await request(`${base}/customers/${id}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify({ data: formData, notes }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      const data = await res.json();
-      return data;
+      }, 8000);
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -896,13 +905,8 @@ export const apiClient = {
   async getBranding(strict = false) {
     try {
       const base = await this.getApiBase();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-      const res = await request(`${base}/branding`, { signal: controller.signal });
-      clearTimeout(timeoutId);
-
-      const data = await res.json();
+      const res = await request(`${base}/branding`, {}, 4000);
+      const data = await safeReadJson(res);
       if (data.success && data.data) {
         return data.data;
       }
@@ -925,11 +929,8 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-      const res = await request(`${base}/settings/whatsapp-templates`, { headers, signal: controller.signal });
-      clearTimeout(timeoutId);
-      const data = await res.json();
+      const res = await request(`${base}/settings/whatsapp-templates`, { headers }, 4000);
+      const data = await safeReadJson(res);
       if (data?.success && data.data) {
         await AsyncStorage.setItem(cacheKey, JSON.stringify(data.data)).catch(() => {});
         return data.data;
@@ -952,7 +953,7 @@ export const apiClient = {
         headers,
         body: JSON.stringify(kpiData),
       });
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -966,7 +967,7 @@ export const apiClient = {
       const res = await request(`${base}/kpi/summary${query ? `?${query}` : ''}`, {
         headers,
       });
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -977,20 +978,12 @@ export const apiClient = {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
       const query = new URLSearchParams(params).toString();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-
-      const res = await request(`${base}/kpi/auto-fill?${query}`, {
-        headers,
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      const data = await res.json();
+      const res = await request(`${base}/kpi/auto-fill?${query}`, { headers }, 6000);
+      const data = await safeReadJson(res);
       if (data && data.success) {
         return data;
       }
-      return { success: false, message: 'Could not fetch KPI' };
+      return { success: false, message: data?.message || 'Could not fetch KPI' };
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -1004,7 +997,7 @@ export const apiClient = {
       const res = await request(`${base}/kpi${query ? `?${query}` : ''}`, {
         headers,
       });
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -1020,7 +1013,7 @@ export const apiClient = {
         headers,
         body: JSON.stringify(lostSaleData),
       });
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -1034,7 +1027,7 @@ export const apiClient = {
       const res = await request(`${base}/lost-sales${query ? `?${query}` : ''}`, {
         headers,
       });
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -1049,7 +1042,7 @@ export const apiClient = {
         headers,
         body: JSON.stringify(data),
       });
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -1064,7 +1057,7 @@ export const apiClient = {
         headers,
         body: JSON.stringify({ winBackNotes }),
       });
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -1078,7 +1071,7 @@ export const apiClient = {
         method: 'DELETE',
         headers,
       });
-      return await res.json();
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -1107,19 +1100,12 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 7000);
-
       const res = await request(`${base}/followups/${id}/log`, {
         method: 'POST',
         headers,
         body: JSON.stringify(activityData),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      const data = await res.json();
-      return data;
+      }, 7000);
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }
@@ -1135,16 +1121,8 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-      const res = await request(`${base}/customers/lookup-phone/${cleanPhone}`, {
-        headers,
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      const data = await res.json();
+      const res = await request(`${base}/customers/lookup-phone/${cleanPhone}`, { headers }, 3500);
+      const data = await safeReadJson(res);
       if (data && data.success) {
         return data;
       }
@@ -1158,22 +1136,14 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-      const res = await request(`${base}/users`, {
-        headers,
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      const data = await res.json();
+      const res = await request(`${base}/users`, { headers }, 5000);
+      const data = await safeReadJson(res);
       if (data.success && Array.isArray(data.data)) {
         return data;
       }
-      return { success: false, data: [] };
+      return { success: false, data: [], message: data?.message || 'Could not load staff profiles' };
     } catch (e) {
-      return { success: false, data: [] };
+      return { success: false, data: [], message: friendlyError(e) };
     }
   },
 
@@ -1182,19 +1152,12 @@ export const apiClient = {
     try {
       const base = await this.getApiBase();
       const headers = await this.getHeaders();
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-
       const res = await request(`${base}/kpi`, {
         method: 'POST',
         headers,
         body: JSON.stringify(kpiData),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      const data = await res.json();
-      return data;
+      }, 8000);
+      return await safeReadJson(res);
     } catch (e) {
       return { success: false, message: friendlyError(e) };
     }

@@ -243,20 +243,29 @@ export default function App() {
   }, [restoreSession]);
 
   const handleLoginSuccess = useCallback(async ({ role, profile, user, token }) => {
-    setPasswordWarning(Boolean(user?.usesDefaultPassword));
-    const activeRole = role || (profile?.role === 'owner' ? 'owner' : 'employee');
-    setAuthRoleState(activeRole);
-    if (profile) {
-      setCurrentProfile(profile);
+    try {
+      setPasswordWarning(Boolean(user?.usesDefaultPassword));
+      const activeRole = role || (profile?.role === 'owner' ? 'owner' : 'employee');
+      setAuthRoleState(activeRole);
+      if (profile) {
+        setCurrentProfile(profile);
+      }
+      // via the ref: initData is declared further down, so it must not appear in this dependency list
+      await initDataRef.current(true);
+    } catch (e) {
+      toast.error(e?.message || 'Signed in, but could not load showroom data. Pull down to retry.');
     }
-    // via the ref: initData is declared further down, so it must not appear in this dependency list
-    await initDataRef.current(true);
-  }, []);
+  }, [toast]);
 
   const handleDisconnectServer = useCallback(async () => {
-    await apiClient.clearPairing();
-    setIsPairedState(false);
-    setAuthRoleState(null);
+    try {
+      await apiClient.clearPairing();
+    } catch (e) {
+      console.warn('Error clearing pairing state:', e?.message || e);
+    } finally {
+      setIsPairedState(false);
+      setAuthRoleState(null);
+    }
   }, []);
 
   // everything belonging to the signed-in person leaves the screen when they are signed out
@@ -281,8 +290,13 @@ export default function App() {
 
   const handleLogoutRole = async () => {
     setShowLogoutModal(false);
-    await apiClient.logout();
-    clearSession();
+    try {
+      await apiClient.logout();
+    } catch (e) {
+      console.warn('Logout cleanup warning:', e?.message || e);
+    } finally {
+      clearSession();
+    }
   };
 
   // The desktop stopped accepting this sign-in (password changed there, account switched off, or expired)
@@ -291,9 +305,14 @@ export default function App() {
   useEffect(
     () =>
       apiClient.onAuthRequired(async (message) => {
-        await apiClient.logout();
-        clearSessionRef.current();
-        toast.warning(message);
+        try {
+          await apiClient.logout();
+        } catch (e) {
+          console.warn('Auth expiry cleanup warning:', e?.message || e);
+        } finally {
+          clearSessionRef.current();
+          toast.warning(message);
+        }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
@@ -592,7 +611,8 @@ export default function App() {
         setKpiCrossSell(Boolean(auto.crossSell));
       }
     } catch (e) {
-      console.warn('KPI auto-fetch error:', e.message);
+      console.warn('KPI auto-fetch error:', e?.message || e);
+      toast.warning('Could not auto-fill today’s KPI from the desktop CRM.');
     }
   };
 
@@ -742,7 +762,24 @@ export default function App() {
             </View>
           </View>
           <View style={styles.offlineActions}>
-            <Button title="Retry now" icon="refresh-outline" size="sm" onPress={async () => { failuresRef.current = 0; if (await apiClient.isServerReachable()) { setIsOnline(true); syncLiveRef.current(); } else { toast.info?.('Still not reachable. Make sure the desktop CRM is running on the same Wi-Fi.'); } }} />
+            <Button
+              title="Retry now"
+              icon="refresh-outline"
+              size="sm"
+              onPress={async () => {
+                failuresRef.current = 0;
+                try {
+                  if (await apiClient.isServerReachable()) {
+                    setIsOnline(true);
+                    syncLiveRef.current();
+                  } else {
+                    toast.info?.('Still not reachable. Make sure the desktop CRM is running on the same Wi-Fi.');
+                  }
+                } catch (e) {
+                  toast.warning?.(e?.message || 'Could not reach the desktop CRM.');
+                }
+              }}
+            />
             <Button title="Scan QR" icon="qr-code-outline" size="sm" variant="outline" tone="neutral" onPress={() => setShowQrScanner(true)} />
             <Button title="Fix IP" size="sm" variant="outline" tone="neutral" onPress={() => setShowSettingsModal(true)} />
           </View>

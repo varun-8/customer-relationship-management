@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import './styles/index.css';
 import './styles/premium.css';
 import './styles/forms.css';
@@ -18,8 +19,20 @@ try {
   }
 } catch { /* ignore */ }
 
+// Log uncaught runtime errors and unhandled promise rejections cleanly for diagnostics
+if (typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (event) => {
+    console.error('[Unhandled Promise Rejection]:', event.reason);
+  });
+  window.addEventListener('error', (event) => {
+    console.error('[Uncaught Window Error]:', event.error || event.message);
+  });
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary fullScreen={true}>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

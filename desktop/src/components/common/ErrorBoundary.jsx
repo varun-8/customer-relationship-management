@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertOctagon, RotateCcw, Home, Terminal } from 'lucide-react';
+import { formatRuntimeError } from '../../utils/errorHelpers';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -34,14 +35,15 @@ export class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError) {
+      const fullScreen = this.props.fullScreen !== false;
       return (
         <div
           style={{
-            minHeight: '100vh',
+            minHeight: fullScreen ? '100vh' : '360px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#F8FAFC',
+            backgroundColor: fullScreen ? '#F8FAFC' : 'transparent',
             padding: '24px',
             fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
           }}
@@ -97,7 +99,7 @@ export class ErrorBoundary extends React.Component {
                   wordBreak: 'break-word',
                 }}
               >
-                {this.state.error.toString()}
+                {formatRuntimeError(this.state.error)}
               </div>
             )}
 

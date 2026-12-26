@@ -253,7 +253,15 @@ export function MobileShiftKpiModal({
   const saveLocalKpiReport = async (payload) => {
     try {
       const existing = await AsyncStorage.getItem('@offline_kpi_reports');
-      const list = existing ? JSON.parse(existing) : [];
+      let list = [];
+      if (existing) {
+        try {
+          const parsed = JSON.parse(existing);
+          if (Array.isArray(parsed)) list = parsed;
+        } catch {
+          list = [];
+        }
+      }
       list.push({ ...payload, timestamp: Date.now() });
       await AsyncStorage.setItem('@offline_kpi_reports', JSON.stringify(list));
     } catch (e) {
