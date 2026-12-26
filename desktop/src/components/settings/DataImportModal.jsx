@@ -16,9 +16,13 @@ import { api } from '../../services/api';
 import { useCustomer } from '../../context/CustomerContext';
 import { useBranding } from '../../context/BrandingContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { parseCustomerCsvText } from '../../utils/csvParser';
+import { summarizeJsonBackup } from '../../utils/backupSummary';
 
 export const DataImportModal = ({ mode = 'csv', onClose }) => {
   useEscapeKey(true, onClose);
+  const dialogRef = useFocusTrap(true);
   const { fetchCustomers, activeForm } = useCustomer();
   const { updateBranding } = useBranding();
 
@@ -52,86 +56,11 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const text = evt.target.result;
-        const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-        if (lines.length < 2) {
-          setError('CSV file is empty or does not contain header rows.');
+        const { error: parseErr, rows } = parseCustomerCsvText(evt.target.result);
+        if (parseErr) {
+          setError(parseErr);
           return;
         }
-
-        // RFC-4180 compliant CSV line parser (handles quoted commas, escaped quotes, empty cells, and UTF-8 BOM)
-        const parseLine = (line) => {
-          const values = [];
-          let current = '';
-          let inQuotes = false;
-          for (let j = 0; j < line.length; j++) {
-            const ch = line[j];
-            if (ch === '"') {
-              if (inQuotes && line[j + 1] === '"') {
-                current += '"';
-                j++;
-              } else {
-                inQuotes = !inQuotes;
-              }
-            } else if (ch === ',' && !inQuotes) {
-              values.push(current.trim());
-              current = '';
-            } else {
-              current += ch;
-            }
-          }
-          values.push(current.trim());
-          return values;
-        };
-
-        const cleanedHeaderLine = lines[0].replace(/^\uFEFF/, '');
-        const headers = parseLine(cleanedHeaderLine).map((h) => h.toLowerCase());
-        const rows = [];
-
-        for (let i = 1; i < lines.length; i++) {
-          const rawVals = parseLine(lines[i]);
-          if (rawVals.length === 0 || rawVals.every((v) => !v)) continue;
-
-          const rowData = {};
-          headers.forEach((h, idx) => {
-            const val = rawVals[idx] || '';
-            if (h.includes('name') || h.includes('customer')) {
-              rowData.customerName = val;
-            } else if (h.includes('phone') || h.includes('mobile') || h.includes('contact')) {
-              rowData.phone = val;
-            } else if (h.includes('type')) {
-              rowData.customerType = val || 'Direct Client';
-            } else if (h.includes('location') || h.includes('city') || h.includes('address')) {
-              rowData.location = val;
-            } else if (h.includes('quote') || h.includes('budget') || h.includes('value') || h.includes('amount')) {
-              rowData.quotationValue = Number(val.replace(/[^0-9.]/g, '')) || 0;
-            } else if (h.includes('sales') || h.includes('staff') || h.includes('executive')) {
-              rowData.salesperson = val;
-            } else if (h.includes('notes') || h.includes('discussion')) {
-              rowData.notes = val;
-            } else if (h.includes('category') || h.includes('product')) {
-              rowData.productCategory = val;
-            }
-          });
-
-          // Fallback if name was not explicitly parsed
-          if (!rowData.customerName && rawVals[0]) {
-            rowData.customerName = rawVals[0];
-          }
-          if (!rowData.phone && rawVals[1]) {
-            rowData.phone = rawVals[1];
-          }
-
-          if (rowData.customerName || rowData.phone) {
-            rows.push(rowData);
-          }
-        }
-
-        if (rows.length === 0) {
-          setError('No valid customer rows could be extracted from this CSV file.');
-          return;
-        }
-
         setAllParsedRows(rows);
         setPreviewRows(rows.slice(0, 5));
       } catch (err) {
@@ -160,52 +89,8 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
     reader.onload = (evt) => {
       try {
         const parsed = JSON.parse(evt.target.result);
-        const isArr = Array.isArray(parsed);
-        const dataSection = isArr
-          ? { customers: parsed }
-          : (parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed);
-
-        const listCount = (...keys) => {
-          for (const k of keys) {
-            if (Array.isArray(dataSection?.[k])) return dataSection[k].length;
-          }
-          return 0;
-        };
-
-        const customersList = Array.isArray(dataSection?.customers)
-          ? dataSection.customers
-          : (Array.isArray(dataSection?.records) ? dataSection.records : (Array.isArray(dataSection?.leads) ? dataSection.leads : []));
-
-        const summary = {
-          format: isArr
-            ? 'Old Basic Customers List'
-            : (parsed?.schemaVersion >= 2 ? 'Full v2 Backup' : (parsed?.data ? 'Legacy v1 Backup' : 'Legacy Flat Backup')),
-          customers: customersList.length,
-          lostSales: listCount('lostSales', 'lost_sales'),
-          dailyKpis: listCount('dailyKpis', 'dailyKPIs', 'kpis'),
-          quotations: listCount('quotations'),
-          catalogCategories: listCount('catalogCategories', 'categories'),
-          catalogItems: listCount('catalogItems', 'items'),
-          referrers: listCount('referrers'),
-          commissions: listCount('commissions'),
-          payouts: listCount('payouts'),
-          salesTargets: listCount('salesTargets', 'targets'),
-          yearlyTargets: listCount('yearlyTargets', 'yearly_targets'),
-          aiReports: listCount('aiReports', 'ai_reports', 'reports'),
-          customerForms: listCount('customerForms', 'forms') + (dataSection?.formSchema ? 1 : 0) + (dataSection?.customerForm ? 1 : 0),
-          users: listCount('users'),
-          hasBranding: Boolean(dataSection?.branding || (!isArr && parsed?.branding)),
-          hasWhatsAppTemplates: Boolean(dataSection?.whatsappTemplates || (!isArr && parsed?.whatsappTemplates)),
-          hasChecksum: Boolean(!isArr && parsed?.checksum),
-        };
-
-        const totalRecognized =
-          summary.customers + summary.lostSales + summary.dailyKpis + summary.quotations +
-          summary.catalogCategories + summary.catalogItems + summary.referrers + summary.commissions +
-          summary.payouts + summary.salesTargets + summary.yearlyTargets + summary.aiReports +
-          summary.customerForms + summary.users + (summary.hasBranding ? 1 : 0) + (summary.hasWhatsAppTemplates ? 1 : 0);
-
-        if (!parsed || typeof parsed !== 'object' || totalRecognized === 0) {
+        const { valid, summary, customersList } = summarizeJsonBackup(parsed);
+        if (!valid) {
           setJsonBackupData(null);
           setJsonSummary(null);
           setAllParsedRows([]);
@@ -213,17 +98,11 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
           setError('Invalid CRM JSON backup format or no recognizable CRM data inside.');
           return;
         }
-
         setJsonBackupData(parsed);
         setJsonSummary(summary);
         setRestoreWarnings([]);
-        if (customersList.length > 0) {
-          setAllParsedRows(customersList);
-          setPreviewRows(customersList.slice(0, 5));
-        } else {
-          setAllParsedRows([]);
-          setPreviewRows([]);
-        }
+        setAllParsedRows(customersList);
+        setPreviewRows(customersList.slice(0, 5));
       } catch (err) {
         setJsonBackupData(null);
         setJsonSummary(null);
@@ -294,8 +173,9 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
   };
 
   return createPortal(
-    <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 100018 }}>
+    <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 100018 }} role="dialog" aria-modal="true" aria-label={mode === 'csv' ? 'Import Customer Records' : 'Restore JSON Backup'}>
       <div
+        ref={dialogRef}
         className="modal-card"
         style={{
           maxWidth: '740px',
@@ -347,6 +227,8 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
           </div>
 
           <button
+            type="button"
+            aria-label="Close import dialog"
             onClick={onClose}
             style={{
               background: 'rgba(255, 255, 255, 0.1)',

@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const { toDateString } = require('../utils/date');
 const { isSameStaff } = require('../utils/staff');
 const { syncCustomerLostSaleStatus } = require('./customerController');
+const { isLostStatus: isLostStatusValue, isConfirmedStatus: isConfirmedStatusValue, normalizeStatus } = require('../utils/status');
 const { syncCustomerCommission, cancelCustomerCommission } = require('../utils/commissionSync');
 
 /**
@@ -261,15 +262,14 @@ exports.logFollowupActivity = async (req, res) => {
       currentData.temperature = leadTemperature;
     }
     const isConfirmedStatus =
-      statusUpdate === 'Order Confirmed' ||
-      (statusUpdate && statusUpdate.toLowerCase().includes('confirmed')) ||
-      (outcome && outcome.toLowerCase().includes('order confirmed'));
+      isConfirmedStatusValue(statusUpdate) ||
+      Boolean(statusUpdate && statusUpdate.toLowerCase().includes('confirmed')) ||
+      Boolean(outcome && outcome.toLowerCase().includes('order confirmed'));
 
     const isLostStatus =
-      statusUpdate === 'Lost Sale' ||
-      statusUpdate === 'Lost' ||
-      (statusUpdate && statusUpdate.toLowerCase().includes('lost')) ||
-      (outcome && outcome.toLowerCase().includes('lost'));
+      isLostStatusValue(statusUpdate) ||
+      Boolean(statusUpdate && statusUpdate.toLowerCase().includes('lost')) ||
+      Boolean(outcome && outcome.toLowerCase().includes('lost'));
 
     if (isConfirmedStatus) {
       currentData.status = 'Order Confirmed';
@@ -278,8 +278,9 @@ exports.logFollowupActivity = async (req, res) => {
       currentData.status = 'Lost';
       customer.status = 'Lost';
     } else if (statusUpdate) {
-      currentData.status = statusUpdate;
-      customer.status = statusUpdate;
+      const normalized = normalizeStatus(statusUpdate);
+      currentData.status = normalized;
+      customer.status = normalized;
     }
 
     if (quotationValue !== undefined && Number(quotationValue) >= 0) {

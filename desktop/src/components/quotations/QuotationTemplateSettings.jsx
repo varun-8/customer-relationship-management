@@ -48,7 +48,7 @@ const EDITOR_SECTIONS = [
   { id: 'footer', label: 'Payment & Sign', icon: Landmark },
 ];
 
-const buildSampleQuote = (settings, withTax) => {
+const buildSampleQuote = (settings, withTax, withRooms = true) => {
   const prefix = settings?.prefix || 'QT-';
   const today = new Date();
   const valid = new Date(today);
@@ -57,6 +57,7 @@ const buildSampleQuote = (settings, withTax) => {
 
   const lines = [
     {
+      room: withRooms ? 'Living Room Floor' : '',
       category: 'Tiles',
       name: 'Statuario Carrara Vitrified Floor Tile',
       size: '1200x600 mm',
@@ -71,6 +72,7 @@ const buildSampleQuote = (settings, withTax) => {
       amount: withTax ? 55860 : 58800,
     },
     {
+      room: withRooms ? 'Master Bathroom' : '',
       category: 'Sanitary Ware',
       name: 'Wall-Hung Rimless WC with Soft-Close Seat',
       size: 'White Gloss',
@@ -85,6 +87,7 @@ const buildSampleQuote = (settings, withTax) => {
       amount: 43500,
     },
     {
+      room: withRooms ? 'Living Room Floor' : '',
       category: 'Adhesives',
       name: 'Polymer Modified Tile Adhesive (20 kg)',
       size: '20 kg bag',
@@ -154,6 +157,8 @@ export const QuotationTemplateSettings = () => {
   const [footerNote, setFooterNote] = useState('');
   const [section, setSection] = useState('layout');
   const [sampleWithTax, setSampleWithTax] = useState(true);
+  const [sampleWithRooms, setSampleWithRooms] = useState(true);
+  const [previewZoom, setPreviewZoom] = useState(100);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState('');
@@ -223,9 +228,25 @@ export const QuotationTemplateSettings = () => {
   }), [settings, terms, footerNote, tpl]);
 
   const sampleQuote = useMemo(
-    () => buildSampleQuote(mergedPreviewSettings, sampleWithTax),
-    [mergedPreviewSettings, sampleWithTax]
+    () => buildSampleQuote(mergedPreviewSettings, sampleWithTax, sampleWithRooms),
+    [mergedPreviewSettings, sampleWithTax, sampleWithRooms]
   );
+
+  const previewRoomGroups = useMemo(() => {
+    const hasRooms = sampleQuote.lines.some((l) => String(l.room || '').trim());
+    if (!hasRooms) return null;
+    const map = new Map();
+    sampleQuote.lines.forEach((l) => {
+      const key = String(l.room || '').trim() || 'General Items';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(l);
+    });
+    return Array.from(map.entries()).map(([room, items]) => ({
+      room,
+      items,
+      subtotal: items.reduce((s, x) => s + Number(x.amount || 0), 0),
+    }));
+  }, [sampleQuote]);
 
   const handleSamplePdf = async (mode) => {
     setPdfBusy(mode);
@@ -594,22 +615,53 @@ export const QuotationTemplateSettings = () => {
             <div className="qt-preview-tools">
               <button
                 type="button"
+                className={`qt-mini-btn ${sampleWithRooms ? 'is-on' : ''}`}
+                onClick={() => setSampleWithRooms((v) => !v)}
+                aria-pressed={sampleWithRooms}
+                title="Toggle room-wise headers and subtotals in the sample preview"
+              >
+                {sampleWithRooms ? 'Rooms: On' : 'Rooms: Off'}
+              </button>
+              <button
+                type="button"
                 className={`qt-mini-btn ${sampleWithTax ? 'is-on' : ''}`}
                 onClick={() => setSampleWithTax((v) => !v)}
+                aria-pressed={sampleWithTax}
                 title="Switch sample quote between Tax + Discount and Simple Estimate"
               >
-                {sampleWithTax ? 'Sample: With Tax & Disc.' : 'Sample: Simple'}
+                {sampleWithTax ? 'With Tax & Disc.' : 'Simple'}
               </button>
-              <button type="button" className="qt-mini-btn" onClick={() => handleSamplePdf('print')} disabled={Boolean(pdfBusy)}>
-                <Printer size={13} /> {pdfBusy === 'print' ? 'Opening…' : 'Print PDF'}
+              <div className="qt-zoom-group" role="group" aria-label="Preview zoom">
+                {[80, 100, 120].map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    className={`qt-mini-btn ${previewZoom === z ? 'is-on' : ''}`}
+                    onClick={() => setPreviewZoom(z)}
+                    aria-pressed={previewZoom === z}
+                    aria-label={`Zoom preview to ${z}%`}
+                  >
+                    {z}%
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="qt-mini-btn" onClick={() => handleSamplePdf('print')} disabled={Boolean(pdfBusy)} aria-label="Print sample quotation PDF">
+                <Printer size={13} /> {pdfBusy === 'print' ? 'Opening…' : 'Print'}
               </button>
-              <button type="button" className="qt-mini-btn" onClick={() => handleSamplePdf('download')} disabled={Boolean(pdfBusy)}>
+              <button type="button" className="qt-mini-btn" onClick={() => handleSamplePdf('download')} disabled={Boolean(pdfBusy)} aria-label="Download sample quotation PDF">
                 <Download size={13} /> {pdfBusy === 'download' ? 'Building…' : 'Test PDF'}
               </button>
             </div>
           </div>
 
           <div className="qt-paper-wrap">
+            <div
+              className="qt-paper-zoom"
+              style={{
+                width: `${previewZoom}%`,
+                fontSize: `${(previewZoom / 100) * 100}%`,
+              }}
+            >
             <div className={`qt-paper layout-${tpl.layout} ${tpl.compactRows ? 'is-compact' : ''}`} style={{ '--ac': activeColor }}>
               {tpl.layout === 'classic' && <div className="qtp-strip" />}
 
@@ -675,30 +727,74 @@ export const QuotationTemplateSettings = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {sampleQuote.lines.map((l, idx) => (
-                      <tr key={idx}>
-                        <td className="c">{idx + 1}</td>
-                        <td>
-                          <b>{l.name}</b>
-                          {(tpl.showItemCategory || (tpl.showItemSize && l.size)) && (
-                            <small>
-                              {[tpl.showItemCategory && l.category, tpl.showItemSize && l.size].filter(Boolean).join(' · ')}
-                            </small>
-                          )}
-                          {tpl.showAreaDetails && l.area > 0 && (
-                            <small>{l.area} sq.ft + {l.wastagePct}% wastage</small>
-                          )}
-                          {tpl.showCoverageInfo && l.coveragePerUnit > 0 && (
-                            <small>Coverage: {l.coveragePerUnit} sq.ft/{l.unit}</small>
-                          )}
-                        </td>
-                        <td className="r">{l.qty} {l.unit}</td>
-                        <td className="r">{inr(l.rate, sym)}</td>
-                        {tpl.showDiscountCol && <td className="r">{l.discountPct > 0 ? `${l.discountPct}%` : '—'}</td>}
-                        {showTaxCol && <td className="r">{l.taxPct > 0 ? `${l.taxPct}%` : '—'}</td>}
-                        <td className="r"><b>{inr(l.amount, sym)}</b></td>
-                      </tr>
-                    ))}
+                    {previewRoomGroups
+                      ? (() => {
+                          let rowIdx = 0;
+                          const colSpan = 5 + (tpl.showDiscountCol ? 1 : 0) + (showTaxCol ? 1 : 0);
+                          return previewRoomGroups.map((grp) => (
+                            <React.Fragment key={grp.room}>
+                              <tr className="qtp-room-row">
+                                <td colSpan={colSpan}>
+                                  <div className="qtp-room-head">
+                                    <span>{grp.room}</span>
+                                    <span>Subtotal: {inr(grp.subtotal, sym)}</span>
+                                  </div>
+                                </td>
+                              </tr>
+                              {grp.items.map((l) => {
+                                rowIdx += 1;
+                                return (
+                                  <tr key={`${grp.room}-${rowIdx}`}>
+                                    <td className="c">{rowIdx}</td>
+                                    <td>
+                                      <b>{l.name}</b>
+                                      {(tpl.showItemCategory || (tpl.showItemSize && l.size)) && (
+                                        <small>
+                                          {[tpl.showItemCategory && l.category, tpl.showItemSize && l.size].filter(Boolean).join(' · ')}
+                                        </small>
+                                      )}
+                                      {tpl.showAreaDetails && l.area > 0 && (
+                                        <small>{l.area} sq.ft + {l.wastagePct}% wastage</small>
+                                      )}
+                                      {tpl.showCoverageInfo && l.coveragePerUnit > 0 && (
+                                        <small>Coverage: {l.coveragePerUnit} sq.ft/{l.unit}</small>
+                                      )}
+                                    </td>
+                                    <td className="r">{l.qty} {l.unit}</td>
+                                    <td className="r">{inr(l.rate, sym)}</td>
+                                    {tpl.showDiscountCol && <td className="r">{l.discountPct > 0 ? `${l.discountPct}%` : '—'}</td>}
+                                    {showTaxCol && <td className="r">{l.taxPct > 0 ? `${l.taxPct}%` : '—'}</td>}
+                                    <td className="r"><b>{inr(l.amount, sym)}</b></td>
+                                  </tr>
+                                );
+                              })}
+                            </React.Fragment>
+                          ));
+                        })()
+                      : sampleQuote.lines.map((l, idx) => (
+                          <tr key={idx}>
+                            <td className="c">{idx + 1}</td>
+                            <td>
+                              <b>{l.name}</b>
+                              {(tpl.showItemCategory || (tpl.showItemSize && l.size)) && (
+                                <small>
+                                  {[tpl.showItemCategory && l.category, tpl.showItemSize && l.size].filter(Boolean).join(' · ')}
+                                </small>
+                              )}
+                              {tpl.showAreaDetails && l.area > 0 && (
+                                <small>{l.area} sq.ft + {l.wastagePct}% wastage</small>
+                              )}
+                              {tpl.showCoverageInfo && l.coveragePerUnit > 0 && (
+                                <small>Coverage: {l.coveragePerUnit} sq.ft/{l.unit}</small>
+                              )}
+                            </td>
+                            <td className="r">{l.qty} {l.unit}</td>
+                            <td className="r">{inr(l.rate, sym)}</td>
+                            {tpl.showDiscountCol && <td className="r">{l.discountPct > 0 ? `${l.discountPct}%` : '—'}</td>}
+                            {showTaxCol && <td className="r">{l.taxPct > 0 ? `${l.taxPct}%` : '—'}</td>}
+                            <td className="r"><b>{inr(l.amount, sym)}</b></td>
+                          </tr>
+                        ))}
                   </tbody>
                 </table>
 
@@ -770,6 +866,7 @@ export const QuotationTemplateSettings = () => {
                   <span>{sampleQuote.number}</span>
                 </div>
               </div>
+            </div>
             </div>
           </div>
         </div>

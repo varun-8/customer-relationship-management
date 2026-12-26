@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, HelpCircle, X } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 /**
  * Reusable blurred confirmation dialog matching the desktop CRM modal design.
@@ -18,6 +19,7 @@ export const ConfirmDialog = ({
   onCancel,
 }) => {
   useEscapeKey(isOpen && !loading, onCancel);
+  const dialogRef = useFocusTrap(isOpen);
 
   if (!isOpen) return null;
 
@@ -34,6 +36,7 @@ export const ConfirmDialog = ({
       onClick={() => !loading && onCancel && onCancel()}
     >
       <div
+        ref={dialogRef}
         className="modal-card"
         style={{ maxWidth: '430px', width: '100%' }}
         onClick={(e) => e.stopPropagation()}

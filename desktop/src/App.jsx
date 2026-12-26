@@ -518,6 +518,7 @@ const MainAppContent = () => {
                     <SettingsView
                       initialTab={settingsInitialTab}
                       onOpenPairingModal={() => canAccess('mobile-pairing') && setActiveTab('mobile-pairing')}
+                      onOpenQuotations={() => canAccess('quotations') && setActiveTab('quotations')}
                       devModeUnlocked={devModeUnlocked}
                       onUnlockDevMode={() => setDevModeUnlocked(true)}
                       onLockDevMode={() => {

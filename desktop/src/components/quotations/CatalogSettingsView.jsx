@@ -371,10 +371,10 @@ const RulesTab = ({ onOpenTemplate }) => {
 };
 
 // ---------------- main ----------------
-export const CatalogSettingsView = ({ onOpenTemplate }) => {
+export const CatalogSettingsView = ({ onOpenTemplate, onOpenQuotations, inSettings = false }) => {
   const { user } = useAuth();
   const isOwner = user?.role === 'owner' || user?.role === 'admin';
-  const [tab, setTab] = useState(isOwner ? 'categories' : 'quotes');
+  const [tab, setTab] = useState(isOwner ? 'categories' : (inSettings ? 'categories' : 'quotes'));
   const [categories, setCategories] = useState([]);
   const [error, setError] = useState(null);
   const load = useCallback(async () => {
@@ -385,7 +385,7 @@ export const CatalogSettingsView = ({ onOpenTemplate }) => {
 
   const tabs = [
     ...(isOwner ? [{ id: 'categories', label: 'Categories' }, { id: 'items', label: 'Items & prices' }, { id: 'rules', label: 'Quotation rules' }] : []),
-    { id: 'quotes', label: 'Quotations' },
+    ...(!inSettings ? [{ id: 'quotes', label: 'Quotations' }] : []),
   ];
 
   return (
@@ -393,16 +393,33 @@ export const CatalogSettingsView = ({ onOpenTemplate }) => {
       <div className="cs-shell">
         <div className="cs-head">
           <div>
-            <h2>Catalog &amp; Quotations</h2>
-            <p>Set up what you sell, then build itemized quotations with area and wastage, discount approval, a branded PDF and WhatsApp. Everything here is shared with the mobile app.</p>
+            <h2>{inSettings ? 'Catalog & Quotation Rules' : 'Catalog & Quotations'}</h2>
+            <p>Set up what you sell, pricing, and quotation rules. Everything here is shared live with the main Quotations workspace and the mobile app.</p>
           </div>
+          {inSettings && (onOpenQuotations || onOpenTemplate) && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {onOpenTemplate && (
+                <button type="button" className="cs-secondary" onClick={onOpenTemplate}>Customize Template →</button>
+              )}
+              {onOpenQuotations && (
+                <button type="button" className="cs-primary" onClick={onOpenQuotations}>Open Quotations Workspace →</button>
+              )}
+            </div>
+          )}
         </div>
-        <div className="cs-sub" role="tablist">{tabs.map((t) => <button key={t.id} type="button" role="tab" className={tab === t.id ? 'is-on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>
+        {tabs.length > 0 && (
+          <div className="cs-sub" role="tablist">
+            {tabs.map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}
+          </div>
+        )}
         {error && <QuoteError variant="block" error={error} action="load the catalog" onRetry={load} />}
         {tab === 'categories' && isOwner && <CategoriesTab categories={categories} reload={load} />}
         {tab === 'items' && isOwner && <ItemsTab categories={categories} reload={load} />}
         {tab === 'rules' && isOwner && <RulesTab onOpenTemplate={onOpenTemplate} />}
-        {tab === 'quotes' && <QuotationsPanel />}
+        {!inSettings && tab === 'quotes' && <QuotationsPanel />}
+        {inSettings && !isOwner && (
+          <div className="cs-note">Product categories, pricing, and quotation rules are managed by the owner. Use the Quotations workspace in the sidebar to create quotes.</div>
+        )}
       </div>
     </div>
   );

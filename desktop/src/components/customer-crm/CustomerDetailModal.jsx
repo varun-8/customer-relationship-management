@@ -37,9 +37,20 @@ import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { copyText } from '../../utils/clipboard';
+import { isConfirmedStatus } from '../../utils/status';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { CustomerQuotesModal } from '../quotations/CustomerQuotesModal';
+import {
+  STANDARD_FIELD_KEYS,
+  getStatusStyle,
+  formatCurrency,
+  parseActivityTimeline,
+} from './detail/customerDetailHelpers';
 
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit, onDelete }) => {
+  useEscapeKey(true, onClose);
+  const dialogRef = useFocusTrap(true);
   const { activeForm, updateCustomer } = useCustomer();
   const { appName, branding } = useBranding();
   const toast = useToast();
@@ -112,50 +123,18 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
 
   const renderRequirementTags = (req) => {
     if (!req) {
-      return (
-        <span style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', color: '#334155', fontSize: '12px', fontWeight: '700', padding: '4px 10px', borderRadius: '8px' }}>
-          Tiles
-        </span>
-      );
+      return <span className="cdm-req-tag">Tiles</span>;
     }
     const arr = Array.isArray(req)
       ? req
       : String(req).split(',').map((s) => s.trim()).filter(Boolean);
 
     return arr.map((item, idx) => (
-      <span
-        key={idx}
-        style={{
-          backgroundColor: '#F8FAFC',
-          border: '1px solid #E2E8F0',
-          color: '#334155',
-          fontSize: '12px',
-          fontWeight: '700',
-          padding: '4px 10px',
-          borderRadius: '8px',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '5px',
-        }}
-      >
-        <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#64748B' }} />
+      <span key={idx} className="cdm-req-tag">
+        <span className="cdm-req-dot" />
         <span>{item}</span>
       </span>
     ));
-  };
-
-  const getStatusStyle = (status) => {
-    switch (status) {
-      case 'Order Confirmed':
-      case 'Confirmed':
-        return { bg: '#ECFDF5', text: '#059669', border: '#A7F3D0', label: 'Order Confirmed', dot: '#10B981' };
-      case 'Lost':
-      case 'LOST':
-        return { bg: '#FEF2F2', text: '#DC2626', border: '#FECDD3', label: 'Lost Opportunity', dot: '#EF4444' };
-
-      default:
-        return { bg: '#F8FAFC', text: '#1E293B', border: '#E2E8F0', label: status || 'Active Follow-up', dot: '#475569' };
-    }
   };
 
   const statusStyle = getStatusStyle(data.status);
@@ -179,140 +158,43 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
       })
     : 'Recent';
 
-  const formatCurrency = (val) => {
-    if (val === undefined || val === null || val === '') return '—';
-    const num = Number(val);
-    if (isNaN(num) || num === 0) return '₹ 0';
-    return `₹ ${num.toLocaleString('en-IN')}`;
-  };
-
-  const isConfirmed = data.status === 'Order Confirmed' || data.status === 'Confirmed';
-
-  // Parse notes into activity timeline
-  const notesStr = customer.notes || data.notes || '';
-  const timelineEntries = [];
-  if (notesStr) {
-    notesStr.split('\n').forEach((line) => {
-      const trimmed = line.trim();
-      if (!trimmed) return;
-      const match = trimmed.match(/^\[([\d-]+)\]\s*(.*?):\s*(.*)$/);
-      if (match) {
-        timelineEntries.push({ date: match[1], outcome: match[2], text: match[3] });
-      } else {
-        timelineEntries.push({ date: '', outcome: 'Discussion Remark', text: trimmed });
-      }
-    });
-    timelineEntries.reverse();
-  }
-
-  // Extract dynamic custom fields defined outside standard keys
-  const standardFieldKeys = [
-    'customerId', 'entryDate', 'date', 'customerName', 'name', 'phone', 'mobileNumber', 'mobilePhone',
-    'location', 'city', 'leadSource', 'referrer', 'salesperson', 'customerType',
-    'houseStage', 'requirement', 'approxQuantity', 'tileBudget', 'adhesiveRequirement',
-    'quotationValue', 'quotationDate', 'status', 'orderValue', 'crossSell',
-    'nextFollowUp', 'lastFollowUp', 'followUpCount', 'lastReason', 'notes',
-  ];
-
+  const isConfirmed = isConfirmedStatus(data.status);
+  const timelineEntries = parseActivityTimeline(customer.notes || data.notes || '');
   const customFields = (activeForm?.fields || []).filter(
-    (f) => f.active && !standardFieldKeys.includes(f.name)
+    (f) => f.active && !STANDARD_FIELD_KEYS.includes(f.name)
   );
 
   return createPortal(
     <div
       className="modal-backdrop"
       onClick={onClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        backgroundColor: 'rgba(15, 23, 42, 0.72)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-        margin: 0,
-        fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Customer profile: ${data.customerName || customer.customerName || 'Customer'}`}
     >
       <div
-        className="modal-card"
-        style={{
-          maxWidth: '1080px',
-          width: '92vw',
-          maxHeight: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRadius: '22px',
-          overflow: 'hidden',
-          backgroundColor: '#FFFFFF',
-          boxShadow: '0 25px 70px -15px rgba(0, 0, 0, 0.35)',
-          margin: 'auto',
-          border: '1px solid #E2E8F0',
-        }}
+        ref={dialogRef}
+        className="modal-card cdm-card"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Header Bar */}
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            padding: '20px 28px 16px 28px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '16px',
-            flexWrap: 'wrap',
-            borderBottom: '1px solid #E2E8F0',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: 1 }}>
-            {/* Circular Avatar */}
-            <div
-              style={{
-                width: '52px',
-                height: '52px',
-                borderRadius: '14px',
-                background: 'linear-gradient(135deg, #1E293B 0%, #0F172A 100%)',
-                color: '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '22px',
-                fontWeight: '800',
-                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.15)',
-                flexShrink: 0,
-              }}
-            >
+        <div className="cdm-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
+            <div className="cdm-avatar">
               {(data.customerName || 'C').charAt(0).toUpperCase()}
             </div>
 
             <div style={{ minWidth: 0, flex: 1 }}>
-              {/* Title & Badges */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h1 style={{ fontSize: '20px', fontWeight: '800', color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <h1 className="cdm-title">
                   {data.customerName || customer.customerName || 'Unnamed Customer'}
                 </h1>
 
-                {/* ID Badge */}
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    backgroundColor: '#F8FAFC',
-                    border: '1px solid #E2E8F0',
-                    padding: '3px 8px',
-                    borderRadius: '6px',
-                    fontFamily: 'monospace',
-                    fontSize: '12px',
-                    fontWeight: '800',
-                    color: '#334155',
-                  }}
-                >
+                <div className="cdm-id-badge">
                   <span>{customer.customerId || data.customerId || 'CUS-000000'}</span>
                   <button
                     type="button"
+                    aria-label="Copy customer ID"
                     onClick={() => copyToClipboard(customer.customerId || data.customerId, 'id')}
                     style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', padding: 0, display: 'flex' }}
                     title="Copy Customer ID"
@@ -445,6 +327,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
             <button
               type="button"
               onClick={onClose}
+              aria-label="Close customer profile"
               style={{
                 backgroundColor: '#F1F5F9',
                 border: 'none',
@@ -1217,41 +1100,15 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
             <button
               type="button"
               onClick={() => setShowDeleteConfirm(true)}
-              style={{
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: '#DC2626',
-                fontSize: '12.5px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-              }}
+              className="cdm-delete-link"
             >
               <Trash2 size={14} color="#DC2626" />
               <span>Delete Customer Record</span>
             </button>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <button
-              type="button"
-              onClick={() => setShowQuotes(true)}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '9px',
-                backgroundColor: '#F0FDF4',
-                color: '#15803D',
-                border: '1px solid #BBF7D0',
-                fontSize: '12.5px',
-                fontWeight: '800',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
-            >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button type="button" onClick={() => setShowQuotes(true)} className="cdm-footer-btn is-quotes">
               <FileText size={14} />
               <span>Quotations</span>
             </button>
@@ -1261,37 +1118,12 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
                 onClose();
                 if (onEdit) onEdit(customer);
               }}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '9px',
-                backgroundColor: '#EFF6FF',
-                color: '#1D4ED8',
-                border: '1px solid #BFDBFE',
-                fontSize: '12.5px',
-                fontWeight: '800',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
+              className="cdm-footer-btn is-edit"
             >
               <Edit3 size={14} />
               <span>Edit Full Customer Profile</span>
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '9px',
-                backgroundColor: '#0F172A',
-                color: '#FFFFFF',
-                border: 'none',
-                fontSize: '12.5px',
-                fontWeight: '800',
-                cursor: 'pointer',
-              }}
-            >
+            <button type="button" onClick={onClose} className="cdm-footer-btn is-close">
               Close
             </button>
           </div>

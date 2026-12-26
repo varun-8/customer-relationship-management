@@ -953,6 +953,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                             {c.customerId || 'CUS-NEW'}
                           </span>
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               copyId(c.customerId, e);
@@ -960,6 +961,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                             className="btn-icon"
                             style={{ padding: '2px' }}
                             title="Copy ID"
+                            aria-label={`Copy ID ${c.customerId || ''}`}
                           >
                             {copiedId === c.customerId ? (
                               <Check size={11} color="var(--emerald-600)" />
@@ -1196,28 +1198,33 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                     <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             onViewCustomer(c);
                           }}
                           className="btn-icon"
                           title="View Details & Follow-up History"
+                          aria-label={`View details for ${data.customerName || c.customerId || 'customer'}`}
                           style={{ color: '#0D9488', padding: '4px' }}
                         >
                           <Eye size={15} />
                         </button>
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             onEditCustomer(c);
                           }}
                           className="btn-icon"
                           title="Edit Customer"
+                          aria-label={`Edit ${data.customerName || c.customerId || 'customer'}`}
                           style={{ color: '#2563EB', padding: '4px' }}
                         >
                           <Edit3 size={15} />
                         </button>
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             setMarkingLostCustomer({
@@ -1231,11 +1238,13 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                           }}
                           className="btn-icon"
                           title="Record Lost Sale & Competitor Analysis"
+                          aria-label={`Record lost sale for ${data.customerName || c.customerId || 'customer'}`}
                           style={{ color: '#DC2626', padding: '4px' }}
                         >
                           <FileX size={15} />
                         </button>
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             setConfirmDeleteTarget({
@@ -1245,6 +1254,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                           }}
                           className="btn-icon"
                           title="Delete Record"
+                          aria-label={`Delete ${data.customerName || c.customerId || 'customer'}`}
                           style={{ color: '#EF4444', padding: '4px' }}
                         >
                           <Trash2 size={15} />

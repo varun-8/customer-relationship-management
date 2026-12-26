@@ -282,7 +282,6 @@ exports.setStatus = async (req, res) => {
     }
     if (next === 'sent' && q.status === 'draft' && q.validUntil && q.validUntil < toDateString(new Date())) return fail(res, 'This quotation has expired. Edit it and choose a new valid-until date before sending.', 409);
     if (next === 'draft' && q.status !== 'draft') return fail(res, 'A quotation that was sent cannot go back to draft. Duplicate it instead.', 409);
-    if (next === 'declined' && q.signature?.signedAt) return fail(res, 'A digitally signed quotation cannot be marked as declined.', 409);
     q.status = next;
     if (next === 'sent' && !q.sentAt) q.sentAt = new Date();
     await q.save();
@@ -291,32 +290,6 @@ exports.setStatus = async (req, res) => {
   } catch (e) {
     serverFail(res, e);
   }
-};
-
-const applyCustomerSignature = async (q, body, via) => {
-  if (q.status === 'declined') return { error: 'Declined quotations cannot be signed. Duplicate it to send a revised quotation.', code: 409 };
-  if (q.approval?.status === 'pending') return { error: 'This quotation is waiting for owner discount approval before it can be signed.', code: 409 };
-  if (q.approval?.status === 'rejected') return { error: 'The discount on this quotation was rejected. Reduce the discount first.', code: 409 };
-  if (q.signature?.signedAt) return { error: 'This quotation has already been signed.', code: 409 };
-  if (q.validUntil && q.validUntil < toDateString(new Date())) return { error: 'This quotation has expired. Please renew the validity date first.', code: 409 };
-
-  const img = safeSignatureDataUrl(body?.signatureImage);
-  if (!img) return { error: 'Please draw a valid signature before submitting.', code: 400 };
-  const signerName = clean(body?.signerName, 80) || q.customerName || 'Customer';
-  if (!signerName) return { error: 'Enter the signer name.', code: 400 };
-
-  q.signature = {
-    customerImage: img,
-    signerName,
-    signerPhone: clean(body?.signerPhone, 30) || q.phone || '',
-    signedAt: new Date(),
-    signedVia: via,
-  };
-  q.status = 'accepted';
-  if (!q.sentAt) q.sentAt = new Date();
-  await q.save();
-  await syncCustomer(q);
-  return { quotation: q };
 };
 
 // ---------- revisions (QT-00012 -> QT-00012-R1) ----------
