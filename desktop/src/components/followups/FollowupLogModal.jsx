@@ -29,106 +29,16 @@ import {
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
+import {
+  OUTCOMES,
+  QUICK_SNIPPETS,
+  STAGES,
+  REQUIREMENTS_LIST,
+  parseNotesHistory,
+} from './followupHelpers';
 import './followupModal.css';
-
-const OUTCOMES = [
-  'Spoke with Customer / Positive Interest',
-  'Customer Visiting Showroom Today / Soon',
-  'Sent Revised Quotation / Discount Provided',
-  'No Answer / Customer Busy / Callback Requested',
-  'Negotiating Final Price / Competitor Comparison',
-  'Site Measurement Scheduled',
-  'Order Confirmed / Ready for Billing',
-  'Deal Lost / Postponed',
-];
-
-const QUICK_SNIPPETS = [
-  'Client visited showroom & selected tiles',
-  'Shared revised quote via WhatsApp',
-  'Negotiating 5-10% discount on quotation',
-  'Site plastering in progress, call next week',
-  'Callback requested in evening',
-  'Scheduled site measurement with engineer',
-];
-
-const STAGES = [
-  'Foundation',
-  'Brickwork',
-  'Plastering',
-  'Painting',
-  'Building Completion',
-  'Renovation',
-];
-
-const REQUIREMENTS_LIST = [
-  'Tiles',
-  'Sanitary',
-  'Adhesive / Epoxy',
-  'CP Fittings',
-  'Bath Fittings',
-  'Kitchen Sinks',
-];
-
-// Parse historical discussion notes and conversation remarks
-const parseNotesHistory = (followUp) => {
-  if (!followUp) return [];
-  const rawNotes = followUp.notes || followUp.data?.notes || '';
-  const rawDiscussion = followUp.discussionNotes || followUp.data?.discussionNotes || '';
-  const rawRemarks = followUp.conversationRemarks || followUp.data?.conversationRemarks || '';
-  const lastReason = followUp.lastReason || followUp.data?.lastReason || '';
-
-  const combined = [rawNotes, rawRemarks, rawDiscussion].filter(Boolean).join('\n');
-  const lines = combined
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  if (lastReason && lastReason.trim() && !lines.includes(lastReason.trim())) {
-    lines.push(lastReason.trim());
-  }
-
-  // Deduplicate
-  const uniqueLines = [];
-  const seen = new Set();
-  for (const line of lines) {
-    if (!seen.has(line)) {
-      seen.add(line);
-      uniqueLines.push(line);
-    }
-  }
-
-  const parsed = uniqueLines.map((line, idx) => {
-    const dateMatch = line.match(/^\[(.*?)\]\s*(.*)$/);
-    if (dateMatch) {
-      const dateStr = dateMatch[1];
-      const rest = dateMatch[2];
-      const outcomeMatch = rest.match(/^(.*?):\s*(.*)$/);
-      if (outcomeMatch) {
-        return {
-          id: `note-${idx}`,
-          date: dateStr,
-          outcome: outcomeMatch[1],
-          text: outcomeMatch[2],
-        };
-      }
-      return {
-        id: `note-${idx}`,
-        date: dateStr,
-        outcome: null,
-        text: rest,
-      };
-    }
-    return {
-      id: `note-${idx}`,
-      date: null,
-      outcome: null,
-      text: line,
-    };
-  });
-
-  return parsed.reverse();
-};
 
 export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, onOpenLostSale }) => {
   const toast = useToast();
@@ -411,6 +321,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
   const approxQuantity = selectedFollowUp?.approxQuantity || '';
   const tileBudget = selectedFollowUp?.tileBudget || '';
   const adhesiveRequirement = selectedFollowUp?.adhesiveRequirement || 'No';
+  const dialogRef = useFocusTrap(true);
 
   return createPortal(
     <div
@@ -429,7 +340,11 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
       }}
     >
       <div
+        ref={dialogRef}
         className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={activeSection === 'log' ? 'Log Activity & Follow-up' : 'Follow-up Activity & Timeline Info'}
         style={{
           maxWidth: '1040px',
           width: '92vw',
@@ -506,6 +421,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close follow-up modal"
             style={{
               backgroundColor: '#F1F5F9',
               border: '1px solid #E2E8F0',

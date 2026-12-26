@@ -7,6 +7,7 @@ const { toDateString } = require('../utils/date');
 const { isSameStaff, staffNameRegex } = require('../utils/staff');
 const { isValidDay, isRealDay, isMonth } = require('../utils/input');
 const { buildWinBackSummary, monthRange, yearRange } = require('../utils/winBack');
+const { sendServerError } = require('../utils/httpError');
 
 // the date and month filters are put into database searches: only real dates and months are accepted
 const badFilterInput = (query) => {
@@ -186,8 +187,7 @@ exports.createLostSale = async (req, res) => {
       data: newLostSale,
     });
   } catch (error) {
-    console.error('Error in createLostSale:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to record lost sale' });
+    return sendServerError(res, error, 'createLostSale', 'Failed to record lost sale.');
   }
 };
 
@@ -234,11 +234,11 @@ exports.getLostSalesList = async (req, res) => {
       query.lostReason = lostReason;
     }
     
-    // Role-based salesperson scoping
+    // Role-based salesperson scoping (whole name, ignoring "(role)" suffixes)
     if (req.user && req.user.role === 'employee') {
-      query.salesperson = req.user.name;
+      query.salesperson = staffNameRegex(req.user.name);
     } else if (salesperson && salesperson !== 'all') {
-      query.salesperson = salesperson;
+      query.salesperson = staffNameRegex(salesperson);
     }
 
     if (status && status !== 'all') {
@@ -328,8 +328,7 @@ exports.getLostSalesList = async (req, res) => {
       totalPages: Math.ceil(total / Number(limit)) || 1,
     });
   } catch (error) {
-    console.error('Error in getLostSalesList:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to fetch lost sales list' });
+    return sendServerError(res, error, 'getLostSalesList', 'Failed to fetch lost sales list.');
   }
 };
 
@@ -466,8 +465,7 @@ exports.getLostSalesAnalytics = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error in getLostSalesAnalytics:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to generate lost sales analytics' });
+    return sendServerError(res, error, 'getLostSalesAnalytics', 'Failed to generate lost sales analytics.');
   }
 };
 
@@ -629,8 +627,7 @@ exports.updateLostSale = async (req, res) => {
       data: updatedRecord,
     });
   } catch (error) {
-    console.error('Error in updateLostSale:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to update lost sale record' });
+    return sendServerError(res, error, 'updateLostSale', 'Failed to update lost sale record.');
   }
 };
 
@@ -659,8 +656,7 @@ exports.deleteLostSale = async (req, res) => {
       message: 'Lost sale record removed',
     });
   } catch (error) {
-    console.error('Error in deleteLostSale:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to delete lost sale record' });
+    return sendServerError(res, error, 'deleteLostSale', 'Failed to delete lost sale record.');
   }
 };
 
@@ -816,8 +812,7 @@ exports.reopenLostSale = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error in reopenLostSale:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to reopen deal' });
+    return sendServerError(res, error, 'reopenLostSale', 'Failed to reopen deal.');
   }
 };
 
@@ -838,7 +833,6 @@ exports.getWinBackSummary = async (req, res) => {
     const summary = await buildWinBackSummary({ ...range, salesperson });
     res.status(200).json({ success: true, data: summary });
   } catch (error) {
-    console.error('Error in getWinBackSummary:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to compute win-back summary' });
+    return sendServerError(res, error, 'getWinBackSummary', 'Failed to compute win-back summary.');
   }
 };

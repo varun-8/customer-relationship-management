@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const { getJwtSecret, isPublishedPassword } = require('../utils/secrets');
 const { escapeRegex } = require('../utils/text');
 const limiter = require('../utils/loginLimiter');
+const { sendServerError } = require('../utils/httpError');
 
 const DEFAULT_MENUS = ['customers', 'quotations', 'followups', 'mobile-pairing', 'lost'];
 
@@ -102,7 +103,7 @@ const registerUser = async (req, res) => {
 
     res.status(201).json({ success: true, data: sessionFor(user) });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'authController', 'Unable to complete authentication request.');
   }
 };
 
@@ -113,7 +114,7 @@ const getMe = async (req, res) => {
     const user = await User.findById(req.user._id).select('-password');
     res.json({ success: true, data: user });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'authController', 'Unable to complete authentication request.');
   }
 };
 

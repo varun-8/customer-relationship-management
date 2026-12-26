@@ -13,6 +13,7 @@ const {
   mergeCustomers,
 } = require('../controllers/customerController');
 const { protect } = require('../middlewares/authMiddleware');
+const { requireOwnerOrAdmin } = require('../middlewares/roleMiddleware');
 const { validateCustomerData } = require('../middlewares/validateCustomer');
 
 // Protect all customer routes
@@ -20,11 +21,11 @@ router.use(protect);
 router.use(require('../middlewares/readCache').readCache());
 
 router.get('/', getCustomers);
-router.get('/duplicates', findDuplicateCustomers);
+router.get('/duplicates', requireOwnerOrAdmin, findDuplicateCustomers);
 router.get('/lookup-phone/:phone', lookupCustomerByPhone);
-router.post('/bulk-import', bulkImportCustomers);
-router.post('/bulk-update', bulkUpdateCustomers);
-router.post('/merge', mergeCustomers);
+router.post('/bulk-import', requireOwnerOrAdmin, bulkImportCustomers);
+router.post('/bulk-update', requireOwnerOrAdmin, bulkUpdateCustomers);
+router.post('/merge', requireOwnerOrAdmin, mergeCustomers);
 router.get('/:id', getCustomerById);
 router.post('/', validateCustomerData, createCustomer);
 router.put('/:id', validateCustomerData, updateCustomer);

@@ -15,6 +15,8 @@ import { api } from '../../services/api';
 import { useBranding } from '../../context/BrandingContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useCustomer } from '../../context/CustomerContext';
+import { useSafeTimeout } from '../../hooks/useSafeTimeout';
 import { FormBuilderView } from '../form-builder/FormBuilderView';
 import { SequenceConfigModal } from './SequenceConfigModal';
 import { DataImportModal } from './DataImportModal';
@@ -52,6 +54,8 @@ export const SettingsView = ({
 }) => {
   const toast = useToast();
   const { user } = useAuth();
+  const { refreshAll } = useCustomer();
+  const { setSafeTimeout } = useSafeTimeout();
   const isOwner = user?.role === 'owner' || user?.role === 'admin';
   const safeInitialTab = initialTab === 'quotation-template' && !isOwner ? 'branding' : initialTab;
   const [activeSettingsTab, setActiveSettingsTab] = useState(safeInitialTab);
@@ -231,7 +235,7 @@ export const SettingsView = ({
     setSaving(false);
     if (res?.success) {
       setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
+      setSafeTimeout(() => setSavedSuccess(false), 3000);
     } else {
       setError(res?.message || 'Failed to update branding settings.');
     }
@@ -255,7 +259,7 @@ export const SettingsView = ({
       gstin: gstin.trim(),
     });
     setBusinessSavedSuccess(true);
-    setTimeout(() => setBusinessSavedSuccess(false), 3000);
+    setSafeTimeout(() => setBusinessSavedSuccess(false), 3000);
   };
 
   const handleUpdateBackupPath = async () => {
@@ -417,7 +421,7 @@ export const SettingsView = ({
         setOpenAiApiKeyInput('');
         const refreshed = await api.getAiConfig();
         if (refreshed?.success) syncAiModels(refreshed);
-        setTimeout(() => setAiSaveSuccess(false), 3000);
+        setSafeTimeout(() => setAiSaveSuccess(false), 3000);
       }
     } catch (err) {
       toast.error(err.message || 'Failed to save AI configuration');
@@ -647,7 +651,10 @@ export const SettingsView = ({
         <DataImportModal
           mode={importModalMode}
           onClose={() => setImportModalMode(null)}
-          onImportSuccess={() => window.location.reload()}
+          onImportSuccess={() => {
+            if (refreshAll) refreshAll(true);
+            window.dispatchEvent(new CustomEvent('vasantham_manual_refresh'));
+          }}
         />
       )}
     </div>

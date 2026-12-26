@@ -5,6 +5,7 @@ const Customer = require('../models/Customer');
 const SalesTarget = require('../models/SalesTarget');
 const YearlyTarget = require('../models/YearlyTarget');
 const aiService = require('../services/aiService');
+const { sendServerError } = require('../utils/httpError');
 
 /**
  * GET /api/ai-reports/status
@@ -52,7 +53,7 @@ exports.getReportStatus = async (req, res) => {
     });
   } catch (err) {
     console.error('Error fetching AI report status:', err);
-    res.status(500).json({ success: false, message: err.message });
+    return sendServerError(res, err, 'aiReportController', 'Failed to process AI report request.');
   }
 };
 
@@ -235,7 +236,7 @@ exports.getReportsHistory = async (req, res) => {
     });
   } catch (err) {
     console.error('Error fetching report history:', err);
-    res.status(500).json({ success: false, message: err.message });
+    return sendServerError(res, err, 'aiReportController', 'Failed to process AI report request.');
   }
 };
 
@@ -256,7 +257,7 @@ exports.getReportById = async (req, res) => {
     });
   } catch (err) {
     console.error('Error fetching report by ID:', err);
-    res.status(500).json({ success: false, message: err.message });
+    return sendServerError(res, err, 'aiReportController', 'Failed to process AI report request.');
   }
 };
 
@@ -327,7 +328,7 @@ exports.getChatGptPrompt = async (req, res) => {
     });
   } catch (err) {
     console.error('Error generating AI prompt:', err);
-    res.status(500).json({ success: false, message: err.message });
+    return sendServerError(res, err, 'aiReportController', 'Failed to process AI report request.');
   }
 };
 

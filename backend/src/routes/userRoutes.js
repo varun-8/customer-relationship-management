@@ -10,8 +10,9 @@ const {
 } = require('../controllers/userController');
 const { protect } = require('../middlewares/authMiddleware');
 const { requireOwnerAdminOrMenu, guardUserMutation } = require('../middlewares/roleMiddleware');
+const { readCache } = require('../middlewares/readCache');
 
-router.get('/', protect, getUsers);
+router.get('/', protect, readCache(30000), getUsers);
 router.post('/', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, createUser);
 router.put('/:id', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, updateUser);
 router.post('/:id/reset-password', protect, requireOwnerAdminOrMenu('employees'), guardUserMutation, resetUserPassword);

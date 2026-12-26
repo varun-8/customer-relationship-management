@@ -8,6 +8,7 @@ try {
 }
 const bcrypt = require('bcryptjs');
 const { isPublishedPassword } = require('../utils/secrets');
+const { sendServerError } = require('../utils/httpError');
 const { LOST_STATUS_VALUES } = require('../utils/status');
 
 const PUBLISHED_PASSWORD_MESSAGE = 'That password is built into the app and publicly known. Please choose a different one.';
@@ -119,7 +120,7 @@ const getUsers = async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching users:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to fetch users' });
+    return sendServerError(res, error, 'getUsers', 'Failed to fetch users.');
   }
 };
 
@@ -184,7 +185,7 @@ const createUser = async (req, res) => {
     });
   } catch (error) {
     console.error('Error creating user:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to create employee' });
+    return sendServerError(res, error, 'createUser', 'Failed to create employee.');
   }
 };
 
@@ -299,7 +300,7 @@ const updateUser = async (req, res) => {
     });
   } catch (error) {
     console.error('Error updating user:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to update employee' });
+    return sendServerError(res, error, 'updateUser', 'Failed to update employee.');
   }
 };
 
@@ -378,7 +379,7 @@ const deleteUser = async (req, res) => {
     });
   } catch (error) {
     console.error('Error deleting user and reassigning leads:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to delete employee' });
+    return sendServerError(res, error, 'deleteUser', 'Failed to delete employee.');
   }
 };
 
@@ -408,7 +409,7 @@ const resetUserPassword = async (req, res) => {
     });
   } catch (error) {
     console.error('Error resetting user password:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to reset password' });
+    return sendServerError(res, error, 'resetUserPassword', 'Failed to reset password.');
   }
 };
 

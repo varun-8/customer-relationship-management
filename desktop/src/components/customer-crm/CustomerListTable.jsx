@@ -23,6 +23,7 @@ import {
   Merge,
 } from 'lucide-react';
 import { useCustomer } from '../../context/CustomerContext';
+import { useAuth } from '../../context/AuthContext';
 import { useToneDown } from '../../context/ToneDownContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
@@ -35,10 +36,15 @@ import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { copyText } from '../../utils/clipboard';
+import { useSafeTimeout } from '../../hooks/useSafeTimeout';
+import { CustomerMetricsBar } from './table/CustomerMetricsBar';
+import { CustomerPagination } from './table/CustomerPagination';
 
 export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustomer }) => {
+  const { isOwner } = useAuth();
   const { isToneDown } = useToneDown();
   const toast = useToast();
+  const { setSafeTimeout } = useSafeTimeout();
   const [markingLostCustomer, setMarkingLostCustomer] = useState(null);
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState(null);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
@@ -164,7 +170,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
     e.stopPropagation();
     copyText(id);
     setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    setSafeTimeout(() => setCopiedId(null), 2000);
   };
 
   // Metrics Computation (prefer full-dataset backend summary across all pages; fallback to current page)
@@ -293,57 +299,13 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       {/* 5 Real Metric Cards */}
-      <div className="metrics-row-5 stat-row">
-        <div className="metric-card-item">
-          <div className="metric-icon-box" style={{ background: '#F8FAFC', color: '#0F172A', border: '1px solid #E2E8F0' }}>
-            <Users size={18} />
-          </div>
-          <div>
-            <div className="metric-value">{totalCount.toLocaleString('en-IN')}</div>
-            <div className="metric-label">Total Customers</div>
-          </div>
-        </div>
-
-        <div className="metric-card-item">
-          <div className="metric-icon-box" style={{ background: '#F8FAFC', color: '#0F172A', border: '1px solid #E2E8F0' }}>
-            <UserCheck size={18} />
-          </div>
-          <div>
-            <div className="metric-value">{buildingOwnersCount}</div>
-            <div className="metric-label">Building Owners</div>
-          </div>
-        </div>
-
-        <div className="metric-card-item">
-          <div className="metric-icon-box" style={{ background: '#F8FAFC', color: '#0F172A', border: '1px solid #E2E8F0' }}>
-            <FileText size={18} />
-          </div>
-          <div>
-            <div className="metric-value">₹{(totalQuotationsValue / 100000).toFixed(2)}L</div>
-            <div className="metric-label">Quotes Value</div>
-          </div>
-        </div>
-
-        <div className="metric-card-item">
-          <div className="metric-icon-box" style={{ background: '#F8FAFC', color: '#0F172A', border: '1px solid #E2E8F0' }}>
-            <Clock size={18} />
-          </div>
-          <div>
-            <div className="metric-value">{activeFollowupsCount}</div>
-            <div className="metric-label">Active Follow-ups</div>
-          </div>
-        </div>
-
-        <div className="metric-card-item">
-          <div className="metric-icon-box" style={{ background: '#ECFDF5', color: '#059669', border: '1px solid #A7F3D0' }}>
-            <Calendar size={18} />
-          </div>
-          <div>
-            <div className="metric-value" style={{ color: '#059669' }}>{confirmedOrdersCount}</div>
-            <div className="metric-label">Confirmed Orders</div>
-          </div>
-        </div>
-      </div>
+      <CustomerMetricsBar
+        totalCount={totalCount}
+        buildingOwnersCount={buildingOwnersCount}
+        totalQuotationsValue={totalQuotationsValue}
+        activeFollowupsCount={activeFollowupsCount}
+        confirmedOrdersCount={confirmedOrdersCount}
+      />
 
       {/* Control Filter Bar */}
       <div
@@ -606,27 +568,29 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
             <span>Columns ({visibleColumnKeys.length})</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowDuplicatesModal(true)}
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #CBD5E1',
-              borderRadius: '8px',
-              padding: '8px 12px',
-              fontSize: '12.5px',
-              fontWeight: '700',
-              color: '#334155',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: 'pointer',
-            }}
-            title="Find & merge duplicate phone numbers"
-          >
-            <Merge size={14} />
-            <span>Duplicates</span>
-          </button>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setShowDuplicatesModal(true)}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                borderRadius: '8px',
+                padding: '8px 12px',
+                fontSize: '12.5px',
+                fontWeight: '700',
+                color: '#334155',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer',
+              }}
+              title="Find & merge duplicate phone numbers"
+            >
+              <Merge size={14} />
+              <span>Duplicates</span>
+            </button>
+          )}
 
           <button
             onClick={onAddCustomer}
@@ -639,6 +603,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
         </div>
       </div>
 
+      {isOwner && (
       <BulkActionBar
         selectedCount={selectedIds.size}
         staffOptions={staffNames}
@@ -688,6 +653,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
         }}
         onClear={() => setSelectedIds(new Set())}
       />
+      )}
 
       {/* Table Container */}
       <div className="table-card-container">
@@ -1270,117 +1236,17 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
       </div>
 
       {/* Dynamic Pagination Footer */}
-      <div className="pagination-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 2px', gap: '12px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
-            Showing <strong>{fromIndex}</strong> to <strong>{toIndex}</strong> of <strong>{totalCount}</strong> customer records
-          </div>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#64748B', fontWeight: '600' }}>
-            <span>Rows:</span>
-            <select
-              value={limitNumber}
-              onChange={(e) => setPagination((prev) => ({ ...prev, limit: Number(e.target.value), page: 1 }))}
-              style={{
-                border: '1px solid var(--border-default)',
-                borderRadius: '6px',
-                padding: '3px 6px',
-                fontSize: '12px',
-                fontWeight: '700',
-                color: '#334155',
-                background: '#FFFFFF',
-                cursor: 'pointer',
-              }}
-            >
-              {[10, 25, 50].map((sz) => (
-                <option key={sz} value={sz}>{sz}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          <button
-            onClick={() => setPagination((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
-            disabled={pageNumber <= 1}
-            style={{
-              width: '30px',
-              height: '30px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-default)',
-              background: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: pageNumber <= 1 ? 'not-allowed' : 'pointer',
-              color: pageNumber <= 1 ? 'var(--text-light)' : 'var(--text-secondary)',
-            }}
-          >
-            <ChevronLeft size={13} />
-          </button>
-
-          {getPageNumbers().map((p) => (
-            <button
-              key={p}
-              onClick={() => setPagination((prev) => ({ ...prev, page: p }))}
-              style={{
-                width: '30px',
-                height: '30px',
-                borderRadius: '8px',
-                border: pageNumber === p ? 'none' : '1px solid var(--border-default)',
-                background: pageNumber === p ? 'var(--primary-600)' : '#FFFFFF',
-                color: pageNumber === p ? '#FFFFFF' : 'var(--text-secondary)',
-                fontWeight: pageNumber === p ? '700' : '500',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-              }}
-            >
-              {p}
-            </button>
-          ))}
-
-          {totalPages > 5 && (
-            <>
-              <span style={{ fontSize: '12px', color: 'var(--text-light)', padding: '0 2px' }}>...</span>
-              <button
-                onClick={() => setPagination((prev) => ({ ...prev, page: totalPages }))}
-                style={{
-                  minWidth: '30px',
-                  height: '30px',
-                  padding: '0 6px',
-                  borderRadius: '8px',
-                  border: pageNumber === totalPages ? 'none' : '1px solid var(--border-default)',
-                  background: pageNumber === totalPages ? 'var(--primary-600)' : '#FFFFFF',
-                  color: pageNumber === totalPages ? '#FFFFFF' : 'var(--text-secondary)',
-                  fontWeight: pageNumber === totalPages ? '700' : '500',
-                  fontSize: '12.5px',
-                  cursor: 'pointer',
-                }}
-              >
-                {totalPages}
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={() => setPagination((prev) => ({ ...prev, page: Math.min(totalPages, prev.page + 1) }))}
-            disabled={pageNumber >= totalPages}
-            style={{
-              width: '30px',
-              height: '30px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-default)',
-              background: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: pageNumber >= totalPages ? 'not-allowed' : 'pointer',
-              color: pageNumber >= totalPages ? 'var(--text-light)' : 'var(--text-secondary)',
-            }}
-          >
-            <ChevronRight size={13} />
-          </button>
-        </div>
-      </div>
+      <CustomerPagination
+        fromIndex={fromIndex}
+        toIndex={toIndex}
+        totalCount={totalCount}
+        limitNumber={limitNumber}
+        pageNumber={pageNumber}
+        totalPages={totalPages}
+        pageNumbers={getPageNumbers()}
+        onLimitChange={(limit) => setPagination((prev) => ({ ...prev, limit, page: 1 }))}
+        onPageChange={(page) => setPagination((prev) => ({ ...prev, page }))}
+      />
 
       {/* Column Customizer Modal */}
       {showColumnModal && (

@@ -3,9 +3,11 @@ import { createPortal } from 'react-dom';
 import { X, Target, IndianRupee, Users, Check, AlertTriangle, ToggleLeft, ToggleRight } from 'lucide-react';
 import { api } from '../../services/api';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) => {
   useEscapeKey(true, onClose);
+  const dialogRef = useFocusTrap(true);
   const [showroomTarget, setShowroomTarget] = useState(
     String(currentMetrics?.kpi?.salesTarget || 2500000)
   );
@@ -156,7 +158,11 @@ export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) =>
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Configure Sales Targets (${month})`}
         style={{
           maxWidth: '560px',
           width: '100%',
@@ -187,7 +193,7 @@ export const SalesTargetModal = ({ month, currentMetrics, onClose, onSaved }) =>
               </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B', padding: '4px' }}>
+          <button type="button" onClick={onClose} aria-label="Close sales targets modal" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748B', padding: '4px' }}>
             <X size={18} />
           </button>
         </div>

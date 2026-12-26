@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -35,12 +35,16 @@ import {
 import { useCustomer } from '../../context/CustomerContext';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
+import { api } from '../../services/api';
 import { getWhatsAppUrl } from '../../utils/whatsappHelper';
 import { copyText } from '../../utils/clipboard';
 import { isConfirmedStatus } from '../../utils/status';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useSafeTimeout } from '../../hooks/useSafeTimeout';
 import { CustomerQuotesModal } from '../quotations/CustomerQuotesModal';
+import { CustomerTimelineTab } from './detail/CustomerTimelineTab';
+import { CustomerQuickLogTab } from './detail/CustomerQuickLogTab';
 import {
   STANDARD_FIELD_KEYS,
   getStatusStyle,
@@ -51,6 +55,7 @@ import {
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit, onDelete }) => {
   useEscapeKey(true, onClose);
   const dialogRef = useFocusTrap(true);
+  const { setSafeTimeout } = useSafeTimeout();
   const { activeForm, updateCustomer } = useCustomer();
   const { appName, branding } = useBranding();
   const toast = useToast();
@@ -75,6 +80,36 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
   const [submittingFollowUp, setSubmittingFollowUp] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
+  // Sync local state whenever initialCustomer changes or refreshes externally (e.g. via SSE/edit)
+  useEffect(() => {
+    if (!initialCustomer) return;
+    setCustomer(initialCustomer);
+    const nextData = initialCustomer?.data instanceof Map
+      ? Object.fromEntries(initialCustomer.data)
+      : (initialCustomer?.data || {});
+    setFollowUpStatus(nextData.status || 'Follow-up');
+    setFollowUpReason(nextData.lastReason || '');
+    setFollowUpNextDate(nextData.nextFollowUp || '');
+    setFollowUpOrderValue(
+      nextData.orderValue ? String(nextData.orderValue) : (nextData.quotationValue ? String(nextData.quotationValue) : '')
+    );
+  }, [initialCustomer]);
+
+  // Fetch full single customer record on demand so auditLog stays live while list queries omit it for speed
+  useEffect(() => {
+    const targetId = initialCustomer?._id || initialCustomer?.customerId;
+    if (!targetId) return undefined;
+    let active = true;
+    api.getCustomerById(targetId)
+      .then((res) => {
+        if (active && res?.success && res.data) {
+          setCustomer(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [initialCustomer?._id, initialCustomer?.customerId, initialCustomer?.updatedAt]);
+
   if (!customer) return null;
 
   const copyToClipboard = (text, type = 'id') => {
@@ -82,10 +117,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
     copyText(text);
     if (type === 'phone') {
       setCopiedPhone(true);
-      setTimeout(() => setCopiedPhone(false), 2000);
+      setSafeTimeout(() => setCopiedPhone(false), 2000);
     } else {
       setCopiedId(true);
-      setTimeout(() => setCopiedId(false), 2000);
+      setSafeTimeout(() => setCopiedId(false), 2000);
     }
   };
 
@@ -115,7 +150,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
         ...prev,
         data: updatedData,
       }));
-      setTimeout(() => setSavedSuccess(false), 3500);
+      setSafeTimeout(() => setSavedSuccess(false), 3500);
     } else {
       toast.error(res?.message || 'Failed to update customer follow-up');
     }
@@ -160,6 +195,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
 
   const isConfirmed = isConfirmedStatus(data.status);
   const timelineEntries = parseActivityTimeline(customer.notes || data.notes || '');
+  const auditEntries = Array.isArray(customer.auditLog)
+    ? [...customer.auditLog].reverse()
+    : [];
   const customFields = (activeForm?.fields || []).filter(
     (f) => f.active && !STANDARD_FIELD_KEYS.includes(f.name)
   );
@@ -846,221 +884,24 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
 
           {/* TAB 2: ACTIVITY TIMELINE & DISCUSSION HISTORY */}
           {activeTab === 'timeline' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '24px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.005em', margin: '0 0 16px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <History size={17} color="#2563EB" />
-                  <span>Chronological Follow-up & Discussion Timeline</span>
-                </h3>
-
-                {timelineEntries.length > 0 ? (
-                  <div style={{ position: 'relative', paddingLeft: '24px', borderLeft: '2px dashed #CBD5E1', marginLeft: '10px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    {timelineEntries.map((item, idx) => (
-                      <div key={idx} style={{ position: 'relative' }}>
-                        <div
-                          style={{
-                            position: 'absolute',
-                            left: '-31px',
-                            top: '2px',
-                            width: '12px',
-                            height: '12px',
-                            borderRadius: '50%',
-                            backgroundColor: '#0F172A',
-                            border: '3px solid #FFFFFF',
-                            boxShadow: '0 0 0 1px #0F172A',
-                          }}
-                        />
-                        <div style={{ backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0', padding: '12px 16px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: '12.5px', fontWeight: '800', color: '#0F172A' }}>
-                              {item.outcome}
-                            </span>
-                            {item.date && (
-                              <span style={{ fontSize: '11px', fontWeight: '700', color: '#64748B', backgroundColor: '#FFFFFF', padding: '2px 8px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-                                {item.date}
-                              </span>
-                            )}
-                          </div>
-                          <p style={{ margin: 0, fontSize: '13px', color: '#334155', lineHeight: '1.5', fontWeight: '500' }}>
-                            {item.text}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div style={{ textAlign: 'center', padding: '36px 20px', color: '#94A3B8' }}>
-                    <MessageSquare size={32} color="#CBD5E1" style={{ margin: '0 auto 10px' }} />
-                    <p style={{ fontSize: '13px', fontWeight: '600', margin: 0 }}>No discussion notes logged yet for this client.</p>
-                    <p style={{ fontSize: '12px', margin: '4px 0 0' }}>Log an activity in the "Quick Activity Logger" tab to add records to this timeline.</p>
-                  </div>
-                )}
-              </div>
-            </div>
+            <CustomerTimelineTab timelineEntries={timelineEntries} auditEntries={auditEntries} />
           )}
 
           {/* TAB 3: QUICK ACTIVITY LOGGER */}
           {activeTab === 'quick_log' && (
-            <div style={{ maxWidth: '680px', margin: '0 auto', backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', padding: '24px', boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)' }}>
-              <div style={{ fontSize: '13px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.005em', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Target size={16} color="#0F172A" />
-                <span>Record New Follow-up & Discussion Activity</span>
-              </div>
-
-              {savedSuccess && (
-                <div style={{ padding: '12px 16px', borderRadius: '10px', backgroundColor: '#DCFCE7', border: '1px solid #86EFAC', color: '#15803D', fontSize: '13px', fontWeight: '800', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <CheckCircle2 size={18} color="#15803D" />
-                  <span>Activity logged successfully! Customer record updated.</span>
-                </div>
-              )}
-
-              <form onSubmit={handleLogFollowUp} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div>
-                  <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155', display: 'block', marginBottom: '6px' }}>
-                    PIPELINE STATUS
-                  </label>
-                  <select
-                    value={followUpStatus}
-                    onChange={(e) => setFollowUpStatus(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      border: '1.5px solid #CBD5E1',
-                      backgroundColor: '#FFFFFF',
-                      fontSize: '13px',
-                      color: '#0F172A',
-                      fontWeight: '700',
-                      outline: 'none',
-                    }}
-                  >
-                    <option value="New Lead">New Lead</option>
-                    <option value="Quotation">Quotation</option>
-                    <option value="Follow-up">Follow-up</option>
-                    <option value="Negotiation">Negotiation</option>
-                    <option value="Order Confirmed">Order Confirmed</option>
-                    <option value="Lost">Lost</option>
-                    <option value="Future Requirement">Future Requirement</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-                  <div>
-                    <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155', display: 'block', marginBottom: '6px' }}>
-                      NEXT FOLLOW-UP DATE
-                    </label>
-                    <input
-                      type="date"
-                      value={followUpNextDate}
-                      onChange={(e) => setFollowUpNextDate(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '9px 12px',
-                        borderRadius: '10px',
-                        border: '1.5px solid #CBD5E1',
-                        backgroundColor: '#FFFFFF',
-                        fontSize: '13px',
-                        color: '#0F172A',
-                        fontWeight: '600',
-                        outline: 'none',
-                      }}
-                    />
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155', display: 'block', marginBottom: '6px' }}>
-                      ORDER VALUE (IF CONFIRMED)
-                    </label>
-                    <input
-                      type="number"
-                      placeholder="₹ Amount"
-                      value={followUpOrderValue}
-                      onChange={(e) => setFollowUpOrderValue(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '9px 12px',
-                        borderRadius: '10px',
-                        border: '1.5px solid #CBD5E1',
-                        backgroundColor: '#FFFFFF',
-                        fontSize: '13px',
-                        color: '#0F172A',
-                        fontWeight: '600',
-                        outline: 'none',
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ fontSize: '12.5px', fontWeight: '700', color: '#334155', display: 'block', marginBottom: '6px' }}>
-                    DISCUSSION REMARKS & OBJECTIVE
-                  </label>
-                  <textarea
-                    placeholder="Type key points discussed with customer, objections, sample requests or commitments..."
-                    value={followUpReason}
-                    onChange={(e) => setFollowUpReason(e.target.value)}
-                    rows={4}
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      border: '1.5px solid #CBD5E1',
-                      backgroundColor: '#FFFFFF',
-                      fontSize: '13px',
-                      color: '#0F172A',
-                      fontWeight: '500',
-                      outline: 'none',
-                      resize: 'vertical',
-                      lineHeight: '1.5',
-                    }}
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submittingFollowUp}
-                  style={{
-                    padding: '11px 20px',
-                    borderRadius: '10px',
-                    backgroundColor: '#0F172A',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    fontSize: '13px',
-                    fontWeight: '800',
-                    cursor: submittingFollowUp ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.2)',
-                  }}
-                >
-                  <Send size={15} />
-                  <span>{submittingFollowUp ? 'Saving Activity...' : 'Save & Log Activity'}</span>
-                </button>
-              </form>
-            </div>
-          )}
-
-          {/* Field-level Change Audit Trail */}
-          {Array.isArray(customer.auditLog) && customer.auditLog.length > 0 && (
-            <div style={{ marginTop: '16px', padding: '14px 18px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
-              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
-                Change History ({customer.auditLog.length})
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '160px', overflowY: 'auto' }}>
-                {[...customer.auditLog].reverse().slice(0, 15).map((entry, idx) => (
-                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', fontSize: '12px', color: '#334155', padding: '5px 8px', background: '#FFFFFF', borderRadius: '7px', border: '1px solid #F1F5F9' }}>
-                    <span>
-                      <b>{entry.field}</b>: <span style={{ color: '#94A3B8' }}>{entry.from || '—'}</span> → <span style={{ color: '#0F172A', fontWeight: 600 }}>{entry.to || '—'}</span>
-                    </span>
-                    <span style={{ fontSize: '11px', color: '#64748B', whiteSpace: 'nowrap' }}>
-                      {entry.by || 'Staff'} · {entry.at ? new Date(entry.at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : ''}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <CustomerQuickLogTab
+              followUpStatus={followUpStatus}
+              setFollowUpStatus={setFollowUpStatus}
+              followUpNextDate={followUpNextDate}
+              setFollowUpNextDate={setFollowUpNextDate}
+              followUpOrderValue={followUpOrderValue}
+              setFollowUpOrderValue={setFollowUpOrderValue}
+              followUpReason={followUpReason}
+              setFollowUpReason={setFollowUpReason}
+              submittingFollowUp={submittingFollowUp}
+              savedSuccess={savedSuccess}
+              onSubmit={handleLogFollowUp}
+            />
           )}
         </div>
 

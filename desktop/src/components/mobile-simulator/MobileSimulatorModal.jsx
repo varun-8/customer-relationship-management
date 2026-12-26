@@ -21,6 +21,7 @@ import {
 import { useCustomer } from '../../context/CustomerContext';
 import { useToast } from '../../context/ToastContext';
 import { DynamicFieldInput } from '../customer-crm/DynamicFieldInput';
+import { useSafeTimeout } from '../../hooks/useSafeTimeout';
 
 const SECTIONS = [
   { id: 'contact', title: '1. Contact', icon: User, fieldNames: ['customerId', 'entryDate', 'customerName', 'phone', 'location', 'leadSource', 'salesperson', 'customerType'] },
@@ -32,6 +33,7 @@ const SECTIONS = [
 export const MobileSimulatorModal = ({ onClose }) => {
   const { activeForm, customers, fetchActiveForm, fetchCustomers, createCustomer, updateCustomer } = useCustomer();
   const toast = useToast();
+  const { setSafeTimeout } = useSafeTimeout();
 
   const [activeScreen, setActiveScreen] = useState('list'); // 'list' | 'add' | 'detail'
   const [formSection, setFormSection] = useState('contact');
@@ -55,10 +57,10 @@ export const MobileSimulatorModal = ({ onClose }) => {
     setSyncing(true);
     await fetchActiveForm();
     await fetchCustomers();
-    setTimeout(() => {
+    setSafeTimeout(() => {
       setSyncing(false);
       setSuccessToast('Synced with database!');
-      setTimeout(() => setSuccessToast(''), 2500);
+      setSafeTimeout(() => setSuccessToast(''), 2500);
     }, 600);
   };
 
@@ -95,7 +97,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
       setMobileFormData({});
       setSuccessToast(`Customer ${res.customer.customerId} created!`);
       setActiveScreen('list');
-      setTimeout(() => setSuccessToast(''), 3000);
+      setSafeTimeout(() => setSuccessToast(''), 3000);
     } else {
       toast.error(res.message || 'Error submitting customer');
     }
@@ -491,7 +493,7 @@ export const MobileSimulatorModal = ({ onClose }) => {
                             if (res.success) {
                               setSelectedMobileCustomer(res.customer);
                               setSuccessToast(`🎉 Status updated to "${mobileLogStatus}"!`);
-                              setTimeout(() => setSuccessToast(''), 3000);
+                              setSafeTimeout(() => setSuccessToast(''), 3000);
                               setMobileLogNotes('');
                             } else {
                               setMobileLogError(res.message || 'Failed to update status');

@@ -25,6 +25,7 @@ import { api } from '../../services/api';
 import { LostSaleModal } from '../lost-sales/LostSaleModal';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import './customerForm.css';
 
 const STANDARD_MOBILE_FIELDS = [
@@ -521,9 +522,10 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
     </div>
   );
 
+  const dialogRef = useFocusTrap(!showLostModal && !showDiscardConfirm);
   return createPortal(
     <div className="modal-backdrop" onClick={requestClose}>
-      <div className="modal-card cf-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className="modal-card cf-modal" role="dialog" aria-modal="true" aria-label={isEdit ? 'Edit customer' : 'New customer'} onClick={(e) => e.stopPropagation()}>
         {/* ---------- left rail: who / where am I / how far along ---------- */}
         <aside className="cf-rail">
           <div className="cf-rail-head">

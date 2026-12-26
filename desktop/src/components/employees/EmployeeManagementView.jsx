@@ -24,10 +24,12 @@ import { ConnectionErrorState } from '../common/ConnectionErrorState';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useLiveEvents } from '../../hooks/useLiveEvents';
+import { useSafeTimeout } from '../../hooks/useSafeTimeout';
 import { copyText } from '../../utils/clipboard';
 
 export const EmployeeManagementView = () => {
   const toast = useToast();
+  const { setSafeTimeout } = useSafeTimeout();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -126,7 +128,7 @@ export const EmployeeManagementView = () => {
   const handleCopyText = (text, id) => {
     copyText(text);
     setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    setSafeTimeout(() => setCopiedId(null), 2000);
     toast.info(`Copied "${text}" to clipboard`, 'Copied');
   };
 

@@ -2,9 +2,11 @@ import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Columns, Check, Search, RotateCcw, CheckSquare, Square, AlertCircle } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useSafeTimeout } from '../../hooks/useSafeTimeout';
 
 export const ColumnSettingsModal = ({ allFields = [], visibleColumnKeys = [], setVisibleColumnKeys, onClose }) => {
   useEscapeKey(true, onClose);
+  const { setSafeTimeout } = useSafeTimeout();
   const [searchTerm, setSearchTerm] = useState('');
   const [errorMsg, setErrorMsg] = useState(null);
 
@@ -52,7 +54,7 @@ export const ColumnSettingsModal = ({ allFields = [], visibleColumnKeys = [], se
           setVisibleColumnKeys(visibleColumnKeys.filter((k) => k !== key));
         } else {
           setErrorMsg('At least one column must remain visible in the table.');
-          setTimeout(() => setErrorMsg(null), 3000);
+          setSafeTimeout(() => setErrorMsg(null), 3000);
         }
       } else {
         setVisibleColumnKeys(Array.from(new Set([...visibleColumnKeys, key])));

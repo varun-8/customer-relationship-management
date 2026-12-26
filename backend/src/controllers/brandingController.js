@@ -1,4 +1,5 @@
 const Branding = require('../models/Branding');
+const { sendServerError } = require('../utils/httpError');
 
 // @desc Get current branding config
 // @route GET /api/branding
@@ -18,7 +19,7 @@ const getBranding = async (req, res) => {
     }
     res.json({ success: true, data: branding });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'brandingController', 'Failed to load or update branding settings.');
   }
 };
 
@@ -71,7 +72,7 @@ const updateBranding = async (req, res) => {
       data: branding,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'brandingController', 'Failed to load or update branding settings.');
   }
 };
 

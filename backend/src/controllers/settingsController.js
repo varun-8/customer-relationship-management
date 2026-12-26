@@ -8,6 +8,7 @@ const ConnectedDevice = require('../models/ConnectedDevice');
 const SystemSetting = require('../models/SystemSetting');
 const Quotation = require('../models/Quotation');
 const aiService = require('../services/aiService');
+const { sendServerError } = require('../utils/httpError');
 
 /**
  * Wipe all customer data, follow-ups, KPIs, lost sales, and reset sequences.
@@ -352,7 +353,7 @@ exports.getAiConfig = async (req, res) => {
     });
   } catch (err) {
     console.error('Error fetching AI config:', err);
-    return res.status(500).json({ success: false, message: err.message });
+    return sendServerError(res, err, 'settingsController', 'Failed to update AI settings.');
   }
 };
 
@@ -409,7 +410,7 @@ exports.updateAiConfig = async (req, res) => {
     });
   } catch (err) {
     console.error('Error updating AI config:', err);
-    return res.status(500).json({ success: false, message: err.message });
+    return sendServerError(res, err, 'settingsController', 'Failed to update AI settings.');
   }
 };
 

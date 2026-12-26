@@ -39,6 +39,7 @@ import { useLeadForm } from './src/hooks/useLeadForm';
 import { useConnectionActions } from './src/hooks/useConnectionActions';
 import { useWhatsAppSender } from './src/hooks/useWhatsAppSender';
 import { useDataLoaders } from './src/hooks/useDataLoaders';
+import { useLiveEvents } from './src/hooks/useLiveEvents';
 
 const APP_LOGO = require('./assets/logo.png');
 
@@ -382,6 +383,20 @@ export default function App() {
   }, [isOnline, authRoleState]);
 
   const autoConnect = useAutoReconnect(isPairedState === false || (isPairedState === true && !isOnline), handleAutoConnected);
+
+  // Foreground-only live SSE listener: refreshes shifted data instantly while on showroom Wi-Fi
+  const handleLiveTopics = useCallback((topics) => {
+    if (!authRoleState || !Array.isArray(topics)) return;
+    const has = (t) => topics.includes(t) || topics.includes('general');
+    if (has('customers') || has('followups') || has('quotations') || has('lost-sales')) {
+      syncLiveRef.current();
+    }
+    if (has('branding')) loadBranding();
+    if (has('form') || has('forms')) loadFormSchema();
+    if (has('users') || has('staff')) loadStaffProfiles();
+  }, [authRoleState, loadBranding, loadFormSchema, loadStaffProfiles]);
+
+  useLiveEvents(handleLiveTopics, { enabled: Boolean(authRoleState && isPairedState && isOnline) });
 
   // Network switched while connected: check the desktop at once, and start searching if it has moved
   useNetworkWatch(isPairedState === true && isOnline, async () => {

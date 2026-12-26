@@ -36,10 +36,15 @@ app.commandLine.appendSwitch(
   'js-flags',
   `--max-old-space-size=${RESOURCE_PROFILE.rendererHeapMb} --max-semi-space-size=${RESOURCE_PROFILE.semiSpaceMb}`
 );
+app.commandLine.appendSwitch('disable-extensions');
+app.commandLine.appendSwitch('disable-breakpad');
+app.commandLine.appendSwitch('disable-hang-monitor');
+app.commandLine.appendSwitch('disable-spell-checking');
 if (LOW_END) {
   app.commandLine.appendSwitch('force-prefers-reduced-motion'); // CSS then disables animations/transitions/blurs
   app.commandLine.appendSwitch('disable-smooth-scrolling');
   app.commandLine.appendSwitch('disable-software-rasterizer');
+  app.commandLine.appendSwitch('renderer-process-limit', '1');
 }
 app.commandLine.appendSwitch(
   'disable-features',
@@ -69,28 +74,63 @@ let mongoProcess = null;
 let backendProcess = null;
 let isQuitting = false;
 
-// Persistent log helper
-function getLogFile() {
-  const logDir = path.join(app.getPath('userData'), 'logs');
-  if (!fs.existsSync(logDir)) {
-    fs.mkdirSync(logDir, { recursive: true });
+// Persistent non-blocking log writer (avoids statSync/appendFileSync stalls on slow HDDs)
+let logDirReady = false;
+let logWriteCount = 0;
+let logQueue = [];
+let logFlushing = false;
+let cachedLogFile = null;
+
+function getLogFile(checkRotate = false) {
+  if (!cachedLogFile) {
+    const logDir = path.join(app.getPath('userData'), 'logs');
+    cachedLogFile = path.join(logDir, 'app.log');
   }
-  const file = path.join(logDir, 'app.log');
-  // Keep the log small: rotate once it passes 2 MB (one previous file is kept)
-  try {
-    if (fs.existsSync(file) && fs.statSync(file).size > 2 * 1024 * 1024) {
-      fs.renameSync(file, path.join(logDir, 'app.log.1'));
+  if (!logDirReady) {
+    const logDir = path.dirname(cachedLogFile);
+    if (!fs.existsSync(logDir)) {
+      fs.mkdirSync(logDir, { recursive: true });
     }
-  } catch (e) {}
-  return file;
+    logDirReady = true;
+  }
+  // Keep the log small: check size periodically and rotate once past 2 MB (one previous file kept)
+  if (checkRotate) {
+    try {
+      if (fs.existsSync(cachedLogFile) && fs.statSync(cachedLogFile).size > 2 * 1024 * 1024) {
+        fs.renameSync(cachedLogFile, `${cachedLogFile}.1`);
+      }
+    } catch (e) {}
+  }
+  return cachedLogFile;
+}
+
+function flushLogQueue() {
+  if (logFlushing || logQueue.length === 0) return;
+  logFlushing = true;
+  const chunk = logQueue.join('');
+  logQueue = [];
+  const checkRotate = logWriteCount === 0 || logWriteCount >= 100;
+  logWriteCount = checkRotate ? 1 : logWriteCount + 1;
+  let file;
+  try {
+    file = getLogFile(checkRotate);
+  } catch (e) {
+    logFlushing = false;
+    return;
+  }
+  fs.appendFile(file, chunk, (err) => {
+    logFlushing = false;
+    if (!err && logQueue.length > 0) flushLogQueue();
+  });
 }
 
 function log(...args) {
   const msg = `[${new Date().toISOString()}] ${args.map((a) => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ')}`;
   console.log(msg);
-  try {
-    fs.appendFileSync(getLogFile(), msg + '\n');
-  } catch (e) {}
+  if (logQueue.length < 500) {
+    logQueue.push(msg + '\n');
+    flushLogQueue();
+  }
 }
 
 process.on('uncaughtException', (err) => {
@@ -127,6 +167,7 @@ function waitForUrl(url, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     const check = () => {
       const req = http.get(url, (res) => {
+        res.resume(); // drain response so socket can be reused/closed promptly
         if (res.statusCode) {
           resolve(true);
         } else {

@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Hash, Check } from 'lucide-react';
 import { useCustomer } from '../../context/CustomerContext';
+import { useSafeTimeout } from '../../hooks/useSafeTimeout';
 
 export const SequenceConfigModal = () => {
   const { sequenceConfig, updateSequence } = useCustomer();
+  const { setSafeTimeout } = useSafeTimeout();
 
   const [prefix, setPrefix] = useState('VAS-');
   const [startValue, setStartValue] = useState(1);
@@ -46,7 +48,7 @@ export const SequenceConfigModal = () => {
       });
       if (res && res.success) {
         setSavedSuccess(true);
-        setTimeout(() => setSavedSuccess(false), 3000);
+        setSafeTimeout(() => setSavedSuccess(false), 3000);
       } else {
         setError(res?.message || 'Failed to update customer sequence settings.');
       }

@@ -6,6 +6,7 @@ const YearlyTarget = require('../models/YearlyTarget');
 const User = require('../models/User');
 const { normalizeStaff } = require('../utils/staff');
 const { buildWinBackSummary, monthRange, yearRange } = require('../utils/winBack');
+const { sendServerError } = require('../utils/httpError');
 
 // Helper to format Date to 'YYYY-MM-DD' in the server's LOCAL timezone.
 // (toISOString() is UTC and returns "yesterday" for the first hours of an IST day.)
@@ -599,7 +600,7 @@ exports.getDashboardMetrics = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getDashboardMetrics:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to compute dashboard metrics' });
+    return sendServerError(res, error, 'getDashboardMetrics', 'Failed to compute dashboard metrics.');
   }
 };
 
@@ -657,7 +658,7 @@ exports.updateSalesTargets = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in updateSalesTargets:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to update sales targets' });
+    return sendServerError(res, error, 'updateSalesTargets', 'Failed to update sales targets.');
   }
 };
 
@@ -904,7 +905,7 @@ exports.getYearlyDashboard = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getYearlyDashboard:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to load yearly dashboard' });
+    return sendServerError(res, error, 'getYearlyDashboard', 'Failed to load yearly dashboard.');
   }
 };
 
@@ -934,7 +935,7 @@ exports.updateYearlyTarget = async (req, res) => {
     res.status(200).json({ success: true, message: `Annual target for ${year} saved`, data: saved });
   } catch (error) {
     console.error('Error in updateYearlyTarget:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to save annual target' });
+    return sendServerError(res, error, 'saveYearlyTarget', 'Failed to save annual target.');
   }
 };
 
@@ -975,6 +976,6 @@ exports.getTargetProgress = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getTargetProgress:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to load target progress' });
+    return sendServerError(res, error, 'getTargetProgress', 'Failed to load target progress.');
   }
 };

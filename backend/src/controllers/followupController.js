@@ -5,6 +5,7 @@ const { isSameStaff } = require('../utils/staff');
 const { syncCustomerLostSaleStatus } = require('./customerController');
 const { isLostStatus: isLostStatusValue, isConfirmedStatus: isConfirmedStatusValue, normalizeStatus } = require('../utils/status');
 const { syncCustomerCommission, cancelCustomerCommission } = require('../utils/commissionSync');
+const { sendServerError } = require('../utils/httpError');
 
 /**
  * Helper to safely extract Customer fields whether Map or Object
@@ -203,8 +204,7 @@ exports.getFollowupsList = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error in getFollowupsList:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to fetch follow-ups list' });
+    return sendServerError(res, error, 'getFollowupsList', 'Failed to fetch follow-ups list.');
   }
 };
 
@@ -247,6 +247,18 @@ exports.logFollowupActivity = async (req, res) => {
     }
 
     const currentData = customer.data instanceof Map ? Object.fromEntries(customer.data) : (customer.data || {});
+    if (req.user && req.user.role === 'employee') {
+      const createdById = customer.createdBy?.userId?._id || customer.createdBy?.userId;
+      const canAccess =
+        (createdById && String(createdById) === String(req.user._id)) ||
+        isSameStaff(currentData.salesperson, req.user.name);
+      if (!canAccess) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access Denied: You can only log follow-ups for customers assigned to you.',
+        });
+      }
+    }
 
     const todayStr = toDateString(new Date());
     const wasLost = /lost/i.test(String(currentData.status || customer.status || ''));
@@ -321,7 +333,6 @@ exports.logFollowupActivity = async (req, res) => {
       data: extractCustomerData(customer),
     });
   } catch (error) {
-    console.error('Error in logFollowupActivity:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to log follow-up activity' });
+    return sendServerError(res, error, 'logFollowupActivity', 'Failed to log follow-up activity.');
   }
 };

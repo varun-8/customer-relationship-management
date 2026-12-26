@@ -4,6 +4,8 @@ import { X, Upload, Copy, Check, Code2, Sparkles, FileJson, AlertCircle } from '
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { useSafeTimeout } from '../../hooks/useSafeTimeout';
 import { copyText } from '../../utils/clipboard';
 
 const buildCustomizationPrompt = (schemaData) => {
@@ -59,6 +61,8 @@ export const QuotationImportModal = ({
   useEscapeKey(true, () => {
     if (!submitting) onClose();
   });
+  const dialogRef = useFocusTrap(true);
+  const { setSafeTimeout } = useSafeTimeout();
 
   const loadSchema = async () => {
     setLoading(true);
@@ -95,7 +99,7 @@ export const QuotationImportModal = ({
     if (ok) {
       setCopiedKey(key);
       toast.success(`${label} copied.`);
-      setTimeout(() => setCopiedKey((cur) => (cur === key ? '' : cur)), 2000);
+      setSafeTimeout(() => setCopiedKey((cur) => (cur === key ? '' : cur)), 2000);
     } else {
       toast.error('Could not copy to clipboard.');
     }
@@ -170,7 +174,7 @@ export const QuotationImportModal = ({
       onClick={(e) => { if (e.target === e.currentTarget && !submitting) onClose(); }}
       role="presentation"
     >
-      <div className="cs-modal" style={{ maxWidth: 740, width: '100%' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div ref={dialogRef} className="cs-modal" style={{ maxWidth: 740, width: '100%' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Custom Quotation Import, Prompt & Endpoints">
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <FileJson size={19} color="#111827" />

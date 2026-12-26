@@ -3,6 +3,7 @@ const path = require('path');
 const { exec } = require('child_process');
 const crypto = require('crypto');
 const { toDateString } = require('../utils/date');
+const { sendServerError } = require('../utils/httpError');
 const mongoose = require('mongoose');
 
 // Mongoose Models
@@ -280,7 +281,7 @@ exports.exportBackup = async (req, res) => {
     res.json({ success: true, data: await buildBackupPayload('Manual Export') });
   } catch (error) {
     console.error('Error exporting backup:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'backupController', 'Backup operation failed. Please check permissions and try again.');
   }
 };
 
@@ -344,7 +345,7 @@ exports.getBackupConfigInfo = async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching backup config:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'backupController', 'Backup operation failed. Please check permissions and try again.');
   }
 };
 
@@ -400,7 +401,7 @@ exports.updateBackupConfig = async (req, res) => {
     });
   } catch (error) {
     console.error('Error updating backup config:', error);
-    res.status(500).json({ success: false, message: `Cannot access backup directory: ${error.message}` });
+    return sendServerError(res, error, 'updateBackupConfig', 'Cannot access the selected backup directory. Check the folder path and permissions.');
   }
 };
 
@@ -434,7 +435,7 @@ exports.openBackupFolder = async (req, res) => {
     });
   } catch (error) {
     console.error('Error opening backup directory:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'backupController', 'Backup operation failed. Please check permissions and try again.');
   }
 };
 
@@ -520,7 +521,7 @@ exports.runFullBackup = async (req, res) => {
     });
   } catch (error) {
     console.error('Error running auto backup:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'backupController', 'Backup operation failed. Please check permissions and try again.');
   }
 };
 
@@ -1050,6 +1051,6 @@ exports.restoreBackup = async (req, res) => {
     });
   } catch (error) {
     console.error('Error restoring backup:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'backupController', 'Backup operation failed. Please check permissions and try again.');
   }
 };

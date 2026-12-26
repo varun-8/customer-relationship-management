@@ -25,6 +25,10 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { AiReportViewer } from './AiReportViewer';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { copyText } from '../../utils/clipboard';
+import { resolveActiveAiProviderName, buildExternalAiPromptNotice } from './aiReportHelpers';
 
 /**
  * AI Showroom Business Report Modal
@@ -34,6 +38,8 @@ import { AiReportViewer } from './AiReportViewer';
  * - If no API key is provided, the In-App AI generator shows a locked notice with clear instructions, while ChatGPT.com 1-Click Export remains available.
  */
 export const AiLostSalesReportModal = ({ onClose, initialReportType, initialMonth, initialYear }) => {
+  useEscapeKey(true, onClose);
+  const dialogRef = useFocusTrap(true);
   const [activeTab, setActiveTab] = useState('generate'); // 'generate' | 'viewer' | 'history'
   const [status, setStatus] = useState(null);
   const [aiConfig, setAiConfig] = useState(null);
@@ -107,15 +113,7 @@ export const AiLostSalesReportModal = ({ onClose, initialReportType, initialMont
     aiConfig?.hasOpenAiKey
   );
 
-  const activeProviderName = aiConfig?.hasOpenAiKey
-    ? `OpenAI (${aiConfig.openaiModel || 'GPT-4o'})`
-    : aiConfig?.hasApiKey
-    ? `Gemini (${aiConfig.model || 'Gemini 1.5'})`
-    : status?.activeProvider === 'openai'
-    ? 'OpenAI ChatGPT'
-    : status?.activeProvider === 'gemini'
-    ? 'Google Gemini'
-    : null;
+  const activeProviderName = resolveActiveAiProviderName(aiConfig, status);
 
   // Handle in-app generation
   const handleGenerate = async (reportType) => {
@@ -149,34 +147,6 @@ export const AiLostSalesReportModal = ({ onClose, initialReportType, initialMont
     }
   };
 
-  // Resilient clipboard copy helper
-  const copyToClipboard = async (text) => {
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(text);
-        return true;
-      }
-    } catch (e) {
-      console.warn('navigator.clipboard.writeText failed, using fallback textarea...', e);
-    }
-    try {
-      const textArea = document.createElement('textarea');
-      textArea.value = text;
-      textArea.style.position = 'fixed';
-      textArea.style.left = '-999999px';
-      textArea.style.top = '-999999px';
-      document.body.appendChild(textArea);
-      textArea.focus();
-      textArea.select();
-      const success = document.execCommand('copy');
-      document.body.removeChild(textArea);
-      return success;
-    } catch (err) {
-      console.warn('Fallback copy failed:', err);
-      return false;
-    }
-  };
-
   // Export full period dataset prompt and launch ChatGPT.com
   const handleOpenInChatGPT = async (reportType) => {
     try {
@@ -188,14 +158,9 @@ export const AiLostSalesReportModal = ({ onClose, initialReportType, initialMont
       const promptText = res?.data?.prompt || res?.prompt;
 
       if (res && res.success && promptText) {
-        await copyToClipboard(promptText);
+        await copyText(promptText);
         window.open('https://chatgpt.com/', '_blank', 'noopener,noreferrer');
-        setChatGptNotice({
-          period: periodToUse,
-          type: reportType,
-          provider: 'ChatGPT',
-          message: `ChatGPT prompt with showroom data copied to clipboard! Paste (Ctrl+V) in the opened ChatGPT tab.`
-        });
+        setChatGptNotice(buildExternalAiPromptNotice(periodToUse, reportType, 'ChatGPT'));
       } else {
         setError(res?.message || 'Failed to prepare ChatGPT prompt. Please ensure records exist for the selected period.');
       }
@@ -218,14 +183,9 @@ export const AiLostSalesReportModal = ({ onClose, initialReportType, initialMont
       const promptText = res?.data?.prompt || res?.prompt;
 
       if (res && res.success && promptText) {
-        await copyToClipboard(promptText);
+        await copyText(promptText);
         window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
-        setChatGptNotice({
-          period: periodToUse,
-          type: reportType,
-          provider: 'Google Gemini',
-          message: `Google Gemini prompt with showroom data copied to clipboard! Paste (Ctrl+V) in the opened Gemini tab.`
-        });
+        setChatGptNotice(buildExternalAiPromptNotice(periodToUse, reportType, 'Google Gemini'));
       } else {
         setError(res?.message || 'Failed to prepare Gemini prompt. Please ensure records exist for the selected period.');
       }
@@ -292,7 +252,11 @@ export const AiLostSalesReportModal = ({ onClose, initialReportType, initialMont
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="AI Showroom Business Report"
         style={{
           maxWidth: '1440px',
           width: '98%',

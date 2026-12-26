@@ -35,6 +35,8 @@ import { useVisiblePolling } from '../../hooks/useVisiblePolling';
 import { useLiveEvents } from '../../hooks/useLiveEvents';
 import { exportToCSV } from '../../utils/reportPdfGenerator';
 import { BulkActionBar } from '../common/BulkActionBar';
+import { FollowupMetricsBar } from './FollowupMetricsBar';
+import { parseRecordRemarks } from './followupHelpers';
 
 export const FollowupSheetView = ({ onEditCustomer }) => {
   const { isToneDown } = useToneDown();
@@ -58,30 +60,6 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
   const [savingRemark, setSavingRemark] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
-
-  // Parse chronological customer notes & discussion remarks
-  const parseRemarks = (record) => {
-    if (!record) return [];
-    const raw = record.notes || record.lastReason || record.discussionNotes || record.conversationRemarks || '';
-    if (!raw.trim()) return [];
-    return raw
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((line) => {
-        const dateMatch = line.match(/^\[(.*?)\]\s*(.*)$/);
-        if (dateMatch) {
-          const dateStr = dateMatch[1];
-          const rest = dateMatch[2];
-          const outcomeMatch = rest.match(/^(.*?):\s*(.*)$/);
-          if (outcomeMatch) {
-            return { date: dateStr, outcome: outcomeMatch[1], text: outcomeMatch[2] };
-          }
-          return { date: dateStr, outcome: null, text: rest };
-        }
-        return { date: null, outcome: null, text: line };
-      });
-  };
 
   // Add conversation remark directly from the log page
   const handleAddRemark = async () => {
@@ -267,130 +245,13 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* 1. Top Executive Summary Metric Cards */}
-      <div
-        className="stat-row"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '14px',
-        }}
-      >
-        {/* Card 1: Overdue */}
-        <div
-          onClick={() => setActiveTab('overdue')}
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '18px',
-            border: `1.5px solid ${activeTab === 'overdue' ? '#0F172A' : '#E2E8F0'}`,
-            padding: '16px 20px',
-            cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.02)',
-            transition: 'all 0.2s ease',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              OVERDUE FOLLOW-UPS
-            </span>
-            <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: counts.overdue > 0 ? '#FEF2F2' : '#F8FAFC', color: counts.overdue > 0 ? '#DC2626' : '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <AlertTriangle size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '22px', fontWeight: '900', color: counts.overdue > 0 ? '#DC2626' : '#0F172A', marginTop: '6px' }}>
-            {counts.overdue} {counts.overdue === 1 ? "Lead" : "Leads"}
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
-            Scheduled date has passed
-          </div>
-        </div>
-
-        {/* Card 2: Today's Schedule */}
-        <div
-          onClick={() => setActiveTab('today')}
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '18px',
-            border: `1.5px solid ${activeTab === 'today' ? '#0F172A' : '#E2E8F0'}`,
-            padding: '16px 20px',
-            cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.02)',
-            transition: 'all 0.2s ease',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              TODAY'S CALL SCHEDULE
-            </span>
-            <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#F8FAFC', color: '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Clock size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '22px', fontWeight: '900', color: '#0F172A', marginTop: '6px' }}>
-            {counts.today} {counts.today === 1 ? "Call" : "Calls"}
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
-            Active calls & showroom visits
-          </div>
-        </div>
-
-        {/* Card 3: Upcoming (7 Days) */}
-        <div
-          onClick={() => setActiveTab('upcoming')}
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '18px',
-            border: `1.5px solid ${activeTab === 'upcoming' ? '#0F172A' : '#E2E8F0'}`,
-            padding: '16px 20px',
-            cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.02)',
-            transition: 'all 0.2s ease',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              UPCOMING (NEXT 7 DAYS)
-            </span>
-            <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#F8FAFC', color: '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Calendar size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '22px', fontWeight: '900', color: '#0F172A', marginTop: '6px' }}>
-            {counts.upcoming} Scheduled
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
-            Upcoming pipeline nurture
-          </div>
-        </div>
-
-        {/* Card 4: Hot Conversion Pipeline */}
-        <div
-          onClick={() => setTemperatureFilter(temperatureFilter === 'Hot' ? 'all' : 'Hot')}
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '18px',
-            border: `1.5px solid ${temperatureFilter === 'Hot' ? '#0F172A' : '#E2E8F0'}`,
-            padding: '16px 20px',
-            cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.02)',
-            transition: 'all 0.2s ease',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              HOT PIPELINE VALUE
-            </span>
-            <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#F8FAFC', color: '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Flame size={18} />
-            </div>
-          </div>
-          <div style={{ fontSize: '20px', fontWeight: '900', color: '#0F172A', marginTop: '6px' }}>
-            ₹{(counts.totalPipelineValue || 0).toLocaleString('en-IN')}
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
-            {counts.hot} Hot conversion deals
-          </div>
-        </div>
-      </div>
+      <FollowupMetricsBar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        temperatureFilter={temperatureFilter}
+        setTemperatureFilter={setTemperatureFilter}
+        counts={counts}
+      />
 
       {/* 2. Professional Executive Toolbar */}
       <div
@@ -785,7 +646,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
 
       {/* Interactive Action Drawer Modal when a record row is clicked */}
       {selectedRecord && (() => {
-        const remarksList = parseRemarks(selectedRecord);
+        const remarksList = parseRecordRemarks(selectedRecord);
 
         return (
           <div

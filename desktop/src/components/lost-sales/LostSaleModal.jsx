@@ -20,6 +20,7 @@ import {
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 const PRODUCT_OPTIONS = ['Tile', 'Sanitary', 'CP', 'Adhesive', 'Vanity', 'Kitchen Sink', 'Fittings'];
 
@@ -290,6 +291,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
     }
   };
 
+  const dialogRef = useFocusTrap(true);
   return createPortal(
     <div
       className="modal-backdrop"
@@ -312,7 +314,11 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
       }}
     >
       <div
+        ref={dialogRef}
         className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={initialData ? 'Edit Lost Sale Intelligence' : 'Record Lost Sale & Competitor Intelligence'}
         style={{
           maxWidth: '740px',
           width: '100%',
@@ -389,6 +395,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close lost sale modal"
             style={{
               backgroundColor: '#F1F5F9',
               border: '1px solid #E2E8F0',

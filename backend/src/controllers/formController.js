@@ -2,6 +2,7 @@ const CustomerForm = require('../models/CustomerForm');
 const User = require('../models/User');
 const Referrer = require('../models/Referrer');
 const { getSettings: getCommissionSettings } = require('../utils/commission');
+const { sendServerError } = require('../utils/httpError');
 
 // Helper: Sanitize field label (strip corrupted currency symbols and emojis)
 // A field "name" is the key its value is stored under, so it must be unique within a form. Older data can contain
@@ -477,7 +478,7 @@ const getActiveForm = async (req, res) => {
       data: formObj,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 
@@ -514,7 +515,7 @@ const getDraftForm = async (req, res) => {
       data: draftObj,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 
@@ -568,7 +569,7 @@ const saveDraftForm = async (req, res) => {
       data: draftForm,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 
@@ -607,7 +608,7 @@ const publishForm = async (req, res) => {
       data: newPublishedForm,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 
@@ -716,7 +717,7 @@ const addField = async (req, res) => {
       data: draftForm,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 
@@ -765,7 +766,7 @@ const updateField = async (req, res) => {
       data: draftForm,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 
@@ -803,7 +804,7 @@ const deleteField = async (req, res) => {
       data: draftForm,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 
@@ -851,7 +852,7 @@ const reorderFields = async (req, res) => {
       data: draftForm,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 
@@ -869,7 +870,7 @@ const getFormVersions = async (req, res) => {
       data: versions,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 
@@ -899,7 +900,7 @@ const deleteDraftForm = async (req, res) => {
       data: freshDraft,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'formController', 'Failed to update customer form configuration.');
   }
 };
 

@@ -1,5 +1,6 @@
 const Sequence = require('../models/Sequence');
 const { previewNextId } = require('../utils/idGenerator');
+const { sendServerError } = require('../utils/httpError');
 
 // @desc Get current sequence config for customer ID
 // @route GET /api/sequence/customer-id
@@ -32,7 +33,7 @@ const getSequenceConfig = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'getSequenceConfig', 'Failed to load sequence settings.');
   }
 };
 
@@ -82,7 +83,7 @@ const updateSequenceConfig = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message || 'Failed to update sequence' });
+    return sendServerError(res, error, 'updateSequenceConfig', 'Failed to update sequence.');
   }
 };
 

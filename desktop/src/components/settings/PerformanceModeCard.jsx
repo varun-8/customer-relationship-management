@@ -45,6 +45,10 @@ export const PerformanceModeCard = () => {
         setInfo((prev) => ({ ...(prev || {}), savedMode: mode, source: 'settings' }));
         if (mode === 'lite' || mode === 'standard') {
           document.documentElement.setAttribute('data-perf-mode', mode);
+          try { localStorage.setItem('vasantham_perf_mode', mode); } catch { /* ignore */ }
+        } else if (mode === 'auto' && res.data?.activeMode) {
+          document.documentElement.setAttribute('data-perf-mode', res.data.activeMode);
+          try { localStorage.setItem('vasantham_perf_mode', res.data.activeMode); } catch { /* ignore */ }
         }
         toast.success(res.message || 'Performance mode updated.');
       }

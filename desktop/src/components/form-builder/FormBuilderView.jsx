@@ -20,8 +20,10 @@ import { FieldCard } from './FieldCard';
 import { FieldConfigModal } from './FieldConfigModal';
 import { FormPreviewModal } from '../form-preview/FormPreviewModal';
 import { useCustomer } from '../../context/CustomerContext';
+import { useSafeTimeout } from '../../hooks/useSafeTimeout';
 
 export const FormBuilderView = () => {
+  const { setSafeTimeout } = useSafeTimeout();
   const {
     draftForm,
     loading,
@@ -47,7 +49,7 @@ export const FormBuilderView = () => {
 
   const showToast = (msg, type = 'success') => {
     setToastMessage({ text: msg, type });
-    setTimeout(() => setToastMessage(null), 3500);
+    setSafeTimeout(() => setToastMessage(null), 3500);
   };
 
   const handleDragStart = (e, index) => {

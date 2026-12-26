@@ -4,6 +4,7 @@ import { X, Merge, Phone, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 const fmtMoney = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 
@@ -15,6 +16,7 @@ export const DuplicateMergeModal = ({ onClose, onMerged }) => {
   const [primaryByGroup, setPrimaryByGroup] = useState({});
 
   useEscapeKey(true, onClose);
+  const dialogRef = useFocusTrap(true);
 
   const loadDuplicates = async () => {
     setLoading(true);
@@ -77,7 +79,11 @@ export const DuplicateMergeModal = ({ onClose, onMerged }) => {
       }}
     >
       <div
+        ref={dialogRef}
         className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Duplicate Phone Merge"
         style={{
           width: '100%',
           maxWidth: '780px',
@@ -113,10 +119,10 @@ export const DuplicateMergeModal = ({ onClose, onMerged }) => {
             </div>
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button type="button" onClick={loadDuplicates} title="Rescan" style={{ border: '1px solid #E2E8F0', background: '#fff', borderRadius: 8, padding: '6px 8px', cursor: 'pointer', color: '#475569' }}>
+            <button type="button" onClick={loadDuplicates} title="Rescan" aria-label="Rescan duplicates" style={{ border: '1px solid #E2E8F0', background: '#fff', borderRadius: 8, padding: '6px 8px', cursor: 'pointer', color: '#475569' }}>
               <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             </button>
-            <button type="button" onClick={onClose} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748B', padding: 4 }}>
+            <button type="button" onClick={onClose} aria-label="Close duplicate merge modal" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748B', padding: 4 }}>
               <X size={18} />
             </button>
           </div>

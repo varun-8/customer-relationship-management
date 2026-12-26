@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useBranding } from '../../context/BrandingContext';
 import { useToast } from '../../context/ToastContext';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { computeTotals, lineQty, inr, dmy, quotationMessage, whatsappLink } from './quoteMath';
 import './quotations.css';
@@ -99,6 +100,9 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
   useEscapeKey(!showOrderModal && !showDiscardConfirm, requestClose);
 
   useEscapeKey(showOrderModal, () => !confirmingOrder && setShowOrderModal(false));
+
+  const mainDialogRef = useFocusTrap(!showOrderModal && !showDiscardConfirm);
+  const orderDialogRef = useFocusTrap(showOrderModal);
 
   useEffect(() => {
     let live = true;
@@ -387,7 +391,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
 
   return createPortal(
     <div className="qb-backdrop" onClick={requestClose} role="presentation">
-      <div className="qb-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div ref={mainDialogRef} className="qb-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={quote ? `Quotation ${quote.number}` : 'New quotation'}>
         <header className="qb-head">
           <div className="qb-head-main">
             <span className="qb-icon"><FileText size={20} /></span>
@@ -728,7 +732,7 @@ export const QuotationBuilderModal = ({ customer, quote: initialQuote, seed, onC
 
       {showOrderModal && (
         <div className="cs-modal-backdrop" style={{ zIndex: 100026 }} onClick={() => !confirmingOrder && setShowOrderModal(false)} role="presentation">
-          <div className="cs-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+          <div ref={orderDialogRef} className="cs-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Confirm Order & Advance">
             <header>
               <h3>Confirm Order &amp; Advance</h3>
               <button type="button" className="qb-x" onClick={() => !confirmingOrder && setShowOrderModal(false)} aria-label="Close"><X size={18} /></button>

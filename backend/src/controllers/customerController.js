@@ -4,10 +4,20 @@ const LostSale = require('../models/LostSale');
 const { createWithUniqueId } = require('../utils/idGenerator');
 const { syncCustomerCommission, cancelCustomerCommission } = require('../utils/commissionSync');
 const { containsRegex } = require('../utils/text');
-const { staffNameRegex } = require('../utils/staff');
+const { staffNameRegex, isSameStaff } = require('../utils/staff');
 const { toDateString } = require('../utils/date');
 const { cleanData } = require('../utils/input');
-const { LOST_STATUS_VALUES, isLostStatus, normalizeStatus } = require('../utils/status');
+const { LOST_STATUS_VALUES, isLostStatus, isConfirmedStatus, normalizeStatus } = require('../utils/status');
+const { isSafeDataKey } = require('../utils/backupNormalizer');
+const { sendServerError } = require('../utils/httpError');
+
+const canEmployeeAccessCustomer = (user, customer) => {
+  if (!user || user.role !== 'employee') return true;
+  const createdById = customer?.createdBy?.userId?._id || customer?.createdBy?.userId;
+  if (createdById && String(createdById) === String(user._id)) return true;
+  const d = customer?.data instanceof Map ? Object.fromEntries(customer.data) : (customer?.data || {});
+  return isSameStaff(d.salesperson, user.name);
+};
 
 // @desc Get all customers with dynamic search, filter, sort & pagination
 // @route GET /api/customers
@@ -133,6 +143,7 @@ const getCustomers = async (req, res) => {
     const [total, customers, summaryRows] = await Promise.all([
       Customer.countDocuments(query),
       Customer.find(query)
+        .select('-auditLog') // loaded on demand by GET /api/customers/:id in CustomerDetailModal
         .sort(sort)
         .skip(skip)
         .limit(limitNum)
@@ -161,7 +172,7 @@ const getCustomers = async (req, res) => {
         : {}),
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'getCustomers', 'Failed to load customers.');
   }
 };
 
@@ -178,6 +189,9 @@ const getCustomerById = async (req, res) => {
     if (!customer) {
       return res.status(404).json({ success: false, message: 'Customer not found' });
     }
+    if (!canEmployeeAccessCustomer(req.user, customer)) {
+      return res.status(403).json({ success: false, message: 'Access Denied: You can only view customers assigned to you.' });
+    }
 
     // Also fetch the form configuration used by this customer or active form
     const formConfig = await CustomerForm.findOne({ version: customer.formVersion })
@@ -189,7 +203,7 @@ const getCustomerById = async (req, res) => {
       formConfig,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'getCustomerById', 'Failed to load customer details.');
   }
 };
 
@@ -293,8 +307,7 @@ const createCustomer = async (req, res) => {
       data: customer,
     });
   } catch (error) {
-    console.error('Error creating customer:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'createCustomer', 'Failed to create customer.');
   }
 };
 
@@ -310,6 +323,9 @@ const updateCustomer = async (req, res) => {
 
     if (!customer) {
       return res.status(404).json({ success: false, message: 'Customer not found' });
+    }
+    if (!canEmployeeAccessCustomer(req.user, customer)) {
+      return res.status(403).json({ success: false, message: 'Access Denied: You can only update customers assigned to you.' });
     }
 
     const customerData = req.sanitizedCustomerData || req.body.data || {};
@@ -379,8 +395,7 @@ const updateCustomer = async (req, res) => {
       data: customer,
     });
   } catch (error) {
-    console.error('Error updating customer:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'updateCustomer', 'Failed to update customer.');
   }
 };
 
@@ -413,7 +428,7 @@ const deleteCustomer = async (req, res) => {
       message: `Customer ${customer.customerId} removed successfully`,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'deleteCustomer', 'Failed to delete customer.');
   }
 };
 
@@ -471,7 +486,7 @@ const lookupCustomerByPhone = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'lookupCustomerByPhone', 'Failed to look up customer phone.');
   }
 };
 
@@ -492,42 +507,70 @@ const bulkImportCustomers = async (req, res) => {
     let successCount = 0;
     let maxIdVal = 0;
 
-    let seqDoc = await Sequence.findOne({ key: 'customer_id' });
-    if (!seqDoc) {
-      seqDoc = await Sequence.create({
-        key: 'customer_id',
-        prefix: 'CUS-',
-        currentValue: 1,
-        startValue: 1,
-        padding: 6,
-        step: 1,
-      });
-    }
-
-    let currentSeqNum = seqDoc.currentValue;
-    const docsToInsert = [];
-
+    // Normalize rows first so we know how many new customerIds must be reserved atomically
+    const parsedItems = [];
+    let missingCount = 0;
     for (const item of rows) {
-      if (!item || typeof item !== 'object' || Array.isArray(item)) continue; // blank or broken rows are skipped
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
       const customerData = cleanData(item.data ? (item.data instanceof Map ? Object.fromEntries(item.data) : item.data) : item);
-
+      if (customerData.status) {
+        customerData.status = normalizeStatus(customerData.status);
+      }
       let customerId = item.customerId || customerData.customerId;
-      customerId = typeof customerId === 'string' || typeof customerId === 'number' ? String(customerId).trim().slice(0, 40) : undefined;
+      customerId = typeof customerId === 'string' || typeof customerId === 'number' ? String(customerId).trim().slice(0, 40) : '';
       if (!customerId) {
-        currentSeqNum++;
-        const padded = String(currentSeqNum).padStart(seqDoc.padding || 6, '0');
-        customerId = `${seqDoc.prefix || 'CUS-'}${padded}`;
+        missingCount += 1;
       } else {
-        const numMatch = customerId.match(/\d+/);
+        const numMatch = customerId.match(/(\d+)(?!.*\d)/);
         if (numMatch) {
-          const num = parseInt(numMatch[0], 10);
+          const num = parseInt(numMatch[1], 10);
           if (num > maxIdVal) maxIdVal = num;
         }
       }
+      parsedItems.push({ item, customerData, customerId });
+    }
 
+    // Ensure sequence document exists and is ahead of existing DB records before reserving a block
+    let seqDoc = await Sequence.findOneAndUpdate(
+      { key: 'customer_id' },
+      { $setOnInsert: { key: 'customer_id', prefix: 'CUS-', currentValue: 0, startValue: 1, padding: 6, step: 1 } },
+      { new: true, upsert: true }
+    );
+    if (missingCount > 0) {
+      const existingIds = (await Customer.find({}, 'customerId').lean()).map((c) => c.customerId);
+      let floor = maxIdVal;
+      for (const cid of existingIds) {
+        const m = String(cid || '').match(/(\d+)(?!.*\d)/);
+        const n = m ? parseInt(m[1], 10) : 0;
+        if (n > floor) floor = n;
+      }
+      if (floor > (seqDoc.currentValue || 0)) {
+        await Sequence.updateOne({ key: 'customer_id' }, { $max: { currentValue: floor } });
+      }
+      seqDoc = await Sequence.findOneAndUpdate(
+        { key: 'customer_id' },
+        { $inc: { currentValue: missingCount }, $set: { updatedAt: new Date() } },
+        { new: true }
+      );
+    }
+
+    let nextSeqNum = seqDoc.currentValue - missingCount;
+    const docsToInsert = [];
+
+    for (const entry of parsedItems) {
+      const { item, customerData } = entry;
+      let customerId = entry.customerId;
+      if (!customerId) {
+        nextSeqNum += 1;
+        const padded = String(nextSeqNum).padStart(seqDoc.padding || 6, '0');
+        customerId = `${seqDoc.prefix || 'CUS-'}${padded}`;
+      }
+
+      const rawStatus = item.status || customerData.status;
       docsToInsert.push({
         customerId,
         formVersion: item.formVersion || 1,
+        status: rawStatus ? normalizeStatus(rawStatus) : undefined,
         data: customerData,
         notes: item.notes || customerData.notes || 'Imported via Data Hub',
         createdBy: {
@@ -536,46 +579,57 @@ const bulkImportCustomers = async (req, res) => {
           role: req.user?.role || 'owner',
         },
       });
-      successCount++;
+      successCount += 1;
     }
 
     if (docsToInsert.length > 0) {
-      const bulkOps = docsToInsert.map((doc) => ({
-        updateOne: {
-          filter: { customerId: doc.customerId },
-          update: {
-            $set: {
-              formVersion: doc.formVersion,
-              data: doc.data,
-              notes: doc.notes,
-              updatedBy: doc.createdBy,
-              updatedAt: new Date(),
-            },
-            $setOnInsert: {
-              customerId: doc.customerId,
-              createdBy: doc.createdBy,
-              createdAt: new Date(),
-            },
+      const now = new Date();
+      const bulkOps = docsToInsert.map((doc) => {
+        const setFields = {
+          formVersion: doc.formVersion,
+          notes: doc.notes,
+          updatedBy: doc.createdBy,
+          updatedAt: now,
+        };
+        if (doc.status) setFields.status = doc.status;
+        const dataEntries = Object.entries(doc.data || {}).filter(([k, v]) => isSafeDataKey(k) && v !== undefined);
+        for (const [k, v] of dataEntries) {
+          setFields[`data.${k}`] = v;
+        }
+        const setOnInsert = {
+          customerId: doc.customerId,
+          createdBy: doc.createdBy,
+          createdAt: now,
+          auditLog: [],
+        };
+        if (dataEntries.length === 0) setOnInsert.data = {};
+        return {
+          updateOne: {
+            filter: { customerId: doc.customerId },
+            update: { $set: setFields, $setOnInsert: setOnInsert },
+            upsert: true,
           },
-          upsert: true,
-        },
-      }));
+        };
+      });
 
       await Customer.bulkWrite(bulkOps, { ordered: false });
 
-      // imported rows that are confirmed orders with a referrer earn commission too
-      const withReferrer = docsToInsert.filter((doc) => String(doc.data?.referrer || '').trim() && doc.data?.status === 'Order Confirmed');
+      // Imported rows that are confirmed orders with a referrer earn commission too
+      const withReferrer = docsToInsert.filter(
+        (doc) => String(doc.data?.referrer || '').trim() && isConfirmedStatus(doc.data?.status || doc.status)
+      );
       if (withReferrer.length > 0) {
         const saved = await Customer.find({ customerId: { $in: withReferrer.map((doc) => doc.customerId) } });
         for (const customer of saved) await syncCustomerCommission(customer, customer.data, req.user);
       }
 
-      const newMax = Math.max(currentSeqNum, maxIdVal);
-      await Sequence.findOneAndUpdate(
-        { key: 'customer_id' },
-        { $max: { currentValue: newMax } },
-        { upsert: true }
-      );
+      if (maxIdVal > 0) {
+        await Sequence.findOneAndUpdate(
+          { key: 'customer_id' },
+          { $max: { currentValue: maxIdVal } },
+          { upsert: true }
+        );
+      }
     }
 
     res.json({
@@ -584,8 +638,7 @@ const bulkImportCustomers = async (req, res) => {
       message: `Successfully bulk imported ${successCount} records into CRM database!`,
     });
   } catch (error) {
-    console.error('Bulk import error:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'bulkImportCustomers', 'Failed to bulk import customer records.');
   }
 };
 
@@ -646,8 +699,7 @@ const bulkUpdateCustomers = async (req, res) => {
       message: `Updated ${updatedCount} customer${updatedCount === 1 ? '' : 's'}.`,
     });
   } catch (error) {
-    console.error('Error in bulkUpdateCustomers:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'bulkUpdateCustomers', 'Failed to update selected customers.');
   }
 };
 
@@ -692,8 +744,7 @@ const findDuplicateCustomers = async (req, res) => {
 
     res.json({ success: true, count: duplicates.length, data: duplicates });
   } catch (error) {
-    console.error('Error finding duplicate customers:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'findDuplicateCustomers', 'Failed to scan for duplicate customers.');
   }
 };
 
@@ -808,8 +859,7 @@ const mergeCustomers = async (req, res) => {
       data: primary,
     });
   } catch (error) {
-    console.error('Error merging customers:', error);
-    res.status(500).json({ success: false, message: error.message });
+    return sendServerError(res, error, 'mergeCustomers', 'Failed to merge customer records.');
   }
 };
 

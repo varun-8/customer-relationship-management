@@ -98,7 +98,7 @@ export const AppLoadingScreen = ({
         }
       `}</style>
 
-      {/* Ambient Soft Radial Gradients */}
+      {/* Ambient Soft Radial Gradients (no CPU-heavy blur filter on software-rendered PCs) */}
       <div
         style={{
           position: 'absolute',
@@ -109,7 +109,6 @@ export const AppLoadingScreen = ({
           borderRadius: '50%',
           background: 'radial-gradient(circle, rgba(219, 234, 254, 0.7) 0%, rgba(248, 250, 252, 0) 70%)',
           pointerEvents: 'none',
-          filter: 'blur(50px)',
         }}
       />
       <div
@@ -122,7 +121,6 @@ export const AppLoadingScreen = ({
           borderRadius: '50%',
           background: 'radial-gradient(circle, rgba(209, 250, 229, 0.6) 0%, rgba(248, 250, 252, 0) 70%)',
           pointerEvents: 'none',
-          filter: 'blur(50px)',
         }}
       />
 

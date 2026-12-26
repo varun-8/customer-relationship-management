@@ -2,6 +2,7 @@ const DailyKPI = require('../models/DailyKPI');
 const Customer = require('../models/Customer');
 const { toDateString } = require('../utils/date');
 const { isSameStaff, normalizeStaff } = require('../utils/staff');
+const { sendServerError } = require('../utils/httpError');
 
 /**
  * Helper: Extract Customer fields safely whether Map or Object
@@ -267,7 +268,7 @@ exports.createOrUpdateKPI = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in createOrUpdateKPI:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to save Daily KPI' });
+    return sendServerError(res, error, 'saveDailyKPI', 'Failed to save Daily KPI.');
   }
 };
 
@@ -328,7 +329,7 @@ exports.getKPIList = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getKPIList:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to retrieve KPI list' });
+    return sendServerError(res, error, 'getKPIList', 'Failed to retrieve KPI list.');
   }
 };
 
@@ -425,7 +426,7 @@ exports.getDayPerformance = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getDayPerformance:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to retrieve day performance' });
+    return sendServerError(res, error, 'getDayPerformance', 'Failed to retrieve day performance.');
   }
 };
 
@@ -526,7 +527,7 @@ exports.getDailyTrends = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getDailyTrends:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to generate daily trends' });
+    return sendServerError(res, error, 'getDailyTrends', 'Failed to generate daily trends.');
   }
 };
 
@@ -691,7 +692,7 @@ exports.getKPISummary = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getKPISummary:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to generate KPI summary' });
+    return sendServerError(res, error, 'getKPISummary', 'Failed to generate KPI summary.');
   }
 };
 
@@ -730,7 +731,7 @@ exports.getAutoFillFromCRM = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getAutoFillFromCRM:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to auto-calculate CRM metrics' });
+    return sendServerError(res, error, 'getAutoFillFromCRM', 'Failed to auto-calculate CRM metrics.');
   }
 };
 
@@ -752,6 +753,6 @@ exports.deleteKPI = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in deleteKPI:', error);
-    res.status(500).json({ success: false, message: error.message || 'Failed to delete KPI record' });
+    return sendServerError(res, error, 'deleteKPI', 'Failed to delete KPI record.');
   }
 };

@@ -20,7 +20,7 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { parseCustomerCsvText } from '../../utils/csvParser';
 import { summarizeJsonBackup } from '../../utils/backupSummary';
 
-export const DataImportModal = ({ mode = 'csv', onClose }) => {
+export const DataImportModal = ({ mode = 'csv', onClose, onImportSuccess }) => {
   useEscapeKey(true, onClose);
   const dialogRef = useFocusTrap(true);
   const { fetchCustomers, activeForm } = useCustomer();
@@ -137,6 +137,7 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
             } catch (e) {}
           }
           window.dispatchEvent(new CustomEvent('vasantham_manual_refresh'));
+          if (typeof onImportSuccess === 'function') onImportSuccess(restoreRes);
           setRestoreWarnings(Array.isArray(restoreRes.warnings) ? restoreRes.warnings : []);
           setProgress(100);
           setResultMessage({
@@ -156,6 +157,7 @@ export const DataImportModal = ({ mode = 'csv', onClose }) => {
         if (bulkRes && bulkRes.success) {
           const successCount = bulkRes.importedCount || allParsedRows.length;
           if (fetchCustomers) await fetchCustomers();
+          if (typeof onImportSuccess === 'function') onImportSuccess(bulkRes);
           setProgress(100);
           setResultMessage({
             success: true,

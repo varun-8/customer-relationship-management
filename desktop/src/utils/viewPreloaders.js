@@ -15,7 +15,19 @@ export const viewLoaders = {
 
 const prefetched = new Set();
 
+const isLowResourceDevice = () => {
+  if (typeof document !== 'undefined' && document.documentElement?.getAttribute('data-perf-mode') === 'lite') {
+    return true;
+  }
+  if (typeof navigator !== 'undefined' && typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4) {
+    return true;
+  }
+  return false;
+};
+
 export const preloadView = (tabId) => {
+  // Skip speculative hover chunk prefetching on low-end / Lite mode PCs so RAM stays reserved for the active tab
+  if (isLowResourceDevice()) return;
   const loader = viewLoaders[tabId];
   if (!loader || prefetched.has(tabId)) return;
   prefetched.add(tabId);

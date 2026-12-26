@@ -118,6 +118,53 @@ module.exports = async ({ makeRequest, baseUrl, ownerToken, ownerPassword, owner
   const myFollow = await makeRequest('/api/followups?tab=all', { headers: as(varun.token) });
   check(myFollow.data.data.every((f) => !/Varun S$/.test(f.customerName)) && myFollow.data.data.length === 2, 'the follow-up list follows the same rule', myFollow.data.data.map((f) => f.customerName));
 
+  // Verify ALL 7 newly secured customer/follow-up endpoints block cross-employee access & admin-only ops
+  const otherLead = (await createCustomer(token, customer('Private Lead Of Karthik', '9002000088', 'Karthik Raja'))).data.data;
+  const ownLead = (await createCustomer(token, customer('Own Lead Of Varun', '9002000089', 'Varun'))).data.data;
+  check((await makeRequest(`/api/customers/${otherLead._id}`, { headers: as(varun.token) })).status === 403, 'employee cannot GET another salesperson customer by id');
+  check((await makeRequest(`/api/customers/${otherLead.customerId}`, { headers: as(varun.token) })).status === 403, 'employee cannot GET another salesperson customer by customerId');
+  check((await makeRequest(`/api/customers/${ownLead._id}`, { headers: as(varun.token) })).status === 200, 'employee CAN GET their own customer by id');
+  check((await makeRequest(`/api/customers/${otherLead._id}`, { method: 'PUT', headers: as(varun.token), body: { data: { customerName: 'Hacked' } } })).status === 403, 'employee cannot PUT another salesperson customer');
+  check((await makeRequest(`/api/followups/${otherLead._id}/log`, { method: 'POST', headers: as(varun.token), body: { outcome: 'Call', discussionNotes: 'Snooped' } })).status === 403, 'employee cannot log follow-up on another salesperson customer');
+  check((await makeRequest('/api/customers/duplicates', { headers: as(varun.token) })).status === 403, 'employee cannot access /api/customers/duplicates');
+  check((await makeRequest('/api/customers/bulk-import', { method: 'POST', headers: as(varun.token), body: { rows: [{ customerName: 'X', phone: '9000000001' }] } })).status === 403, 'employee cannot call /api/customers/bulk-import');
+  check((await makeRequest('/api/customers/bulk-update', { method: 'POST', headers: as(varun.token), body: { ids: [otherLead._id], salesperson: 'Varun' } })).status === 403, 'employee cannot call /api/customers/bulk-update');
+  check((await makeRequest('/api/customers/merge', { method: 'POST', headers: as(varun.token), body: { primaryId: ownLead._id, duplicateId: otherLead._id } })).status === 403, 'employee cannot call /api/customers/merge');
+
+  // Verify bulk-import reserves IDs atomically, normalizes status, and preserves extra fields on existing docs
+  const existingExtra = (await createCustomer(token, customer('Import Merge Target', '9002000077', 'Karthik Raja', { customKeep: 'STAY_SAFE' }))).data.data;
+  const biRes = await makeRequest('/api/customers/bulk-import', {
+    method: 'POST',
+    headers: as(token),
+    body: {
+      rows: [
+        { customerId: existingExtra.customerId, customerName: 'Import Merge Target', phone: '9002000077', status: 'Lost Sale' },
+        { customerName: 'Imported Auto ID 1', phone: '9002000078', status: 'Confirmed' },
+        { customerName: 'Imported Auto ID 2', phone: '9002000079', status: 'Quotation' },
+      ],
+    },
+  });
+  check(biRes.status === 200 && biRes.data.importedCount === 3, 'owner bulk-import succeeds atomically', biRes.data);
+  const reFetchedExtra = await Customer.findOne({ customerId: existingExtra.customerId }).lean();
+  const reData = reFetchedExtra.data instanceof Map ? Object.fromEntries(reFetchedExtra.data) : reFetchedExtra.data;
+  check(reData.customKeep === 'STAY_SAFE' && reData.status === 'Lost', 'bulk-import preserves newer fields and normalizes Lost Sale -> Lost', reData);
+  const autoDoc = await Customer.findOne({ 'data.customerName': 'Imported Auto ID 1' }).lean();
+  const autoData = autoDoc?.data instanceof Map ? Object.fromEntries(autoDoc.data) : autoDoc?.data;
+  check(autoDoc && autoData?.status === 'Order Confirmed', 'bulk-import normalizes Confirmed -> Order Confirmed with unique auto ID', autoData);
+
+  // Verify lost-sale list uses staffNameRegex (matches "(Sales Executive)" suffix)
+  await LostSale.create({
+    customerName: 'Suffixed Lost Lead',
+    phone: '9002000091',
+    salesperson: 'Varun (Sales Executive)',
+    quoteValue: 50000,
+    lostReason: 'Price',
+    competitor: 'Rival',
+    dateString: '2026-08-20',
+  });
+  const varunLost = await makeRequest('/api/lost-sales?limit=50', { headers: as(varun.token) });
+  check(varunLost.status === 200 && varunLost.data.data.some((x) => x.customerName === 'Suffixed Lost Lead'), 'lost-sales list matches employee name with role suffix');
+
   console.log('\n[Data] Large lists...');
   const total = await Customer.countDocuments();
   await Customer.insertMany(

@@ -4,6 +4,7 @@ import { useToast } from './ToastContext';
 import { useAuth } from './AuthContext';
 import { useVisiblePolling } from '../hooks/useVisiblePolling';
 import { useLiveEvents } from '../hooks/useLiveEvents';
+import { buildCustomerListSignature } from '../utils/customerSignature';
 
 const CustomerContext = createContext(null);
 
@@ -88,7 +89,7 @@ export const CustomerProvider = ({ children }) => {
       });
 
       if (res.success && res.data) {
-        const sig = JSON.stringify([res.data, res.pagination, res.summary]);
+        const sig = buildCustomerListSignature(res.data, res.pagination, res.summary);
         if (!(isSilent && sig === lastSigRef.current)) {
           lastSigRef.current = sig;
           setCustomers(res.data);
