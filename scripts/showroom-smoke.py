@@ -39,7 +39,8 @@ with sync_playwright() as w:
     token = login.value.json()['data']['token']
     menu = page.get_by_text('Customers & Leads', exact=True).first
     menu.wait_for(timeout=90000)
-    page.add_locator_handler(page.get_by_text('Maybe later', exact=True), lambda button: button.click())
+    # A fresh owner session shows a delayed monthly or annual prompt.
+    page.get_by_role('dialog', name='AI business report').get_by_text('Maybe later', exact=True).click()
     menu.click()
     add = page.get_by_text('Add Customer', exact=True).first
     new = page.get_by_role('dialog', name='New customer')

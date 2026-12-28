@@ -569,7 +569,7 @@ const MainAppContent = () => {
       )}
 
       {/* Admin Monthly/Yearly Start AI Intelligence Prompt */}
-      {aiPromptInfo && (
+      {aiPromptInfo && activeTab === 'dashboard' && !showAddCustomerModal && !editingCustomer && !viewingCustomer && (
         <AiReportPromptModal
           promptInfo={aiPromptInfo}
           onGenerate={handleAcceptAiPrompt}
