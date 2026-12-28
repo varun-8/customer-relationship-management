@@ -32,6 +32,7 @@ const syncCustomerCommission = async (customer, data, user) => {
     if (!settings.enabled) return null;
 
     const d = plain(data ?? customer.data);
+    const orderDate = plain(customer.data).orderDate || d.orderDate || d.entryDate || toDateString(new Date());
     const confirmed = (d.status || customer.status) === 'Order Confirmed';
     const code = String(d.referrer || '').trim();
     const existing = await Commission.findOne({ customerRef: customer._id });
@@ -59,7 +60,7 @@ const syncCustomerCommission = async (customer, data, user) => {
         customerName: String(d.customerName || ''),
         referrerCode: referrer.code,
         referrerName: referrer.name,
-        orderDate: toDateString(new Date()),
+        orderDate,
         orderValue,
         rule: { ...rule, source },
         amount: worked(),
@@ -91,6 +92,7 @@ const syncCustomerCommission = async (customer, data, user) => {
     existing.amount = existing.manualAmount !== null && existing.manualAmount !== undefined ? existing.manualAmount : worked();
 
     if (revived) {
+      existing.orderDate = orderDate;
       existing.status = 'pending';
       existing.cancelReason = '';
       existing.approvedAt = undefined;

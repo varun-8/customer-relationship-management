@@ -1,3 +1,4 @@
+import { localDay } from '../../utils/calendar';
 import React, { useState, useEffect } from 'react';
 import {
   Clock,
@@ -66,7 +67,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
     if (!newRemarkText.trim() || !selectedRecord) return;
     setSavingRemark(true);
     try {
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = localDay(new Date());
       const entry = `[${todayStr}] Remark: ${newRemarkText.trim()}`;
       const updatedNotes = selectedRecord.notes ? `${selectedRecord.notes}\n${entry}` : entry;
 
@@ -198,7 +199,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
         status: f.status || 'Follow-up',
         notesText: f.lastReason || f.notes || '',
       })),
-      `Followup_Sheet_${activeTab}_${new Date().toISOString().split('T')[0]}.csv`
+      `Followup_Sheet_${activeTab}_${localDay(new Date())}.csv`
     );
     toast.success('Follow-ups spreadsheet exported');
   };
@@ -252,6 +253,16 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
         setTemperatureFilter={setTemperatureFilter}
         counts={counts}
       />
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        {['unscheduled', 'future', 'all'].map((key) => (
+          <button key={key} type="button" aria-pressed={activeTab === key}
+            className={activeTab === key ? 'btn btn-primary' : 'btn btn-secondary'}
+            onClick={() => setActiveTab(key)}>
+            {{ unscheduled: 'Unscheduled', future: 'Later', all: 'All' }[key]} ({counts[key === 'all' ? 'total' : key] || 0})
+          </button>
+        ))}
+      </div>
 
       {/* 2. Professional Executive Toolbar */}
       <div

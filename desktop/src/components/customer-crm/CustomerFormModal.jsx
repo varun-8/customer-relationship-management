@@ -523,7 +523,7 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
     </div>
   );
 
-  const dialogRef = useFocusTrap(!showLostModal && !showDiscardConfirm);
+  const dialogRef = useFocusTrap(!pendingLostCustomer && !showDiscardConfirm);
   return createPortal(
     <div className="modal-backdrop" onClick={requestClose}>
       <div ref={dialogRef} className="modal-card cf-modal" role="dialog" aria-modal="true" aria-label={isEdit ? 'Edit customer' : 'New customer'} onClick={(e) => e.stopPropagation()}>
@@ -678,12 +678,12 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
                 Cancel
               </button>
               {!isLastStep ? (
-                <button type="button" onClick={() => goStep(1)} className="btn btn-primary">
+                <button key="next" type="button" onClick={() => goStep(1)} className="btn btn-primary">
                   <span>Next: {activeSections[currentSectionIndex + 1]?.shortTitle}</span>
                   <ChevronRight size={16} />
                 </button>
               ) : (
-                <button type="submit" form="customer-form-modal" className="btn btn-primary" disabled={submitting}>
+                <button key="save" type="submit" form="customer-form-modal" className="btn btn-primary" disabled={submitting}>
                   <Check size={16} />
                   <span>{submitting ? 'Saving...' : isEdit ? 'Save customer' : 'Register customer'}</span>
                 </button>

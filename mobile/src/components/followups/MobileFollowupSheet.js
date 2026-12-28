@@ -21,7 +21,7 @@ const formatRelativeUrgency = (nextFollowUp) => {
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const target = new Date(nextFollowUp);
+    const target = new Date(nextFollowUp + 'T00:00:00');
     target.setHours(0, 0, 0, 0);
 
     const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
@@ -155,12 +155,14 @@ export function MobileFollowupSheet({
     staffScopedFollowups.forEach((f) => {
       if (f.bucket === 'today') today += 1;
       else if (f.bucket === 'overdue') overdue += 1;
-      else upcoming += 1;
+      else if (f.bucket === 'upcoming') upcoming += 1;
     });
     return {
       today,
       upcoming,
       overdue,
+      future: staffScopedFollowups.filter((f) => f.bucket === 'future').length,
+      unscheduled: staffScopedFollowups.filter((f) => f.bucket === 'unscheduled').length,
       total: staffScopedFollowups.length,
     };
   }, [counts, staffScopedFollowups]);
@@ -360,7 +362,7 @@ export function MobileFollowupSheet({
             ];
 
             // four equal columns that double as the filter tabs
-            const SHORT_LABEL = { today: 'Due today', overdue: 'Overdue', upcoming: 'Upcoming', all: 'All' };
+            const SHORT_LABEL = { today: 'Due today', overdue: 'Overdue', upcoming: 'Next 7d', all: 'All' };
             return (
               <StatStrip
                 items={statItems.map((tab) => ({
@@ -376,6 +378,17 @@ export function MobileFollowupSheet({
             );
           })()}
         </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'space-evenly' }}>
+        {['unscheduled', 'future'].map((id) => (
+          <TouchableOpacity key={id} accessibilityRole="button" accessibilityState={{ selected: activeTab === id }}
+            style={{ padding: 12 }} onPress={() => onTabChange(id)}>
+            <Text style={{ fontWeight: activeTab === id ? '800' : '400' }}>
+              {id === 'future' ? 'Later' : 'Unscheduled'} ({activeCounts[id] || 0})
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       {/* In-List Search Toolbar */}

@@ -430,9 +430,9 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
               const target = safeNum(kpi.salesTarget);
               const actual = safeNum(kpi.actualSales);
               const remaining = Math.max(target - actual, 0);
-              const w = safeNum(kpi.totalWalkins);
-              const q = safeNum(kpi.quotations);
-              const o = safeNum(kpi.orders);
+              const w = safeNum(kpi.crmVisits ?? kpi.totalWalkins);
+              const q = safeNum(kpi.crmQuotes ?? kpi.quotations);
+              const o = safeNum(kpi.convertedVisits ?? kpi.orders);
               const hot = Math.min(safeNum(kpi.hotPipelineValue), pipelineValue);
               const hotPct = pipelineValue > 0 ? Math.round((hot / pipelineValue) * 100) : 0;
               const overdue = safeNum(kpi.overdueFollowups);
@@ -475,7 +475,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
                     </div>
                     <div className="mx-value">{kpi.conversionRate || 0}<span className="mx-unit">%</span></div>
                     <div className="mx-sub">
-                      walk-in to order
+                      visits this month → won
                       {(safeNum(prevM.conversionRate) > 0 || safeNum(kpi.conversionRate) > 0) && <Delta now={kpi.conversionRate} before={prevM.conversionRate} />}
                     </div>
                     <div className="mx-steps">

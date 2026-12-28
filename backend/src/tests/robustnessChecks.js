@@ -177,6 +177,8 @@ module.exports = async ({ makeRequest, ownerToken }) => {
   });
   const stamped = await Customer.findById(oldOrder._id).lean();
   check(stamped.data.orderDate === daysAgo(10), 'a record typed in afterwards keeps the date of its visit as the order date', stamped.data.orderDate);
+  // Pre-stamp records must keep their historical fallback even after an unrelated edit.
+  await Customer.collection.updateOne({ _id: oldOrder._id }, { $unset: { 'data.orderDate': 1 } });
   await mine(`/api/customers/${oldOrder._id}`, 'PUT', { data: { location: 'Edited today' } });
   let after = await fill(today);
   check(after.ordersCount === before.ordersCount && after.salesValue === before.salesValue, 'editing an old order today does not make it a new order today', { before, after });

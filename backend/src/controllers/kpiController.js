@@ -50,11 +50,11 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
   const matched = [];
   allCustomers.forEach((doc) => {
     const cust = extractCustomerData(doc);
-    const createdToday = cust.entryDate === targetDateStr || toDateString(cust.createdAt) === targetDateStr;
+    const createdToday = cust.entryDate === targetDateStr;
     const updatedToday = toDateString(cust.updatedAt) === targetDateStr;
     const lastFollowUpToday = cust.lastFollowUp && toDateString(cust.lastFollowUp) === targetDateStr;
 
-    const orderToday = cust.orderDate === targetDateStr;
+    const orderToday = cust.status === 'Order Confirmed' && (cust.orderDate || cust.entryDate) === targetDateStr;
 
     const isDateMatch = createdToday || updatedToday || lastFollowUpToday || orderToday;
     const isStaffMatch = !staffFilter || staffFilter === 'all' || isSameStaff(cust.salesperson, staffFilter);
@@ -94,9 +94,8 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
     }
 
     // 3. Orders closed & Closed Revenue: on the day the order was confirmed. (Records from before the confirmation
-    //    date was kept count on the day they were entered or last followed up.)
-    const orderedToday = c.orderDate ? c.orderToday : c.createdToday || c.lastFollowUpToday;
-    if (c.status === 'Order Confirmed' && orderedToday) {
+    //    date was kept count once on the visit date.)
+    if (c.orderToday) {
       orders += 1;
       salesValue += (c.orderValue || 0);
     }
@@ -124,8 +123,9 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
     }
   });
 
-  const finalVisits = visits > 0 ? visits : matched.length;
-  const conversionRate = finalVisits > 0 ? Number(((orders / finalVisits) * 100).toFixed(1)) : 0;
+  const finalVisits = visits;
+  const converted = matched.filter((c) => c.createdToday && c.status === 'Order Confirmed').length;
+  const conversionRate = finalVisits > 0 ? Number(((converted / finalVisits) * 100).toFixed(1)) : 0;
   const quoteRate = finalVisits > 0 ? Number(((quotes / finalVisits) * 100).toFixed(1)) : 0;
 
   return {
@@ -135,7 +135,7 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
     walkins: {
       visits: finalVisits,
       quotes,
-      orders,
+      orders: converted,
     },
     conversionRate,
     quoteRate,
@@ -400,7 +400,7 @@ exports.getDayPerformance = async (req, res) => {
 
     // 4. Compute Comparison with Previous Day
     const prevDateObj = new Date(new Date(targetDateStr).getTime() - 86400000);
-    const prevDateStr = toDateString(prevDateObj);
+    const prevDateStr = prevDateObj.toISOString().slice(0, 10);
     const prevCrmCalc = await calculateCrmKpiForDate(prevDateStr, staffName);
 
     const salesDiff = finalKpi.salesValue - prevCrmCalc.salesValue;
@@ -464,10 +464,11 @@ exports.getDailyTrends = async (req, res) => {
 
       // Check pre-extracted CRM customers
       const dayCustomers = extractedCustomers.filter(
-        (c) => c.entryDate === dayStr || toDateString(c.createdAt) === dayStr
+        (c) => c.entryDate === dayStr
       );
 
       let salesValue = 0;
+      let converted = 0;
       let ordersCount = 0;
       let visits = 0;
       let quotes = 0;
@@ -479,6 +480,7 @@ exports.getDailyTrends = async (req, res) => {
       const coveredStaff = new Set(daySavedKpis.map((k) => normalizeStaff(k.staffName)));
       daySavedKpis.forEach((k) => {
         salesValue += (Number(k.salesValue) || 0);
+        converted += Number(k.walkins?.orders) || 0;
         ordersCount += (Number(k.ordersCount) || 0);
         visits += (Number(k.walkins?.visits) || 0);
         quotes += (Number(k.walkins?.quotes) || 0);
@@ -488,6 +490,7 @@ exports.getDailyTrends = async (req, res) => {
         const open = (c) => !coveredStaff.has(normalizeStaff(c.salesperson));
         dayCustomers.filter(open).forEach((cust) => {
           visits += 1;
+          if (cust.status === 'Order Confirmed') converted += 1;
           if (cust.status === 'Quotation' || cust.status === 'Negotiation' || cust.quotedValue > 0) quotes += 1;
           followUps += 1;
         });
@@ -500,7 +503,7 @@ exports.getDailyTrends = async (req, res) => {
           });
       }
 
-      const conversionRate = visits > 0 ? Number(((ordersCount / visits) * 100).toFixed(1)) : 0;
+      const conversionRate = visits > 0 ? Number(((converted / visits) * 100).toFixed(1)) : 0;
 
       dailyTrends.push({
         date: dayStr,
@@ -627,6 +630,10 @@ exports.getKPISummary = async (req, res) => {
         totalFollowUps += 1;
         const row = personRow(sName);
         row.visits += 1;
+        if (c.status === 'Order Confirmed') {
+          totalWalkinOrders += 1;
+          row.walkinOrders += 1;
+        }
         row.followUps += 1;
         if (c.status === 'Quotation' || c.status === 'Negotiation' || c.quotedValue > 0) row.quotes += 1;
       }
@@ -636,12 +643,10 @@ exports.getKPISummary = async (req, res) => {
       if (c.status === 'Order Confirmed' && orderDay.substring(0, 7) === currentMonth && !isCovered(orderDay, c.salesperson)) {
         const value = c.orderValue || 0;
         totalOrdersCount += 1;
-        totalWalkinOrders += 1;
         totalSalesValue += value;
         const row = personRow(sName);
         row.salesValue += value;
         row.ordersCount += 1;
-        row.walkinOrders += 1;
       }
     });
 

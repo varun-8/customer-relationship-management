@@ -88,7 +88,7 @@ export function MobileShiftKpiModal({
         setQuotes(String(auto.walkins?.quotes || 0));
         setOrders(String(auto.walkins?.orders || 0));
         setFollowups(String(auto.followUpsCount || 0));
-        setTotalBills(String(auto.ordersCount || auto.walkins?.orders || 0));
+        setTotalBills(String(auto.ordersCount ?? auto.walkins?.orders ?? 0));
         setSalesValue(String(auto.salesValue || 0));
         setOldCustomers(Boolean(auto.oldCustomers));
         setEngineerCalls(Boolean(auto.engineerCalls));
@@ -120,7 +120,7 @@ export function MobileShiftKpiModal({
             const o = Number(auto.walkins?.orders) || 0;
             const q = Number(auto.walkins?.quotes) || 0;
             const f = Number(auto.followUpsCount) || 0;
-            const b = Number(auto.ordersCount) || o || 0;
+            const b = Number(auto.ordersCount ?? o) || 0;
             const s = Number(auto.salesValue) || 0;
             const cr = v > 0 ? Math.round((o / v) * 100) : 0;
             const qr = v > 0 ? Math.round((q / v) * 100) : 0;
@@ -211,7 +211,7 @@ export function MobileShiftKpiModal({
         orders: Number(orders) || 0,
       },
       followUpsCount: Number(followups) || 0,
-      ordersCount: Number(totalBills) || Number(orders) || 0,
+      ordersCount: Number(totalBills) || 0,
       salesValue: Number(salesValue) || 0,
       oldCustomers,
       engineerCalls,

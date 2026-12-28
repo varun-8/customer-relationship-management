@@ -119,9 +119,9 @@ customerSchema.pre('save', function stampOrderDate(next) {
       if (status === 'Order Confirmed') {
         if (!isDay(this.data.get('orderDate'))) {
           const today = toDateString(new Date());
-          const entry = this.data.get('entryDate');
+          const entry = this.data.get('entryDate') || toDateString(this.createdAt);
           // a record typed in afterwards keeps the date of the visit; a lead confirmed now is dated today
-          this.data.set('orderDate', this.isNew && isDay(entry) && entry <= today ? entry : today);
+          this.data.set('orderDate', (this.isNew || this.$locals.savedStage === 'Order Confirmed') && isDay(entry) && entry <= today ? entry : today);
         }
       } else if (this.data.has('orderDate')) {
         this.data.delete('orderDate');

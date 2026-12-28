@@ -66,11 +66,6 @@ exports.getFollowupsList = async (req, res) => {
 
     const todayStr = toDateString(new Date());
 
-    // Calculate 7 days ahead
-    const next7DaysDate = new Date();
-    next7DaysDate.setDate(next7DaysDate.getDate() + 7);
-    const next7DaysStr = toDateString(next7DaysDate);
-
     // Fetch all active, non-archived, non-closed, non-lost customers
     const rawCustomers = await Customer.find({
       status: { $nin: ['archived'] },
@@ -88,30 +83,15 @@ exports.getFollowupsList = async (req, res) => {
 
       if (isConfirmedOrWon || isLost || statusLower === 'archived') return;
 
-      // Determine Time-Horizon Bucket
-      let bucket = 'upcoming';
-      let daysDiff = 0;
-      const validFollowupDate = /^\d{4}-\d{2}-\d{2}$/.test(String(c.nextFollowUp || ''));
-
-      if (!c.nextFollowUp || !validFollowupDate) {
-        // If no valid YYYY-MM-DD date is set, default to today's active calling queue
-        bucket = 'today';
-      } else if (c.nextFollowUp < todayStr) {
-        bucket = 'overdue';
-        const diffTime = Math.abs(new Date(todayStr) - new Date(c.nextFollowUp));
-        daysDiff = Number.isFinite(diffTime) ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
-      } else if (c.nextFollowUp === todayStr) {
-        bucket = 'today';
-        daysDiff = 0;
-      } else if (c.nextFollowUp > todayStr && c.nextFollowUp <= next7DaysStr) {
-        bucket = 'upcoming';
-        const diffTime = Math.abs(new Date(c.nextFollowUp) - new Date(todayStr));
-        daysDiff = Number.isFinite(diffTime) ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
-      } else {
-        bucket = 'future';
-        const diffTime = Math.abs(new Date(c.nextFollowUp) - new Date(todayStr));
-        daysDiff = Number.isFinite(diffTime) ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
-      }
+      // Compare local calendar labels as UTC midnights so DST never shifts the boundary.
+      const date = c.nextFollowUp;
+      const stamp = Date.parse(date);
+      const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(stamp)
+        && new Date(stamp).toISOString().slice(0, 10) === date;
+      const delta = valid ? (stamp - Date.parse(todayStr)) / 86400000 : 0;
+      const daysDiff = Math.abs(delta);
+      const bucket = !valid ? 'unscheduled' : delta < 0 ? 'overdue'
+        : delta === 0 ? 'today' : delta <= 7 ? 'upcoming' : 'future';
 
       allFollowups.push({
         ...c,
@@ -129,30 +109,17 @@ exports.getFollowupsList = async (req, res) => {
     }
 
     // Calculate Scoped Counts
-    let todayCount = 0;
-    let upcomingCount = 0;
-    let overdueCount = 0;
-    let hotCount = 0;
-    let totalPipelineValue = 0;
-
-    scopedFollowups.forEach((f) => {
-      const qVal = f.quotationValue || 0;
-      totalPipelineValue += qVal;
-      if (f.leadTemperature === 'Hot') hotCount += 1;
-      if (f.bucket === 'today') todayCount += 1;
-      if (f.bucket === 'upcoming' || f.bucket === 'future') upcomingCount += 1;
-      if (f.bucket === 'overdue') overdueCount += 1;
-    });
-
-    // Apply Filter by Tab
-    let filtered = scopedFollowups;
-    if (tab === 'today') {
-      filtered = filtered.filter((f) => f.bucket === 'today');
-    } else if (tab === 'overdue') {
-      filtered = filtered.filter((f) => f.bucket === 'overdue');
-    } else if (tab === 'upcoming') {
-      filtered = filtered.filter((f) => f.bucket === 'upcoming' || f.bucket === 'future');
+    const counts = { today: 0, upcoming: 0, overdue: 0, future: 0, unscheduled: 0,
+      hot: 0, total: scopedFollowups.length, totalPipelineValue: 0, hotPipelineValue: 0 };
+    for (const f of scopedFollowups) {
+      counts[f.bucket] += 1;
+      counts.totalPipelineValue += f.quotationValue;
+      if (f.leadTemperature === 'Hot') {
+        counts.hot += 1;
+        counts.hotPipelineValue += f.quotationValue;
+      }
     }
+    let filtered = tab === 'all' ? scopedFollowups : scopedFollowups.filter((f) => f.bucket === tab);
 
     // Apply Temperature Filter (if specified)
     if (temperature && temperature !== 'all') {
@@ -190,14 +157,7 @@ exports.getFollowupsList = async (req, res) => {
     res.status(200).json({
       success: true,
       data: filtered,
-      counts: {
-        today: todayCount,
-        upcoming: upcomingCount,
-        overdue: overdueCount,
-        hot: hotCount,
-        total: scopedFollowups.length,
-        totalPipelineValue,
-      },
+      counts,
     });
   } catch (error) {
     return sendServerError(res, error, 'getFollowupsList', 'Failed to fetch follow-ups list.');

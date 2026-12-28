@@ -1,3 +1,4 @@
+import { openPipeline } from '../utils/pipeline';
 import { FadeSlideIn } from '../ui/motion';
 import { View, TouchableOpacity, ScrollView, FlatList, Platform, RefreshControl } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -55,17 +56,8 @@ export function LeadsListScreen({ changeLeadView, currentProfile, customers, fil
                   const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || c);
                   return isSameStaff(d.salesperson, currentProfile.name);
                 });
-            const displayPipeline = roleCustomers.reduce((sum, c) => {
-              const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || c);
-              const val = Number(d.orderValue || d.quotationValue || d.tileBudget || 0);
-              return sum + (isNaN(val) ? 0 : val);
-            }, 0);
+            const { value: displayPipeline, count: openCount } = openPipeline(roleCustomers);
             const urgentCount = followupCounts.overdue + followupCounts.today;
-            const inProgressCount = roleCustomers.filter((c) => {
-              const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || c);
-              const s = (d.status || c.status || '').toLowerCase();
-              return s.includes('quot') || s.includes('confirm') || s.includes('negot') || s.includes('contact');
-            }).length;
             const pipelineStr = displayPipeline >= 100000
               ? `₹${(displayPipeline / 100000).toFixed(1)}L`
               : `₹${displayPipeline.toLocaleString('en-IN')}`;
@@ -74,8 +66,8 @@ export function LeadsListScreen({ changeLeadView, currentProfile, customers, fil
               <StatStrip
                 style={styles.statTileRow}
                 items={[
-                  { key: 'pipeline', label: 'Pipeline', value: pipelineStr, sub: `${roleCustomers.length} ${roleCustomers.length === 1 ? 'deal' : 'deals'}`, color: 'teal', icon: 'trending-up' },
-                  { key: 'leads', label: 'Leads', value: String(roleCustomers.length), sub: `${inProgressCount} active`, color: 'blue', icon: 'people' },
+                  { key: 'pipeline', label: search ? 'Filtered' : 'Pipeline', value: pipelineStr, sub: `${openCount} ${openCount === 1 ? 'deal' : 'deals'}`, color: 'teal', icon: 'trending-up' },
+                  { key: 'leads', label: 'Leads', value: String(roleCustomers.length), sub: `${openCount} active`, color: 'blue', icon: 'people' },
                   {
                     key: 'due',
                     label: 'Due',

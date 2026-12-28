@@ -1,3 +1,4 @@
+import { localDay } from '../../utils/calendar';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Calendar,
@@ -39,7 +40,7 @@ import './kpi.css';
 export const DailyKpiView = () => {
   const { isToneDown } = useToneDown();
   const toast = useToast();
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDay(new Date());
 
   // Selected Day for deep-dive performance analysis
   const [selectedDay, setSelectedDay] = useState(todayStr);
@@ -176,7 +177,7 @@ export const DailyKpiView = () => {
 
   const totalDayBilled = useMemo(() => {
     return dayCustomers
-      .filter((c) => c.status === 'Order Confirmed')
+      .filter((c) => c.status === 'Order Confirmed' && c.orderToday)
       .reduce((sum, c) => sum + (Number(c.orderValue) || 0), 0);
   }, [dayCustomers]);
 
@@ -187,7 +188,7 @@ export const DailyKpiView = () => {
   }, [dayCustomers]);
 
   const closedCount = useMemo(() => {
-    return dayCustomers.filter((c) => c.status === 'Order Confirmed').length;
+    return dayCustomers.filter((c) => c.status === 'Order Confirmed' && c.orderToday).length;
   }, [dayCustomers]);
 
   const quoteCount = useMemo(() => {
@@ -195,7 +196,7 @@ export const DailyKpiView = () => {
   }, [dayCustomers]);
 
   const filteredDayCustomers = useMemo(() => {
-    if (txFilter === 'confirmed') return dayCustomers.filter((c) => c.status === 'Order Confirmed');
+    if (txFilter === 'confirmed') return dayCustomers.filter((c) => c.status === 'Order Confirmed' && c.orderToday);
     if (txFilter === 'quote') return dayCustomers.filter((c) => c.status === 'Quotation' || c.status === 'Negotiation');
     return dayCustomers;
   }, [dayCustomers, txFilter]);
@@ -233,11 +234,14 @@ export const DailyKpiView = () => {
           salesValue: 0,
         };
       }
-      staffMap[staff].visits += 1;
+      if (c.createdToday) {
+        staffMap[staff].visits += 1;
+        if (c.status === 'Order Confirmed') staffMap[staff].converted = (staffMap[staff].converted || 0) + 1;
+      }
       if (c.status === 'Quotation' || c.status === 'Negotiation' || Number(c.quotationValue) > 0) {
         staffMap[staff].quotes += 1;
       }
-      if (c.status === 'Order Confirmed') {
+      if (c.status === 'Order Confirmed' && c.orderToday) {
         staffMap[staff].ordersCount += 1;
         staffMap[staff].salesValue += (Number(c.orderValue) || 0);
       }
@@ -246,7 +250,7 @@ export const DailyKpiView = () => {
     return Object.values(staffMap)
       .map((s) => ({
         ...s,
-        conversionRate: s.visits > 0 ? Number(((s.ordersCount / s.visits) * 100).toFixed(1)) : 0,
+        conversionRate: s.visits > 0 ? Number((((s.converted || 0) / s.visits) * 100).toFixed(1)) : 0,
       }))
       .sort((a, b) => b.salesValue - a.salesValue || b.ordersCount - a.ordersCount || b.visits - a.visits);
   }, [dayCustomers, staffList]);
@@ -353,18 +357,19 @@ export const DailyKpiView = () => {
   };
 
   const handleSetYesterday = () => {
-    const yest = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const yest = localDay(new Date(Date.now() - 86400000));
     handleDateChange(yest);
   };
 
   const money = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN')}`;
   const visits = dayKpi.walkins?.visits ?? 0;
   const quotes = dayKpi.walkins?.quotes ?? 0;
+  const converted = dayKpi.walkins?.orders || 0;
   const won = dayKpi.ordersCount || 0;
   const avgDealSize = won > 0 ? Math.round((dayKpi.salesValue || 0) / won) : 0;
   const walkinToQuotePct = visits > 0 ? Math.round((quotes / visits) * 100) : 0;
-  const quoteToClosePct = quotes > 0 ? Math.round((won / quotes) * 100) : 0;
-  const funnelMax = Math.max(visits, quotes, won, 1);
+  const quoteToClosePct = quotes > 0 ? Math.round((converted / quotes) * 100) : 0;
+  const funnelMax = Math.max(visits, quotes, converted, 1);
   // Only days that have something to show: activity, plus today and the selected day. No empty or future days.
   const ribbonDays = dailyTrends.filter((t) =>
     t.date <= todayStr && (
@@ -451,8 +456,8 @@ export const DailyKpiView = () => {
               </div>
               <div className="kpi-funnel-step">↓ <b>{quoteToClosePct}%</b> were closed</div>
               <div className="kpi-funnel-row" style={{ '--tone': '#059669' }}>
-                <div className="meta"><span>Orders won</span><b>{won}</b></div>
-                <div className="kpi-bar"><i style={{ width: `${(won / funnelMax) * 100}%` }} /></div>
+                <div className="meta"><span>Visits converted</span><b>{converted}</b></div>
+                <div className="kpi-bar"><i style={{ width: `${(converted / funnelMax) * 100}%` }} /></div>
               </div>
             </div>
           </div>
@@ -551,10 +556,10 @@ export const DailyKpiView = () => {
               ) : (
                 <div className="kpi-tx">
                   {filteredDayCustomers.map((c) => {
-                    const isClosed = c.status === 'Order Confirmed';
+                    const isClosed = c.status === 'Order Confirmed' && c.orderToday;
                     const isQuote = c.status === 'Quotation' || c.status === 'Negotiation';
                     const tone = isClosed ? 'won' : isQuote ? 'quote' : '';
-                    const val = Number(c.orderValue || 0);
+                    const val = isClosed ? Number(c.orderValue || 0) : Number(c.quotedValue || 0);
                     const meta = [c.salesperson || 'Showroom Staff', c.requirement || c.houseStage, c.approxQuantity ? `${c.approxQuantity} sq.ft` : null, c.customerType, c.phone].filter(Boolean).join(' · ');
                     return (
                       <div key={c._id || c.customerId} className={`kpi-tx-row ${tone}`}>
@@ -567,7 +572,7 @@ export const DailyKpiView = () => {
                           </div>
                           <div className="kpi-tx-meta">{meta}</div>
                         </div>
-                        <span className="kpi-tx-amt">{money(val)}</span>
+                        <span className="kpi-tx-amt">{isClosed ? money(val) : val ? 'Quote ' + money(val) : '—'}</span>
                       </div>
                     );
                   })}

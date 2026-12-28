@@ -606,7 +606,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
 
       {isOwner && (
       <BulkActionBar
-        selectedCount={selectedIds.size}
+        selectedCount={fetchError ? 0 : selectedIds.size}
         staffOptions={staffNames}
         busy={bulkBusy}
         onApply={async ({ salesperson, nextFollowUp }) => {
@@ -811,7 +811,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                   ))}
                 </tr>
               ))
-            ) : fetchError && customers.length === 0 ? (
+            ) : fetchError ? (
               <tr>
                 <td colSpan={totalTableColumnsCount} style={{ padding: '30px 20px' }}>
                   <ConnectionErrorState
@@ -1244,7 +1244,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
       </div>
 
       {/* Dynamic Pagination Footer */}
-      <CustomerPagination
+      {!loading && !fetchError && <CustomerPagination
         fromIndex={fromIndex}
         toIndex={toIndex}
         totalCount={totalCount}
@@ -1254,7 +1254,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
         pageNumbers={getPageNumbers()}
         onLimitChange={(limit) => setPagination((prev) => ({ ...prev, limit, page: 1 }))}
         onPageChange={(page) => setPagination((prev) => ({ ...prev, page }))}
-      />
+      />}
 
       {/* Column Customizer Modal */}
       {showColumnModal && (

@@ -1,3 +1,4 @@
+import { localDay } from '../../utils/calendar';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   FileText,
@@ -259,21 +260,21 @@ export const ReportsView = () => {
   const computedDateRange = useMemo(() => {
     const now = new Date();
     if (datePreset === 'today') {
-      const todayStr = now.toISOString().split('T')[0];
+      const todayStr = localDay(now);
       return { start: todayStr, end: todayStr };
     }
     if (datePreset === 'this_week') {
       const first = now.getDate() - now.getDay();
       const firstDay = new Date(now.setDate(first));
-      return { start: firstDay.toISOString().split('T')[0], end: new Date().toISOString().split('T')[0] };
+      return { start: localDay(firstDay), end: localDay() };
     }
     if (datePreset === 'this_month') {
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      return { start: startOfMonth.toISOString().split('T')[0], end: new Date().toISOString().split('T')[0] };
+      return { start: localDay(startOfMonth), end: localDay() };
     }
     if (datePreset === 'last_30_days') {
       const past30 = new Date(now.setDate(now.getDate() - 30));
-      return { start: past30.toISOString().split('T')[0], end: new Date().toISOString().split('T')[0] };
+      return { start: localDay(past30), end: localDay() };
     }
     if (datePreset === 'custom') {
       return { start: startDate, end: endDate };
@@ -457,6 +458,11 @@ export const ReportsView = () => {
       const endMs = new Date(computedDateRange.end).setHours(23, 59, 59, 999);
 
       items = items.filter((item) => {
+        if (activeReportId === 'executive') {
+          const data = extractDataObj(item);
+          const day = data.orderDate || data.entryDate;
+          if (day) return day >= computedDateRange.start && day <= computedDateRange.end;
+        }
         const dateVal = item.createdAt || item.date || item.lastActivityDate || item.entryDate;
         if (!dateVal) return true;
         const t = new Date(dateVal).getTime();
@@ -848,7 +854,7 @@ export const ReportsView = () => {
       columns: reportConfig.columns,
       rows: reportConfig.rows,
       footRow: reportConfig.footRow,
-      fileName: `${activeReport.shortLabel.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`,
+      fileName: `${activeReport.shortLabel.replace(/\s+/g, '_')}_${localDay(new Date())}.pdf`,
       action: actionType,
     });
 
@@ -867,7 +873,7 @@ export const ReportsView = () => {
     exportToCSV(
       reportConfig.columns,
       reportConfig.rows,
-      `${activeReport.shortLabel.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`
+      `${activeReport.shortLabel.replace(/\s+/g, '_')}_${localDay(new Date())}.csv`
     );
     toast.success('CSV spreadsheet exported successfully!');
   };

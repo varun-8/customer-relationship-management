@@ -168,10 +168,19 @@ module.exports = async ({ makeRequest, ownerToken }) => {
   check(c.status === 'pending' && c.amount === 2000 && c.history.some((h) => h.action === 'reopened'), 'confirming again brings it back, waiting for approval');
 
   console.log('\n[Commission] Other ways an order changes...');
-  const second = (await call(ownerToken, '/api/customers', 'POST', lead('Follow-up Route', '9111100003', 'Counter Staff', { referrer: A, entryDate: '2027-03-17', nextFollowUp: '2027-03-18' }))).data.data;
+  const { toDateString } = require('../utils/date');
+  const today = toDateString(new Date());
+  const bookingMonth = today.slice(0, 7);
+  const visitMonth = (Number(today.slice(0, 4)) - 1) + '-03';
+  const second = (await call(ownerToken, '/api/customers', 'POST', lead('Follow-up Route', '9111100003', 'Counter Staff', { referrer: A, entryDate: visitMonth + '-17', nextFollowUp: '2027-03-18' }))).data.data;
   const logPath = `/api/followups/${second._id}/log`;
   // Use a month without manual KPI overrides from the security fixtures.
-  const metrics = async () => (await call(ownerToken, '/api/dashboard/metrics?month=2027-03')).data.data.kpi;
+  const get = async (url) => (await call(ownerToken, url)).data.data;
+  const metrics = async () => (await get('/api/dashboard/metrics?month=' + visitMonth)).kpi;
+  const booking = () => get('/api/dashboard/metrics?month=' + bookingMonth);
+  const daily = async () => (await get('/api/kpi/auto-fill?date=' + today)).autoValues;
+  const bookingBefore = await booking();
+  const dayBefore = await daily();
   const metricsBefore = await metrics();
   for (const body of [
     { statusUpdate: 'Unconfirmed', orderValue: 0 },
@@ -201,8 +210,19 @@ module.exports = async ({ makeRequest, ownerToken }) => {
   c = await commissionOf(second);
   check(viaLog.status === 200 && c && c.amount === 1600, 'confirming an order from the follow-up screen earns commission too', viaLog.data);
   const metricsAfter = await metrics();
-  check(metricsAfter.orders === metricsBefore.orders + 1 && metricsAfter.actualSales === metricsBefore.actualSales + 80000 &&
-    metricsAfter.conversionRate > metricsBefore.conversionRate, 'a valid follow-up adds a single confirmed sale and conversion', { metricsBefore, metricsAfter });
+  check(metricsAfter.orders === metricsBefore.orders && metricsAfter.actualSales === metricsBefore.actualSales &&
+    metricsAfter.conversionRate > metricsBefore.conversionRate, 'visit cohort converts without booking sales on the visit date');
+  const bookingAfter = await booking();
+  const dayAfter = await daily();
+  check(c.orderDate === today && dayAfter.salesValue === dayBefore.salesValue + 80000 &&
+    dayAfter.ordersCount === dayBefore.ordersCount + 1, 'commission and daily booked sales use the same local day');
+  const salesOn = (m) => m.dailyTrend.find((r) => r.date === today).sales;
+  check(salesOn(bookingAfter) === salesOn(bookingBefore) + 80000 && bookingAfter.kpi.actualSales === bookingBefore.kpi.actualSales + 80000 &&
+    bookingAfter.kpi.orders === bookingBefore.kpi.orders + 1, 'one sale in booking month and trend', { bookingBefore: bookingBefore.kpi, bookingAfter: bookingAfter.kpi });
+  const annual = await get('/api/dashboard/yearly?year=' + today.slice(0, 4));
+  check(annual.months.find((m) => m.month === bookingMonth).sales === bookingAfter.kpi.actualSales &&
+    (await get('/api/dashboard/target-progress?month=' + bookingMonth)).actualSales === bookingAfter.kpi.actualSales,
+    'annual and target progress reconcile to booking month');
   const lost = await call(ownerToken, '/api/lost-sales', 'POST', { customerId: second.customerId, customerName: 'Follow-up Route', phone: '9111100003', quoteValue: 80000, salesperson: 'Counter Staff', lostReason: 'Price too high', competitor: 'Local Dealer' });
   c = await commissionOf(second);
   check(lost.status === 201 && c.status === 'cancelled', 'recording the order as lost cancels the commission', { lost: lost.status, c: c && c.status });
@@ -213,6 +233,21 @@ module.exports = async ({ makeRequest, ownerToken }) => {
   const history = (await call(ownerToken, path)).data.data;
   check(reopened.status === 200 && history.status === 'Follow-up' && history.data.status === 'Follow-up' &&
     history.auditLog.some(e => e.from === 'Lost' && e.to === 'Follow-up'), 'lost sale reopens with matching stages and history');
+  const queue = async (tab) => (await call(ownerToken, '/api/followups?tab=' + tab + '&salesperson=Counter%20Staff')).data;
+  for (const [offset, tab] of [[-1, 'overdue'], [0, 'today'], [1, 'upcoming'], [7, 'upcoming'], [8, 'future'], [null, 'unscheduled']]) {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const nextFollowUp = offset === null ? '' : toDateString(date);
+    const update = await call(ownerToken, path, 'PUT', { data: { nextFollowUp, quotationValue: 150000 } });
+    const all = await queue('all');
+    const subset = await queue(tab);
+    const found = subset.data.find((f) => f.customerId === second.customerId);
+    check(update.status === 200 && found?.bucket === tab && subset.data.length === all.counts[tab] &&
+      all.data.length === ['overdue','today','upcoming','future','unscheduled'].reduce((n, key) => n + all.counts[key], 0),
+      'follow-up bucket ' + offset + ' → ' + tab, subset.counts);
+    check(all.counts.hotPipelineValue === all.data.filter((f) => f.leadTemperature === 'Hot')
+      .reduce((n, f) => n + f.quotationValue, 0), 'scoped hot value excludes other temperatures');
+  }
   await Customer.deleteOne({ _id: second._id });
   await LostSale.deleteMany({ customerId: second.customerId });
 

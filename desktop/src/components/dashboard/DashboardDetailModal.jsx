@@ -234,9 +234,9 @@ const FunnelDetail = ({ m }) => {
   const kpi = m.kpi || {};
   const prev = m.previous || {};
   const ins = m.insights?.funnel || {};
-  const w = safeNum(kpi.totalWalkins);
-  const q = safeNum(kpi.quotations);
-  const o = safeNum(kpi.orders);
+  const w = safeNum(kpi.crmVisits ?? kpi.totalWalkins);
+  const q = safeNum(kpi.crmQuotes ?? kpi.quotations);
+  const o = safeNum(kpi.convertedVisits ?? kpi.orders);
   const stages = [
     { label: 'Walk-ins / leads', value: w, color: '#2563EB', note: 'everyone who came in or enquired' },
     { label: 'Quotations shared', value: q, color: '#7C3AED', note: w > 0 ? `${pctOf(q, w)}% of leads` : '' },
@@ -330,7 +330,7 @@ const FunnelDetail = ({ m }) => {
           {sources.length === 0 ? <Empty>No lead-source data yet.</Empty> : <HBars rows={sources} format={(v) => `${v}%`} color="#EA580C" />}
         </Panel>
 
-        <Panel title="Staff conversion" hint="Orders as a share of quotations given" icon={Award} accent="#059669">
+        <Panel title="Staff conversion" hint="Share of this month’s visits that converted" icon={Award} accent="#059669">
           {staff.length === 0 ? <Empty>No quotations by staff yet.</Empty> : <HBars rows={staff} format={(v) => `${v}%`} />}
         </Panel>
 

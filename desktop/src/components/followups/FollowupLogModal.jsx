@@ -1,3 +1,4 @@
+import { localDay } from '../../utils/calendar';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -65,7 +66,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
     return ['Tiles'];
   });
   const [nextFollowUp, setNextFollowUp] = useState(
-    initialFollowUp?.nextFollowUp || tomorrow.toISOString().split('T')[0]
+    initialFollowUp?.nextFollowUp || localDay(tomorrow)
   );
   const [quotationValue, setQuotationValue] = useState(
     initialFollowUp?.quotationValue !== undefined ? String(initialFollowUp.quotationValue) : ''
@@ -130,7 +131,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
       quotationValue: Number(d.quotationValue) || Number(d.orderValue) || 0,
       salesperson: d.salesperson || 'Showroom Staff',
       leadTemperature: d.leadTemperature || 'Hot',
-      nextFollowUp: d.nextFollowUp || tomorrow.toISOString().split('T')[0],
+      nextFollowUp: d.nextFollowUp || localDay(tomorrow),
       approxQuantity: d.approxQuantity || d.sqft,
       tileBudget: d.tileBudget,
       adhesiveRequirement: d.adhesiveRequirement,
@@ -170,7 +171,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
   const handleQuickDays = (days) => {
     const d = new Date();
     d.setDate(d.getDate() + days);
-    setNextFollowUp(d.toISOString().split('T')[0]);
+    setNextFollowUp(localDay(d));
   };
 
   const handleAppendSnippet = (snip) => {
@@ -186,7 +187,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
     if (!noteText || !selectedFollowUp) return;
     setSavingQuickNote(true);
     try {
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = localDay(new Date());
       const newEntry = `[${todayStr}] Remark: ${noteText}`;
       const existingNotes = selectedFollowUp.notes || selectedFollowUp.data?.notes || '';
       const updatedNotes = existingNotes ? `${existingNotes}\n${newEntry}` : newEntry;

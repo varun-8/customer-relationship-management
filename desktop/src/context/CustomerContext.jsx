@@ -69,12 +69,14 @@ export const CustomerProvider = ({ children }) => {
   const lastSigRef = React.useRef('');
 
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastSyncTime, setLastSyncTime] = useState(() => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+  const [lastSyncTime, setLastSyncTime] = useState(null);
 
   // Load Customers
+  const currentRequest = React.useRef(0);
   const fetchCustomers = useCallback(async (isAutoRetry = false, isSilent = false) => {
+    clearTimeout(retryTimeoutRef.current);
+    const request = ++currentRequest.current;
     if (!isSilent) setLoading(true);
-    setFetchError(null);
     try {
       const res = await api.getCustomers({
         page: pagination.page,
@@ -88,21 +90,26 @@ export const CustomerProvider = ({ children }) => {
         sortOrder,
       });
 
-      if (res.success && res.data) {
-        const sig = buildCustomerListSignature(res.data, res.pagination, res.summary);
-        if (!(isSilent && sig === lastSigRef.current)) {
-          lastSigRef.current = sig;
-          setCustomers(res.data);
-          if (res.pagination) {
-            setPagination(res.pagination);
-          }
-          if (res.summary) {
-            setCustomerSummary(res.summary);
-          }
+      if (request !== currentRequest.current) return;
+      if (!res.success || !res.data) throw new Error(res.message || 'Could not load customers');
+      setFetchError(null);
+      const sig = buildCustomerListSignature(res.data, res.pagination, res.summary);
+      if (!(isSilent && sig === lastSigRef.current)) {
+        lastSigRef.current = sig;
+        setCustomers(res.data);
+        if (res.pagination) {
+          setPagination(res.pagination);
         }
-        setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        if (res.summary) {
+          setCustomerSummary(res.summary);
+        }
       }
+      setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {
+      if (request !== currentRequest.current) return;
+      lastSigRef.current = '';
+      setCustomers([]);
+      setCustomerSummary(null);
       console.warn('Error fetching customer list:', err.message);
       setFetchError(err.message);
 
@@ -114,7 +121,7 @@ export const CustomerProvider = ({ children }) => {
         }, 2500);
       }
     } finally {
-      if (!isSilent) setLoading(false);
+      if (request === currentRequest.current) setLoading(false);
     }
   }, [pagination.page, pagination.limit, search, customerType, status, startDate, endDate, sortBy, sortOrder]);
 
@@ -127,7 +134,6 @@ export const CustomerProvider = ({ children }) => {
         fetchSequenceConfig(),
         fetchFollowupCounts(),
       ]);
-      setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } finally {
       setIsRefreshing(false);
     }
@@ -138,6 +144,8 @@ export const CustomerProvider = ({ children }) => {
       // signed out: keep nothing of the previous person's data around
       setCustomers([]);
       setSelectedCustomer(null);
+      setLastSyncTime(null);
+      lastSigRef.current = '';
       setActiveForm(null);
       setSequenceConfig(null);
       setCustomerSummary(null);
@@ -157,7 +165,10 @@ export const CustomerProvider = ({ children }) => {
 
   useEffect(() => {
     if (userId) fetchCustomers();
-    return () => clearTimeout(retryTimeoutRef.current);
+    return () => {
+      currentRequest.current += 1;
+      clearTimeout(retryTimeoutRef.current);
+    };
   }, [userId, fetchCustomers]);
 
   // Instant SSE updates + 45s safety-net poll when visible

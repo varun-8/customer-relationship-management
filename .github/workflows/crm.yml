@@ -31,6 +31,19 @@ jobs:
       - run: node --test backend/src/tests/session.test.js
       - run: npm --prefix desktop test
       - run: node --test mobile/tests/*.mjs
+      - name: Test showroom workflows in Chromium
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/show_test
+        run: |
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+          export ADMIN_PASSWORD="Test$(openssl rand -hex 16)"
+          npm run dev:browser > "$RUNNER_TEMP/showroom.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://localhost:5173/ >/dev/null
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5000/api/health >/dev/null
+          python scripts/showroom-smoke.py
       - run: npm run build:desktop
       - run: npm --prefix mobile run build -- --max-workers 2
       - name: Report advisories and reject new high or critical packages

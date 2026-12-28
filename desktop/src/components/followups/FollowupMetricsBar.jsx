@@ -133,7 +133,7 @@ export const FollowupMetricsBar = ({
         </div>
       </div>
       <div style={{ fontSize: '20px', fontWeight: '900', color: '#0F172A', marginTop: '6px' }}>
-        ₹{(counts.totalPipelineValue || 0).toLocaleString('en-IN')}
+        ₹{(counts.hotPipelineValue || 0).toLocaleString('en-IN')}
       </div>
       <div style={{ fontSize: '12px', color: '#64748B', marginTop: '4px' }}>
         {counts.hot} Hot conversion deals
