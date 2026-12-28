@@ -93,9 +93,12 @@ with sync_playwright() as w:
     search = page.get_by_placeholder('Search by customer name, ID, phone...')
     search.fill('Pagination')
     expect(page.locator('.pagination-container')).to_contain_text('of 12 customer records', timeout=15000)
-    pattern = '**/api/customers?*'
+    # Import can trigger an SSE refresh of page one while the search settles.
+    # Fail only the requested second page, leaving unrelated refreshes intact.
+    pattern = re.compile(r'/api/customers\?(?:[^&]*&)*page=2(?:&|$)')
     page.route(pattern, lambda route: route.abort())
-    page.get_by_role('button', name='Next page').click()
+    with page.expect_event("requestfailed", predicate=lambda request: bool(pattern.search(request.url))):
+        page.get_by_role('button', name='Next page').click()
     expect(page.get_by_text('Unable to Reach CRM Server')).to_be_visible(timeout=15000)
     expect(page.locator('.pagination-container')).to_be_hidden()
     expect(page.locator('[title="Edit Customer"]')).to_have_count(0)
