@@ -465,7 +465,7 @@ Keep `usesCleartextTraffic` (Android) and `NSAllowsLocalNetworking` (iOS) enable
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
 | `GET` | `/api/health` | Server health, version, LAN addresses & DB status | Public |
-| `GET` | `/api/events` | Real-time SSE change stream (accepts `?token=`) | Authenticated |
+| `GET` | `/api/events` | Real-time SSE change stream (one-time `?ticket=` from authenticated POST `/api/events/ticket`) | Authenticated |
 | `POST` | `/api/auth/login` | Login with email/username & password (tracks `lastLoginAt`) | Public |
 | `GET` / `POST` | `/api/customer-form`, `/publish` | Read or publish versioned dynamic form schema | Auth / Owner |
 | `GET` / `POST` / `PUT` | `/api/customers`, `/:id` | List, create & update customers (records `auditLog`) | Authenticated |
