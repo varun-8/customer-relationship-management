@@ -159,8 +159,11 @@ module.exports = async ({ makeRequest, baseUrl, ownerToken }) => {
   const unauthSse = await makeRequest('/api/events');
   check(unauthSse.status === 401, 'unauthenticated /api/events is rejected');
 
+  check((await makeRequest('/api/events/ticket', { method: 'POST' })).status === 401, 'ticket issuance requires authentication');
+  check((await makeRequest('/api/events?token=' + ownerToken)).status === 401, 'session URLs are rejected');
+  const issued = await call(ownerToken, '/api/events/ticket', 'POST');
+  const reqUrl = new URL(`${baseUrl}/api/events?ticket=${issued.data.ticket}`);
   const sseReceived = await new Promise((resolve, reject) => {
-    const reqUrl = new URL(`${baseUrl}/api/events?token=${encodeURIComponent(ownerToken)}`);
     let settled = false;
     let buf = '';
     const timer = setTimeout(() => {
@@ -203,6 +206,7 @@ module.exports = async ({ makeRequest, baseUrl, ownerToken }) => {
       }
     });
   });
+  check((await makeRequest(reqUrl.pathname + reqUrl.search)).status === 401, 'stream credentials cannot be replayed');
   check(sseReceived, 'SSE /api/events connects and broadcasts customer change event');
 
   console.log('\n[New Features] Backup secondary mirror...');

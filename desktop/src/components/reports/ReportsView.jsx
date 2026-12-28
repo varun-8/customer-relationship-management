@@ -101,6 +101,7 @@ const extractPhone = (item) => {
 const extractQuoteValue = (item) => {
   if (!item) return 0;
   const d = extractDataObj(item);
+  if ((d.status || item.status) === 'Order Confirmed') return Number(d.orderValue || item.orderValue || 0);
   return Number(d.orderValue || d.quoteValue || d.quotationValue || item.orderValue || item.quoteValue || item.lostAmount || 0);
 };
 
@@ -1317,7 +1318,7 @@ export const ReportsView = () => {
                       let badgeClass = '';
                       if (isStatusCol && val) {
                         const s = String(val).toLowerCase();
-                        if (s.includes('confirm') || s.includes('won') || s.includes('completed')) badgeClass = 'status-won';
+                        if (['order confirmed', 'confirmed', 'won'].includes(s) || s.includes('completed')) badgeClass = 'status-won';
                         else if (s.includes('lost') || s.includes('overdue') || s.includes('high')) badgeClass = 'status-lost';
                         else if (s.includes('quot') || s.includes('negot') || s.includes('medium')) badgeClass = 'status-quoted';
                         else badgeClass = 'status-new';

@@ -1,5 +1,6 @@
 const CustomerForm = require('../models/CustomerForm');
 const Referrer = require('../models/Referrer');
+const { resolveStage } = require('../utils/status');
 const { cleanData } = require('../utils/input');
 const { toDateString } = require('../utils/date');
 
@@ -23,6 +24,18 @@ const validateCustomerData = async (req, res, next) => {
     }
 
     const errors = {};
+    if (data.orderValue !== undefined && data.orderValue !== '' && data.orderValue !== null &&
+        !require('../utils/input').isAmount(data.orderValue)) {
+      return res.status(400).json({ success: false, message: 'Enter a valid order amount.' });
+    }
+    const top = req.body.status;
+    if (top !== undefined || data.status !== undefined) {
+      const stage = resolveStage(data.status === undefined ? top : data.status, activeForm.fields);
+      if (!stage || (top !== undefined && resolveStage(top, activeForm.fields) !== stage)) {
+        return res.status(400).json({ success: false, message: 'Provide one valid, consistent pipeline stage.' });
+      }
+      data.status = stage;
+    }
     const sanitizedData = {};
 
     // Validate only active fields

@@ -177,7 +177,7 @@ export const DailyKpiView = () => {
   const totalDayBilled = useMemo(() => {
     return dayCustomers
       .filter((c) => c.status === 'Order Confirmed')
-      .reduce((sum, c) => sum + (Number(c.orderValue) || Number(c.quotationValue) || 0), 0);
+      .reduce((sum, c) => sum + (Number(c.orderValue) || 0), 0);
   }, [dayCustomers]);
 
   const totalDayQuotes = useMemo(() => {
@@ -239,7 +239,7 @@ export const DailyKpiView = () => {
       }
       if (c.status === 'Order Confirmed') {
         staffMap[staff].ordersCount += 1;
-        staffMap[staff].salesValue += (Number(c.orderValue) || Number(c.quotationValue) || 0);
+        staffMap[staff].salesValue += (Number(c.orderValue) || 0);
       }
     });
 
@@ -554,7 +554,7 @@ export const DailyKpiView = () => {
                     const isClosed = c.status === 'Order Confirmed';
                     const isQuote = c.status === 'Quotation' || c.status === 'Negotiation';
                     const tone = isClosed ? 'won' : isQuote ? 'quote' : '';
-                    const val = Number(c.orderValue || c.quotationValue || 0);
+                    const val = Number(c.orderValue || 0);
                     const meta = [c.salesperson || 'Showroom Staff', c.requirement || c.houseStage, c.approxQuantity ? `${c.approxQuantity} sq.ft` : null, c.customerType, c.phone].filter(Boolean).join(' · ');
                     return (
                       <div key={c._id || c.customerId} className={`kpi-tx-row ${tone}`}>

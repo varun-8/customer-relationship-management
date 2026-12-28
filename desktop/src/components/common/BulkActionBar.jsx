@@ -91,6 +91,7 @@ export const BulkActionBar = ({
       {onExportSelected && (
         <button
           type="button"
+          disabled={busy}
           onClick={onExportSelected}
           style={{
             display: 'inline-flex',

@@ -186,7 +186,7 @@ const buildBackupPayload = async (backupType, dateStr = toDateString(new Date())
     whatsappSetting,
     aiSettingDocs,
   ] = await Promise.all([
-    Customer.find({}).lean(),
+    Customer.find({}).lean({ rawBackup: true }),
     LostSale.find({}).lean(),
     DailyKPI.find({}).lean(),
     CustomerForm.find({}).lean(),

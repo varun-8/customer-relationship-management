@@ -133,8 +133,8 @@ export function MobileFollowupSheet({
       const isConfirmed =
         f.status === 'Order Confirmed' ||
         st === 'order confirmed' ||
-        st.includes('confirmed') ||
-        st.includes('won');
+        st === 'confirmed' ||
+        st === 'won';
       const isLost = st.includes('lost');
       return !isConfirmed && !isLost && st !== 'archived';
     });

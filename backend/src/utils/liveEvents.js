@@ -78,7 +78,11 @@ const sseHandler = (req, res) => {
   clients.add(res);
   ensureHeartbeat();
 
+  // Periodically reauthenticate even on a LAN connection that never drops.
+  const lifetime = setTimeout(() => res.end(), 5 * 60 * 1000);
+  lifetime.unref();
   const cleanup = () => {
+    clearTimeout(lifetime);
     clients.delete(res);
   };
   req.on('close', cleanup);

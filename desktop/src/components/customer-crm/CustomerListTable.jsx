@@ -27,6 +27,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToneDown } from '../../context/ToneDownContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../services/api';
+import { loadSelection, togglePage } from '../../utils/selectedCustomers';
 import { exportToCSV } from '../../utils/reportPdfGenerator';
 import { ColumnSettingsModal } from './ColumnSettingsModal';
 import { DuplicateMergeModal } from './DuplicateMergeModal';
@@ -621,35 +622,43 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
             setBulkBusy(false);
           }
         }}
-        onExportSelected={() => {
-          const picked = customers.filter((c) => selectedIds.has(c._id)).map((c) => {
-            const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
-            return {
-              customerId: c.customerId || '',
-              customerName: d.customerName || '',
-              phone: d.phone || '',
-              customerType: d.customerType || '',
-              status: d.status || c.status || '',
-              quotationValue: d.quotationValue || 0,
-              nextFollowUp: d.nextFollowUp || '',
-              salesperson: d.salesperson || '',
-            };
-          });
-          exportToCSV(
-            [
-              { header: 'Customer ID', dataKey: 'customerId' },
-              { header: 'Customer Name', dataKey: 'customerName' },
-              { header: 'Phone', dataKey: 'phone' },
-              { header: 'Type', dataKey: 'customerType' },
-              { header: 'Status', dataKey: 'status' },
-              { header: 'Quote Value (INR)', dataKey: 'quotationValue' },
-              { header: 'Next Follow-up', dataKey: 'nextFollowUp' },
-              { header: 'Salesperson', dataKey: 'salesperson' },
-            ],
-            picked,
-            `Selected_Customers_${new Date().toISOString().split('T')[0]}.csv`
-          );
-          toast.success(`Exported ${picked.length} customer(s)`);
+        onExportSelected={async () => {
+          setBulkBusy(true);
+          try {
+            const selected = await loadSelection(selectedIds, id => api.getCustomerById(id));
+            const picked = selected.map((c) => {
+              const d = c.data instanceof Map ? Object.fromEntries(c.data) : (c.data || {});
+              return {
+                customerId: c.customerId || '',
+                customerName: d.customerName || '',
+                phone: d.phone || '',
+                customerType: d.customerType || '',
+                status: d.status || c.status || '',
+                quotationValue: d.quotationValue || 0,
+                nextFollowUp: d.nextFollowUp || '',
+                salesperson: d.salesperson || '',
+              };
+            });
+            exportToCSV(
+              [
+                { header: 'Customer ID', dataKey: 'customerId' },
+                { header: 'Customer Name', dataKey: 'customerName' },
+                { header: 'Phone', dataKey: 'phone' },
+                { header: 'Type', dataKey: 'customerType' },
+                { header: 'Status', dataKey: 'status' },
+                { header: 'Quote Value (INR)', dataKey: 'quotationValue' },
+                { header: 'Next Follow-up', dataKey: 'nextFollowUp' },
+                { header: 'Salesperson', dataKey: 'salesperson' },
+              ],
+              picked,
+              `Selected_Customers_${new Date().toISOString().split('T')[0]}.csv`
+            );
+            toast.success(`Exported ${picked.length} customer(s)`);
+          } catch (error) {
+            toast.error(error.message || 'Export failed. No file was downloaded.');
+          } finally {
+            setBulkBusy(false);
+          }
         }}
         onClear={() => setSelectedIds(new Set())}
       />
@@ -665,8 +674,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                   type="checkbox"
                   checked={customers.length > 0 && customers.every((c) => selectedIds.has(c._id))}
                   onChange={() => {
-                    const allChecked = customers.length > 0 && customers.every((c) => selectedIds.has(c._id));
-                    setSelectedIds(allChecked ? new Set() : new Set(customers.map((c) => c._id)));
+                    setSelectedIds(prev => togglePage(prev, customers));
                   }}
                   aria-label="Select all customers on page"
                 />

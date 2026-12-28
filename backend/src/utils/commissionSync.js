@@ -46,7 +46,9 @@ const syncCustomerCommission = async (customer, data, user) => {
     const entryDate = String(d.entryDate || '').slice(0, 10);
     if (!existing && settings.startDate && entryDate && entryDate < settings.startDate) return null;
 
-    const orderValue = Number(d.orderValue) || Number(d.quotationValue) || 0;
+    // Do not calculate a fixed payout or rewrite historical commissions from an estimate.
+    if (!require('./status').validOrderAmount(d.orderValue)) return existing;
+    const orderValue = Number(d.orderValue);
     const { rule, source } = resolveRule(referrer, settings);
     const worked = () => computeAmount(orderValue, rule, { minOrderValue: settings.minOrderValue });
 

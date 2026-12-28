@@ -118,7 +118,16 @@ export function useLiveEvents(onEvent, { enabled = true, debounceMs = 450 } = {}
         if (stopped || AppState.currentState !== 'active' || !base || !token) return;
 
         const cleanBase = String(base).replace(/\/+$/, '');
-        const url = `${cleanBase}/events?token=${encodeURIComponent(token)}`;
+        const response = await fetch(`${cleanBase}/events/ticket`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          redirect: 'error',
+        });
+        if (response.status === 401 || response.status === 403) return;
+        if (!response.ok) throw new Error('Live updates unavailable');
+        const { ticket } = await response.json();
+        if (stopped || xhr || AppState.currentState !== 'active') return;
+        const url = `${cleanBase}/events?ticket=${encodeURIComponent(ticket)}`;
         const req = new XMLHttpRequest();
         let lastIndex = 0;
         let buffer = '';

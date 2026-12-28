@@ -26,7 +26,7 @@ const PIPELINE_STATUSES = [
   'Requirement Collected',
   'Quotation Provided',
   'Negotiation & Follow-up',
-  'Won - Closed',
+  'Order Confirmed',
   'Lost',
 ];
 
@@ -159,8 +159,7 @@ export function MobileFollowupLogModal({
   });
   const [orderValueAmount, setOrderValueAmount] = useState(() => {
     const ov = safeFollowUp.orderValue !== undefined ? safeFollowUp.orderValue : data.orderValue;
-    const qv = safeFollowUp.quotationValue !== undefined ? safeFollowUp.quotationValue : data.quotationValue;
-    const val = ov !== undefined && ov !== null ? ov : qv;
+    const val = ov;
     return val !== undefined && val !== null ? String(val) : '';
   });
 
@@ -326,7 +325,7 @@ export function MobileFollowupLogModal({
       pipelineStatus === 'Sale Lost' ||
       (pipelineStatus && String(pipelineStatus).toLowerCase().includes('lost'));
 
-    let finalOrderVal = orderValueAmount ? Number(orderValueAmount) : (quotationValue ? Number(quotationValue) : undefined);
+    const finalOrderVal = orderValueAmount ? Number(orderValueAmount) : undefined;
 
     if (isLostTrigger) {
       setSubmitting(true);
@@ -341,7 +340,6 @@ export function MobileFollowupLogModal({
           leadTemperature,
           houseStage,
           quotationValue: quotationValue ? Number(quotationValue) : undefined,
-          orderValue: finalOrderVal,
           statusUpdate: 'Lost',
         });
       } catch (logErr) {
@@ -379,7 +377,7 @@ export function MobileFollowupLogModal({
         houseStage,
         requirement: requirements,
         quotationValue: quotationValue ? Number(quotationValue) : undefined,
-        orderValue: finalOrderVal,
+        orderValue: isOrderConfirmedTrigger ? finalOrderVal : undefined,
         statusUpdate: isOrderConfirmedTrigger ? 'Order Confirmed' : (isLostTrigger ? 'Lost' : (pipelineStatus || undefined)),
       });
 

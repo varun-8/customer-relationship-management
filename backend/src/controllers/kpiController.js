@@ -24,7 +24,7 @@ const extractCustomerData = (customerDoc) => {
     quotedValue: Number(d.quotationValue) || 0, // an actual quotation (a tile budget is not one)
     quotationDate: typeof d.quotationDate === 'string' ? d.quotationDate.slice(0, 10) : '',
     orderDate: typeof d.orderDate === 'string' ? d.orderDate.slice(0, 10) : '',
-    orderValue: Number(d.orderValue) || (d.status === 'Order Confirmed' ? (Number(d.quotationValue) || Number(d.tileBudget) || 0) : 0),
+    orderValue: Number(d.orderValue) || 0,
     requirement: d.requirement || '',
     approxQuantity: d.approxQuantity || '',
     sanitaryRequirement: d.sanitaryRequirement || '',
@@ -98,7 +98,7 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
     const orderedToday = c.orderDate ? c.orderToday : c.createdToday || c.lastFollowUpToday;
     if (c.status === 'Order Confirmed' && orderedToday) {
       orders += 1;
-      salesValue += (c.orderValue || c.quotationValue || 0);
+      salesValue += (c.orderValue || 0);
     }
 
     // 4. Repeat / Old Customers
@@ -496,7 +496,7 @@ exports.getDailyTrends = async (req, res) => {
           .filter((c) => c.status === 'Order Confirmed' && (c.orderDate || c.entryDate) === dayStr && open(c))
           .forEach((cust) => {
             ordersCount += 1;
-            salesValue += (cust.orderValue || cust.quotationValue || 0);
+            salesValue += (cust.orderValue || 0);
           });
       }
 
@@ -634,7 +634,7 @@ exports.getKPISummary = async (req, res) => {
       // orders belong to the day they were confirmed
       const orderDay = c.orderDate || c.entryDate;
       if (c.status === 'Order Confirmed' && orderDay.substring(0, 7) === currentMonth && !isCovered(orderDay, c.salesperson)) {
-        const value = c.orderValue || c.quotationValue || 0;
+        const value = c.orderValue || 0;
         totalOrdersCount += 1;
         totalWalkinOrders += 1;
         totalSalesValue += value;

@@ -129,7 +129,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
       if (res.success) {
         const cleanList = (res.data || []).filter((f) => {
           const st = (f.status || '').toLowerCase();
-          const isConfirmed = f.status === 'Order Confirmed' || st === 'order confirmed' || st.includes('confirmed') || st.includes('won');
+          const isConfirmed = f.status === 'Order Confirmed' || st === 'order confirmed' || st === 'confirmed' || st === 'won';
           const isLost = st.includes('lost');
           return !isConfirmed && !isLost && st !== 'archived';
         });

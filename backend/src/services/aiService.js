@@ -399,8 +399,7 @@ function aggregateShowroomBusinessData({
 
     const lowerStatus = String(cStatus).toLowerCase();
     const isClosed =
-      lowerStatus.includes('confirm') ||
-      lowerStatus.includes('won') ||
+      ['order confirmed', 'confirmed', 'won'].includes(lowerStatus) ||
       lowerStatus.includes('lost') ||
       lowerStatus.includes('drop') ||
       lowerStatus.includes('cancel');

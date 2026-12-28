@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, NativeModules } from 'react-native';
 import * as Network from 'expo-network';
 import * as SecureStore from 'expo-secure-store';
-import { discoverServer, raceHosts, normalizeApiBase, isPrivateIPv4, probe } from './discovery';
+import { discoverServer, raceHosts, normalizeApiBase, isPrivateIPv4, isSafeApiBase, probe } from './discovery';
 
 // Real app version, kept in sync with the repo root by scripts/version.js
 let APP_VERSION = '1.0.0';
@@ -59,14 +59,10 @@ const readToken = async () => {
 };
 
 const writeToken = async (token) => {
-  if (canEncrypt) {
-    try {
-      await SecureStore.setItemAsync(TOKEN_KEY, token);
-      await AsyncStorage.removeItem(TOKEN_KEY);
-      return;
-    } catch (e) {}
-  }
-  await AsyncStorage.setItem(TOKEN_KEY, token);
+  if (!canEncrypt) return AsyncStorage.setItem(TOKEN_KEY, token);
+  // A locked/unavailable keychain must never downgrade to plaintext storage.
+  await SecureStore.setItemAsync(TOKEN_KEY, token);
+  await AsyncStorage.removeItem(TOKEN_KEY);
 };
 
 const deleteToken = async () => {
@@ -186,6 +182,12 @@ const readKnownHosts = async () => {
 
 // Remember where the desktop is, which desktop it is, and its other addresses
 const rememberServer = async (hit) => {
+  if (!isSafeApiBase(hit.host)) throw new Error('Use a LAN address or HTTPS.');
+  const previousId = await AsyncStorage.getItem(SERVER_ID_KEY);
+  if (previousId && previousId !== hit.serverId) {
+    await deleteToken();
+    listCache.clear();
+  }
   const addresses = cleanAddressList(hit.data?.addresses);
   if (addresses.length > 0) await AsyncStorage.setItem(KNOWN_HOSTS_KEY, JSON.stringify(addresses));
   cachedWorkingHost = hit.host;
@@ -422,12 +424,14 @@ export const apiClient = {
       if (custom && custom.trim() !== '') {
         const cleanHost = custom.trim().replace(/\/+$/, '');
         const fullApiUrl = cleanHost.endsWith('/api') ? cleanHost : `${cleanHost}/api`;
+        if (!isSafeApiBase(fullApiUrl)) throw new Error('Unsafe saved address');
         cachedWorkingHost = fullApiUrl;
         return fullApiUrl;
       }
     } catch (e) {}
 
     const dynamicHost = getDynamicDefaultHost();
+    if (!isSafeApiBase(dynamicHost)) throw new Error('Use a LAN address or HTTPS.');
     cachedWorkingHost = dynamicHost;
     return dynamicHost;
   },
@@ -439,7 +443,12 @@ export const apiClient = {
     if (!cleanUrl.endsWith('/api')) {
       cleanUrl += '/api';
     }
+    if (!isSafeApiBase(cleanUrl)) throw new Error('Use a LAN address or HTTPS.');
     const previousHost = await AsyncStorage.getItem(HOST_STORAGE_KEY);
+    if (previousHost && previousHost !== cleanUrl) {
+      await deleteToken();
+      listCache.clear();
+    }
     cachedWorkingHost = cleanUrl;
     await AsyncStorage.setItem(HOST_STORAGE_KEY, cleanUrl);
     await AsyncStorage.setItem('vasantham_is_paired', 'true');
@@ -481,6 +490,7 @@ export const apiClient = {
       timeoutId = setTimeout(() => controller.abort(), 8000);
 
       const res = await fetch(`${base}/auth/login`, {
+        redirect: 'error',
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -498,7 +508,11 @@ export const apiClient = {
       if (res.ok && data.success && data.data?.token) {
         listCache.clear();
         lastCustomerList = { query: null, list: null };
-        await this.setToken(data.data.token);
+        try {
+          await this.setToken(data.data.token);
+        } catch {
+          return { success: false, message: 'Cannot save the sign-in securely. Unlock your phone and try again.' };
+        }
         const { token, ...profile } = data.data; // the key is stored only in the encrypted place
         await this.setSavedUser(profile);
         const role = (data.data.role === 'owner' || data.data.role === 'admin') ? 'owner' : 'employee';
@@ -510,7 +524,9 @@ export const apiClient = {
       if (!hasRetried) {
         const before = await this.getApiBase();
         const found = await this.findDesktopServer();
-        if (found.success && found.host !== before) return this.login(identifier, password, true);
+        if (found.success && found.host !== before) {
+          return { success: false, message: 'Desktop address changed. Verify the connection and sign in again.' };
+        }
       }
       return { success: false, message: 'Cannot reach the desktop CRM. Check that it is open and on the same Wi-Fi.' };
     } finally {

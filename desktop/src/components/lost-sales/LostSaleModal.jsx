@@ -148,6 +148,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
   );
   const [date, setDate] = useState(initialData?.dateString || todayStr);
   const [notes, setNotes] = useState(initialData?.notes || '');
+  const [orderValue, setOrderValue] = useState('');
   const [pipelineStatus, setPipelineStatus] = useState(
     initialData?.pipelineStatus || initialData?.customerStatus || (initialData?.status && initialData.status !== 'lost' && initialData.status !== 'win_back' ? initialData.status : 'Lost') || customer?.status || 'Lost'
   );
@@ -258,6 +259,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
         notes: notes.trim(),
         pipelineStatus,
         status: pipelineStatus,
+        orderValue: pipelineStatus === 'Order Confirmed' ? Number(orderValue) : undefined,
       };
 
       if (initialData?._id) {
@@ -268,7 +270,7 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
 
       // Sync customer document status in database to Lost
       const targetCustId = customer?._id || customer?.customerId || customer?.id || initialData?.customerRef || initialData?.customerId;
-      if (targetCustId) {
+      if (targetCustId && pipelineStatus === 'Lost') {
         try {
           await api.updateCustomer(targetCustId, {
             status: 'Lost',
@@ -530,8 +532,8 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
                 </div>
               </div>
 
-              {/* Pipeline Status Selector */}
-              <div className="form-group" style={{ marginTop: '12px' }}>
+              {/* Moving an existing lost sale is handled by the update endpoint. */}
+              {initialData?._id && <div className="form-group" style={{ marginTop: '12px' }}>
                 <label className="form-label" style={{ fontSize: '12px', fontWeight: '800', color: '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span>Pipeline Status</span>
                   {pipelineStatus !== 'Lost' && (
@@ -562,12 +564,19 @@ export const LostSaleModal = ({ initialData, customer, onClose, onSaved }) => {
                   <option value="Order Confirmed">Order Confirmed (Move to Order Confirmed Section)</option>
                   <option value="Future Requirement">Future Requirement (Move to Future Requirement Section)</option>
                 </select>
+                {pipelineStatus === 'Order Confirmed' && (
+                  <label className="form-label">
+                    Confirmed order amount (₹)
+                    <input className="form-input" type="number" min="0.01" step="0.01" required
+                      value={orderValue} onChange={event => setOrderValue(event.target.value)} />
+                  </label>
+                )}
                 {pipelineStatus !== 'Lost' && (
                   <p style={{ margin: '6px 0 0', fontSize: '11.5px', color: '#047857', fontWeight: '700' }}>
                     ✓ Saving will move this customer record out of Lost Sales section into the <strong>{pipelineStatus}</strong> pipeline stage.
                   </p>
                 )}
-              </div>
+              </div>}
             </div>
 
             {/* SECTION 2: PRODUCTS & SALESPERSON */}

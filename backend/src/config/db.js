@@ -46,31 +46,9 @@ const connectDB = async () => {
     isConnecting = false;
     return conn;
   } catch (error) {
-    console.error(`[Database Connection Warning] Failed to connect to ${mongoUri}: ${error.message}`);
+    // A fallback can silently split records between two databases. Retry only the configured URI.
+    console.error('[Database Connection Warning] Retrying configured database in 5s.', error.name);
 
-    // If custom env URI failed and it wasn't local, attempt fallback to local MongoDB instance
-    if (!isLocal) {
-      console.log(`[Local MongoDB Fallback] Trying local MongoDB instance at ${DEFAULT_LOCAL_URI}...`);
-      try {
-        const fallbackConn = await mongoose.connect(DEFAULT_LOCAL_URI, {
-          ...getPoolOptions(),
-          directConnection: true,
-        });
-        console.log(`[Local MongoDB Fallback] Connected successfully: ${fallbackConn.connection.host} / ${fallbackConn.connection.name}`);
-        if (retryInterval) {
-          clearInterval(retryInterval);
-          retryInterval = null;
-        }
-        isConnecting = false;
-        return fallbackConn;
-      } catch (fallbackError) {
-        console.error(`[Local MongoDB Fallback Failed] ${fallbackError.message}`);
-      }
-    }
-
-    console.warn('[Database Notice] Backend server will remain running while attempting auto-reconnect every 5 seconds.');
-    console.warn('👉 Please ensure MongoDB Community Server service is started on port 27017 (mongodb://127.0.0.1:27017)');
-    
     isConnecting = false;
 
     // Start auto-retry loop every 5s if not already retrying

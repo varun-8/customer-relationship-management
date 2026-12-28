@@ -1,0 +1,37 @@
+name: CRM checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mongo:
+        image: mongo:7.0
+        ports: ['27017:27017']
+    env:
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/ci_test
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      EXPO_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked dependencies and verify the installed trees
+        run: |
+          for project in . backend desktop mobile; do
+            npm --prefix "$project" ci --no-audit --no-fund
+            npm --prefix "$project" ls --depth=0
+          done
+      - run: npm test
+      - run: node --test backend/src/tests/session.test.js
+      - run: npm --prefix desktop test
+      - run: node --test mobile/tests/*.mjs
+      - run: npm run build:desktop
+      - run: npm --prefix mobile run build -- --max-workers 2
+      - name: Report advisories and reject new high or critical packages
+        run: node scripts/check-audits.cjs

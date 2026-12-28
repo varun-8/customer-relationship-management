@@ -7,7 +7,9 @@ import { getEventsStreamUrl } from '../services/api';
  * exhausting Chromium's 6-connection-per-host HTTP/1.1 pool.
  */
 const sharedStream = {
-  url: null,
+  connecting: false,
+  retry: null,
+  generation: 0,
   source: null,
   subscribers: new Set(),
 };
@@ -25,33 +27,45 @@ const dispatchToSubscribers = (evt) => {
   }
 };
 
-const ensureSharedConnection = (url) => {
-  if (sharedStream.source && sharedStream.url === url) return;
-  if (sharedStream.source) {
-    sharedStream.source.removeEventListener('change', dispatchToSubscribers);
-    sharedStream.source.close();
-    sharedStream.source = null;
-    sharedStream.url = null;
-  }
-  if (!url || typeof EventSource === 'undefined') return;
-  try {
-    const src = new EventSource(url);
-    src.addEventListener('change', dispatchToSubscribers);
-    sharedStream.source = src;
-    sharedStream.url = url;
-  } catch (e) {
-    sharedStream.source = null;
-    sharedStream.url = null;
-  }
+const retryConnection = () => {
+  if (!sharedStream.subscribers.size || sharedStream.retry) return;
+  sharedStream.retry = setTimeout(() => {
+    sharedStream.retry = null;
+    ensureSharedConnection();
+  }, 3000);
 };
 
-const releaseIfIdle = () => {
-  if (sharedStream.subscribers.size === 0 && sharedStream.source) {
-    sharedStream.source.removeEventListener('change', dispatchToSubscribers);
-    sharedStream.source.close();
-    sharedStream.source = null;
-    sharedStream.url = null;
+async function ensureSharedConnection() {
+  if (sharedStream.source || sharedStream.connecting || sharedStream.retry) return;
+  const generation = sharedStream.generation;
+  sharedStream.connecting = true;
+  try {
+    const url = await getEventsStreamUrl();
+    if (!url || generation !== sharedStream.generation) return;
+    const src = new EventSource(url);
+    src.addEventListener('change', dispatchToSubscribers);
+    src.onerror = () => {
+      src.close(); // never let EventSource replay a consumed ticket
+      if (sharedStream.source !== src) return;
+      sharedStream.source = null;
+      retryConnection();
+    };
+    sharedStream.source = src;
+  } catch (error) {
+    if (generation === sharedStream.generation && error.status !== 401) retryConnection();
+  } finally {
+    if (generation === sharedStream.generation) sharedStream.connecting = false;
   }
+}
+
+const releaseIfIdle = () => {
+  if (sharedStream.subscribers.size) return;
+  sharedStream.generation += 1;
+  clearTimeout(sharedStream.retry);
+  sharedStream.retry = null;
+  sharedStream.connecting = false;
+  sharedStream.source?.close();
+  sharedStream.source = null;
 };
 
 /**
@@ -68,8 +82,7 @@ export function useLiveEvents(topics, onEvent, { enabled = true, debounceMs = 40
 
   useEffect(() => {
     if (!enabled || typeof EventSource === 'undefined') return undefined;
-    const url = getEventsStreamUrl();
-    if (!url) return undefined;
+
 
     const allowed = topicsKey === '*' ? null : new Set(topicsKey.split(',').map((t) => t.trim()).filter(Boolean));
     let timer = null;
@@ -89,7 +102,7 @@ export function useLiveEvents(topics, onEvent, { enabled = true, debounceMs = 40
     };
 
     sharedStream.subscribers.add(subscriber);
-    ensureSharedConnection(url);
+    ensureSharedConnection();
 
     return () => {
       closed = true;

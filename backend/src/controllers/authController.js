@@ -21,6 +21,12 @@ const sessionFor = (user) => ({
   token: generateToken(user),
 });
 
+const isLocalSetup = (req) => {
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket?.remoteAddress)) return false;
+  const origin = req.headers.origin;
+  return !origin || (origin === 'null' && /Electron\//.test(req.headers['user-agent'] || '')) || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin);
+};
+
 // @desc Auth user & get token (supports email or username)
 // @route POST /api/auth/login
 const loginUser = async (req, res) => {
@@ -36,6 +42,10 @@ const loginUser = async (req, res) => {
     }
 
     const ip = req.socket?.remoteAddress || 'unknown';
+    // The published setup password is only usable on the showroom PC.
+    if (isPublishedPassword(password) && !isLocalSetup(req)) {
+      return res.status(403).json({ success: false, message: 'Set a private password on the showroom PC before pairing.' });
+    }
     const wait = limiter.secondsLocked(ip, identifier);
     if (wait > 0) {
       res.set('Retry-After', String(wait));
@@ -68,7 +78,7 @@ const loginUser = async (req, res) => {
 
     limiter.recordSuccess(ip, identifier);
     user.lastLoginAt = new Date();
-    User.updateOne({ _id: user._id }, { $set: { lastLoginAt: user.lastLoginAt } }).catch(() => {});
+    await User.updateOne({ _id: user._id }, { $max: { lastLoginAt: user.lastLoginAt } });
     return res.json({
       success: true,
       data: { ...sessionFor(user), usesDefaultPassword: isPublishedPassword(password) },

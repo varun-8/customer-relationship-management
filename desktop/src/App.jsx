@@ -34,9 +34,6 @@ const EmployeeManagementView = lazy(() => viewLoaders.employees().then((m) => ({
 const MobilePairingView = lazy(() => viewLoaders['mobile-pairing']().then((m) => ({ default: m.MobilePairingView })));
 const ReferrersView = lazy(() => viewLoaders.referrers().then((m) => ({ default: m.ReferrersView })));
 const ReportsView = lazy(() => viewLoaders.reports().then((m) => ({ default: m.ReportsView })));
-// The "change your password" banner is switched off; set to true to show it again.
-const SHOW_DEFAULT_PASSWORD_WARNING = false;
-
 const AiReportPromptModal = lazy(() => import('./components/reports/AiReportPromptModal').then((m) => ({ default: m.AiReportPromptModal })));
 const AiLostSalesReportModal = lazy(() => import('./components/lost-sales/AiLostSalesReportModal').then((m) => ({ default: m.AiLostSalesReportModal })));
 const CustomerFormModal = lazy(() => import('./components/customer-crm/CustomerFormModal').then((m) => ({ default: m.CustomerFormModal })));
@@ -404,11 +401,11 @@ const MainAppContent = () => {
           onQuickNavigate={(tabId) => canAccess(tabId) && setActiveTab(tabId)}
         />
 
-        {SHOW_DEFAULT_PASSWORD_WARNING && user.usesDefaultPassword && !passwordWarningDismissed && (
+        {user.usesDefaultPassword && !passwordWarningDismissed && (
           <div className="password-warning" role="alert">
             <span>
               <strong>Change your password.</strong> This account uses a password that is built into the app, so others may know it.
-              Your new password will apply to the phone app too.
+              Set a private password here before signing in from a phone.
             </span>
             {canAccess('employees') ? (
               <button type="button" onClick={() => setActiveTab('employees')}>

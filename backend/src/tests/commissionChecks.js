@@ -168,13 +168,51 @@ module.exports = async ({ makeRequest, ownerToken }) => {
   check(c.status === 'pending' && c.amount === 2000 && c.history.some((h) => h.action === 'reopened'), 'confirming again brings it back, waiting for approval');
 
   console.log('\n[Commission] Other ways an order changes...');
-  const second = (await call(ownerToken, '/api/customers', 'POST', lead('Follow-up Route', '9111100003', 'Counter Staff', { referrer: A }))).data.data;
+  const second = (await call(ownerToken, '/api/customers', 'POST', lead('Follow-up Route', '9111100003', 'Counter Staff', { referrer: A, entryDate: '2027-03-17', nextFollowUp: '2027-03-18' }))).data.data;
+  const logPath = `/api/followups/${second._id}/log`;
+  // Use a month without manual KPI overrides from the security fixtures.
+  const metrics = async () => (await call(ownerToken, '/api/dashboard/metrics?month=2027-03')).data.data.kpi;
+  const metricsBefore = await metrics();
+  for (const body of [
+    { statusUpdate: 'Unconfirmed', orderValue: 0 },
+    { statusUpdate: 'Unconfirmed', orderValue: 80000 },
+    { statusUpdate: 'Order Confirmed' },
+    { statusUpdate: 'Won', orderValue: 0 },
+    { statusUpdate: 'Order Confirmed', orderValue: true },
+    { statusUpdate: 'Lost', outcome: 'Order Confirmed', orderValue: 80000 },
+  ]) {
+    check((await call(ownerToken, logPath, 'POST', body)).status === 400, 'invalid confirmation rejected', body);
+  }
+  const path = `/api/customers/${second._id}`;
+  check((await call(ownerToken, path, 'PUT', { status: 'Lost', data: { status: 'Quotation' } })).status === 400, 'conflicting stage fields rejected');
+  check((await call(ownerToken, path, 'PUT', { status: 'Won', data: {} })).status === 400, 'cannot omit confirmed amount on edit');
+  await call(ownerToken, logPath, 'POST', { outcome: 'Order confirmed? Not yet' });
+  const unchanged = await metrics();
+  check(unchanged.actualSales === metricsBefore.actualSales && unchanged.orders === metricsBefore.orders &&
+    unchanged.conversionRate === metricsBefore.conversionRate && !(await commissionOf(second)), 'invalid stages and notes cannot change sales, conversion or commission');
+  await call(ownerToken, path, 'PUT', { status: 'Lost', data: { location: 'New Place' } });
+  const edited = (await call(ownerToken, path)).data.data;
+  check(edited.status === 'Lost' && edited.data.status === 'Lost' && edited.auditLog.some(e => e.field === 'status' && e.to === 'Lost'), 'top-level edit updates both stages and audit history');
+  await call(ownerToken, path, 'PUT', { data: { status: 'Quotation' } });
+  await Customer.collection.updateOne({ customerId: second.customerId }, { $unset: { 'data.status': 1 } });
+  const legacy = (await call(ownerToken, path)).data.data;
+  check(legacy.data.status === 'Quotation' && legacy.status === 'Quotation', 'legacy top-level stage is returned consistently');
   const viaLog = await call(ownerToken, `/api/followups/${second._id}/log`, 'POST', { outcome: 'Order Confirmed', statusUpdate: 'Order Confirmed', orderValue: 80000, discussionNotes: 'Booked' });
   c = await commissionOf(second);
   check(viaLog.status === 200 && c && c.amount === 1600, 'confirming an order from the follow-up screen earns commission too', viaLog.data);
+  const metricsAfter = await metrics();
+  check(metricsAfter.orders === metricsBefore.orders + 1 && metricsAfter.actualSales === metricsBefore.actualSales + 80000 &&
+    metricsAfter.conversionRate > metricsBefore.conversionRate, 'a valid follow-up adds a single confirmed sale and conversion', { metricsBefore, metricsAfter });
   const lost = await call(ownerToken, '/api/lost-sales', 'POST', { customerId: second.customerId, customerName: 'Follow-up Route', phone: '9111100003', quoteValue: 80000, salesperson: 'Counter Staff', lostReason: 'Price too high', competitor: 'Local Dealer' });
   c = await commissionOf(second);
   check(lost.status === 201 && c.status === 'cancelled', 'recording the order as lost cancels the commission', { lost: lost.status, c: c && c.status });
+  const lostRow = await LostSale.findOne({ customerId: second.customerId });
+  const movePath = `/api/lost-sales/${lostRow._id}`;
+  check((await call(ownerToken, movePath, 'PUT', { pipelineStatus: 'Order Confirmed' })).status === 400, 'lost sale requires explicit order amount');
+  const reopened = await call(ownerToken, movePath, 'PUT', { pipelineStatus: 'Follow-up' });
+  const history = (await call(ownerToken, path)).data.data;
+  check(reopened.status === 200 && history.status === 'Follow-up' && history.data.status === 'Follow-up' &&
+    history.auditLog.some(e => e.from === 'Lost' && e.to === 'Follow-up'), 'lost sale reopens with matching stages and history');
   await Customer.deleteOne({ _id: second._id });
   await LostSale.deleteMany({ customerId: second.customerId });
 

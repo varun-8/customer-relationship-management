@@ -48,7 +48,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Request logging in development
 if (process.env.NODE_ENV !== 'production') {
   app.use((req, res, next) => {
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
     next();
   });
 }
@@ -102,15 +102,12 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// Live Server-Sent Events (supports ?token= for native EventSource)
+// Only a single-use ticket can open an event stream, never a session in the URL.
 const { protect } = require('./middlewares/authMiddleware');
 const { sseHandler } = require('./utils/liveEvents');
-app.get('/api/events', (req, res, next) => {
-  if (!req.headers.authorization && req.query?.token) {
-    req.headers.authorization = `Bearer ${String(req.query.token)}`;
-  }
-  next();
-}, protect, sseHandler);
+const { issueTicket, redeemTicket } = require('./utils/streamTickets');
+app.post('/api/events/ticket', protect, issueTicket);
+app.get('/api/events', redeemTicket, protect, sseHandler);
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -132,7 +129,7 @@ app.use('/api/quotations', require('./routes/quotationRoutes'));
 
 // 404 Handler
 app.use((req, res) => {
-  res.status(404).json({ success: false, message: `Route not found: ${req.originalUrl}` });
+  res.status(404).json({ success: false, message: `Route not found: ${req.path}` });
 });
 
 // Global Error Handler

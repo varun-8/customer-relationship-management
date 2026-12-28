@@ -7,7 +7,14 @@ const isPrivateLan = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test
 const isLinkLocal = (ip) => ip.startsWith('169.254.'); // "no DHCP" fallback addresses: useless for phones
 
 /** This PC's IPv4 addresses, the one a phone is most likely to reach first. */
-const listLanInterfaces = (interfaces = os.networkInterfaces()) => {
+const listLanInterfaces = (interfaces) => {
+  if (interfaces === undefined) {
+    try {
+      interfaces = os.networkInterfaces();
+    } catch {
+      return []; // No adapter access: keep localhost health and manual pairing usable.
+    }
+  }
   const found = [];
   for (const [name, list] of Object.entries(interfaces)) {
     for (const iface of list || []) {

@@ -173,6 +173,7 @@ exports.createLostSale = async (req, res) => {
 
           customer.data = currentData;
           customer.markModified('data');
+          customer.$locals.actor = req.user.name;
           await customer.save();
           await syncCustomerCommission(customer, currentData, req.user);
         }
@@ -515,7 +516,12 @@ exports.updateLostSale = async (req, res) => {
       return res.status(403).json({ success: false, message: 'You can only change your own lost-sale records.' });
     }
 
-    const newStatus = statusInput;
+    const { resolveStage, isConfirmedStatus, validOrderAmount } = require('../utils/status');
+    const newStatus = statusInput && resolveStage(statusInput);
+    if (statusInput && !newStatus) return refuse('Choose a valid pipeline stage.');
+    if (isConfirmedStatus(newStatus) && !validOrderAmount(body.orderValue)) {
+      return refuse('Enter a positive confirmed order amount.');
+    }
 
     // Check if pipeline status is changed to something OTHER than Lost
     if (newStatus && !String(newStatus).toLowerCase().includes('lost')) {
@@ -525,7 +531,7 @@ exports.updateLostSale = async (req, res) => {
         $or: [
           ...(lostSale.customerRef ? [{ _id: lostSale.customerRef }] : []),
           ...(lostSale.customerId ? [{ customerId: lostSale.customerId }] : []),
-          ...(lostSale.phone ? [{ 'data.phone': lostSale.phone }, { phone: lostSale.phone }] : []),
+          ...(!lostSale.customerRef && !lostSale.customerId && lostSale.phone ? [{ 'data.phone': lostSale.phone }] : []),
         ],
       };
 
@@ -538,6 +544,7 @@ exports.updateLostSale = async (req, res) => {
         customerDoc.status = newStatus;
         const cData = customerDoc.data instanceof Map ? Object.fromEntries(customerDoc.data) : (customerDoc.data || {});
         cData.status = newStatus;
+        if (isConfirmedStatus(newStatus)) cData.orderValue = Number(body.orderValue);
         if (updates.customerName) cData.customerName = updates.customerName.trim();
         if (updates.phone) cData.phone = updates.phone.trim();
         if (updates.salesperson) cData.salesperson = updates.salesperson.trim();
@@ -545,34 +552,32 @@ exports.updateLostSale = async (req, res) => {
         if (!cData.nextFollowUp) cData.nextFollowUp = todayStr;
         customerDoc.data = cData;
         customerDoc.markModified('data');
+        customerDoc.$locals.actor = req.user.name;
         await customerDoc.save();
         await syncCustomerCommission(customerDoc, cData, req.user);
       } else {
         // Create customer record if missing so it reflects in the target section
-        try {
-          await createWithUniqueId((customerId) => Customer.create({
-            customerId,
+        await createWithUniqueId((customerId) => Customer.create({
+          customerId,
+          status: newStatus,
+          notes: updates.notes || lostSale.notes || '',
+          data: {
+            customerName: updates.customerName || lostSale.customerName,
+            phone: updates.phone || lostSale.phone || '',
+            customerType: updates.customerType || lostSale.customerType || 'Building Owner',
+            requirement: updates.products || lostSale.products || ['Tiles'],
+            quotationValue: updates.quoteValue !== undefined ? Number(updates.quoteValue) : (lostSale.quoteValue || 0),
+            salesperson: updates.salesperson || lostSale.salesperson || 'Showroom Staff',
             status: newStatus,
-            notes: updates.notes || lostSale.notes || '',
-            data: {
-              customerName: updates.customerName || lostSale.customerName,
-              phone: updates.phone || lostSale.phone || '',
-              customerType: updates.customerType || lostSale.customerType || 'Building Owner',
-              requirement: updates.products || lostSale.products || ['Tiles'],
-              quotationValue: updates.quoteValue !== undefined ? Number(updates.quoteValue) : (lostSale.quoteValue || 0),
-              salesperson: updates.salesperson || lostSale.salesperson || 'Showroom Staff',
-              status: newStatus,
-              nextFollowUp: todayStr,
-            },
-            createdBy: {
-              userId: req.user?._id,
-              name: req.user?.name || updates.salesperson || 'Showroom Staff',
-              role: req.user?.role || 'employee',
-            },
-          }));
-        } catch (e) {
-          console.warn('Auto-creating customer record on lost sale move failed:', e.message);
-        }
+            ...(isConfirmedStatus(newStatus) ? { orderValue: Number(body.orderValue) } : {}),
+            nextFollowUp: todayStr,
+          },
+          createdBy: {
+            userId: req.user?._id,
+            name: req.user?.name || updates.salesperson || 'Showroom Staff',
+            role: req.user?.role || 'employee',
+          },
+        }));
       }
 
       // Delete LostSale record so it moves out of Lost Sales section to the target pipeline section

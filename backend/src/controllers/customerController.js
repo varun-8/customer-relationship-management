@@ -7,7 +7,7 @@ const { containsRegex } = require('../utils/text');
 const { staffNameRegex, isSameStaff } = require('../utils/staff');
 const { toDateString } = require('../utils/date');
 const { cleanData } = require('../utils/input');
-const { LOST_STATUS_VALUES, isLostStatus, isConfirmedStatus, normalizeStatus } = require('../utils/status');
+const { CONFIRMED_STATUS_VALUES, canonicalStage, validOrderAmount, LOST_STATUS_VALUES, isLostStatus, isConfirmedStatus, normalizeStatus } = require('../utils/status');
 const { isSafeDataKey } = require('../utils/backupNormalizer');
 const { sendServerError } = require('../utils/httpError');
 
@@ -66,11 +66,12 @@ const getCustomers = async (req, res) => {
 
     // Status filter if provided (treat legacy 'Lost Sale' / 'Sale Lost' uniformly with 'Lost')
     if (status && status !== 'all' && status !== 'undefined') {
-      if (isLostStatus(status)) {
-        query['data.status'] = { $in: LOST_STATUS_VALUES };
-      } else {
-        query['data.status'] = status;
-      }
+      const match = isLostStatus(status) ? { $in: LOST_STATUS_VALUES }
+        : isConfirmedStatus(status) ? { $in: CONFIRMED_STATUS_VALUES } : status;
+      query.$and = [{ $or: [
+        { 'data.status': match },
+        { 'data.status': { $in: [null, ''] }, status: match },
+      ] }];
     }
 
     // Dynamic search across Customer ID, and dynamic data fields
@@ -102,7 +103,7 @@ const getCustomers = async (req, res) => {
       };
 
       if (query.$or) {
-        query.$and = [{ $or: query.$or }, employeeFilter];
+        query.$and = [...(query.$and || []), { $or: query.$or }, employeeFilter];
         delete query.$or;
       } else {
         query.$or = employeeFilter.$or;
@@ -135,7 +136,7 @@ const getCustomers = async (req, res) => {
           buildingOwnersCount: { $sum: { $cond: [{ $eq: ['$customerType', 'Building Owner'] }, 1, 0] } },
           totalQuotationsValue: { $sum: { $cond: [{ $gt: ['$value', 0] }, '$value', 0] } },
           activeFollowupsCount: { $sum: { $cond: [{ $in: ['$stage', ['Follow-up', 'In Progress']] }, 1, 0] } },
-          confirmedOrdersCount: { $sum: { $cond: [{ $eq: ['$stage', 'Order Confirmed'] }, 1, 0] } },
+          confirmedOrdersCount: { $sum: { $cond: [{ $in: ['$stage', CONFIRMED_STATUS_VALUES] }, 1, 0] } },
         },
       },
     ];
@@ -211,7 +212,7 @@ const getCustomerById = async (req, res) => {
 const syncCustomerLostSaleStatus = async (customer, mergedData, user) => {
   try {
     const statusVal = customer.status || mergedData.status || '';
-    const isLost = String(statusVal).toLowerCase().includes('lost');
+    const isLost = isLostStatus(statusVal);
     const query = {
       $or: [
         { customerRef: customer._id },
@@ -278,8 +279,9 @@ const createCustomer = async (req, res) => {
 
     const rawCreateStatus = customerData.status || req.body.status || 'New Lead';
     const normalizedCreateStatus = normalizeStatus(rawCreateStatus);
-    if (isLostStatus(customerData.status)) {
-      customerData.status = 'Lost';
+    customerData.status = normalizedCreateStatus;
+    if (isConfirmedStatus(normalizedCreateStatus) && !validOrderAmount(customerData.orderValue)) {
+      return res.status(400).json({ success: false, message: 'Enter a positive confirmed order amount.' });
     }
 
     const customer = await createWithUniqueId((customerId) =>
@@ -343,14 +345,18 @@ const updateCustomer = async (req, res) => {
     }
 
     // Merge existing data with new updated fields
+    existingData.status = canonicalStage(existingData.status, customer.status);
     const mergedData = { ...existingData, ...customerData };
-    if (isLostStatus(mergedData.status)) {
-      mergedData.status = 'Lost';
+    if (isConfirmedStatus(mergedData.status) &&
+        (!isConfirmedStatus(existingData.status) || customerData.orderValue !== undefined) &&
+        !validOrderAmount(customerData.orderValue)) {
+      return res.status(400).json({ success: false, message: 'Enter a positive confirmed order amount.' });
     }
 
     // Record field-level audit trail for key commercial/ownership changes
-    const AUDIT_FIELDS = ['status', 'quotationValue', 'orderValue', 'salesperson', 'referrer', 'nextFollowUp'];
+    const AUDIT_FIELDS = ['quotationValue', 'orderValue', 'salesperson', 'referrer', 'nextFollowUp'];
     const actorName = req.user?.name || 'Staff';
+    customer.$locals.actor = actorName;
     const nowAt = new Date();
     const newEntries = [];
     for (const f of AUDIT_FIELDS) {
@@ -371,11 +377,7 @@ const updateCustomer = async (req, res) => {
     customer.markModified('data');
 
     if (req.body.notes !== undefined) customer.notes = req.body.notes;
-    if (req.body.status) {
-      customer.status = normalizeStatus(req.body.status);
-    } else if (mergedData.status) {
-      customer.status = mergedData.status;
-    }
+    if (customer.status !== 'archived') customer.status = mergedData.status;
 
     customer.updatedBy = {
       userId: req.user?._id,
@@ -480,7 +482,7 @@ const lookupCustomerByPhone = async (req, res) => {
         salesperson: d.salesperson || '',
         leadSource: d.leadSource || 'Walk-in',
         tileBudget: d.tileBudget || '',
-        lastOrderValue: d.orderValue || d.quotationValue || 0,
+        lastOrderValue: d.orderValue || 0,
         pastOrdersCount: pastOrders.length,
         status: d.status,
       },
@@ -566,7 +568,8 @@ const bulkImportCustomers = async (req, res) => {
         customerId = `${seqDoc.prefix || 'CUS-'}${padded}`;
       }
 
-      const rawStatus = item.status || customerData.status;
+      const rawStatus = customerData.status || item.status;
+      if (rawStatus && rawStatus !== 'archived') customerData.status = normalizeStatus(rawStatus);
       docsToInsert.push({
         customerId,
         formVersion: item.formVersion || 1,

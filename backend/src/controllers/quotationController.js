@@ -360,6 +360,7 @@ exports.confirmOrderFromQuotation = async (req, res) => {
     if (q.status !== 'accepted') return fail(res, 'Mark the quotation as accepted or e-sign it before converting to an order.', 409);
     if (q.orderConfirmation?.confirmedAt) return fail(res, 'This quotation is already converted to an order.', 409);
 
+    if (!Number.isFinite(q.total) || q.total <= 0) return fail(res, 'A positive order amount is required.');
     const advancePaid = Math.max(0, Number(req.body?.advancePaid) || 0);
     if (!Number.isFinite(advancePaid) || advancePaid > q.total) {
       return fail(res, 'Advance paid must be between 0 and the quotation total.');
@@ -395,6 +396,7 @@ exports.confirmOrderFromQuotation = async (req, res) => {
           d.balanceDue = balanceDue;
           c.data = d;
           c.markModified('data');
+          c.$locals.actor = req.user.name;
           await c.save();
           await syncCustomerCommission(c, d, req.user);
           customerUpdated = true;

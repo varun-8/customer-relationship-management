@@ -14,6 +14,23 @@ export const normalizeApiBase = (url) => {
 
 export const isPrivateIPv4 = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d/.test(String(ip || ''));
 
+// QR codes and manual hosts must never send credentials over public cleartext HTTP.
+export function isSafeApiBase(base) {
+  try {
+    const url = new URL(base);
+    if (url.username || url.password || url.search || url.hash) return false;
+    if (url.protocol === 'https:') return true;
+    const host = url.hostname;
+    return url.protocol === 'http:' && (
+      ['localhost', '127.0.0.1', '[::1]'].includes(host) ||
+      (/^\d+\.\d+\.\d+\.\d+$/.test(host) && isPrivateIPv4(host)) ||
+      /^[a-z0-9-]+(?:\.local)?$/i.test(host)
+    );
+  } catch {
+    return false;
+  }
+}
+
 const lanAddressOf = (url) => {
   const match = /^https?:\/\/(\d+\.\d+\.\d+)\.(\d+)(?::|\/|$)/.exec(String(url || ''));
   if (!match) return null;
@@ -24,6 +41,7 @@ const lanAddressOf = (url) => {
 
 /** Returns { host, serverId, data } only when the address really is our CRM server. */
 export async function probe(base, { timeoutMs = 1500, fetchImpl } = {}) {
+  if (!isSafeApiBase(base)) return null;
   const doFetch = fetchImpl || fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

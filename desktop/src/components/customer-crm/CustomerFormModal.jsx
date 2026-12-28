@@ -394,10 +394,11 @@ export const CustomerFormModal = ({ customer, onClose, onSuccess }) => {
     try {
       const payloadData = { ...formData };
       const stLower = (payloadData.status || '').toLowerCase();
-      if (stLower === 'order confirmed' || stLower.includes('confirmed')) {
+      if (['order confirmed', 'confirmed', 'won'].includes(stLower)) {
         payloadData.status = 'Order Confirmed';
         if (!payloadData.orderValue || Number(payloadData.orderValue) <= 0) {
-          payloadData.orderValue = Number(payloadData.quotationValue) || Number(payloadData.tileBudget) || 0;
+          setGeneralError('Enter a positive confirmed order amount.');
+          return;
         }
       } else if (stLower.includes('lost')) {
         payloadData.status = 'Lost';

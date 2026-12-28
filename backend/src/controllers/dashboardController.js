@@ -63,7 +63,7 @@ const extractCustomerData = (customerDoc) => {
     entryDate: d.entryDate || (c.createdAt ? toDateString(c.createdAt) : toDateString(new Date())),
     quotationValue: Number(d.quotationValue) || Number(d.orderValue) || Number(d.tileBudget) || 0,
     quotedValue: Number(d.quotationValue) || 0,
-    orderValue: Number(d.orderValue) || (d.status === 'Order Confirmed' ? (Number(d.quotationValue) || Number(d.tileBudget) || 0) : 0),
+    orderValue: Number(d.orderValue) || 0,
     requirement: d.requirement || '',
     approxQuantity: d.approxQuantity || '',
     nextFollowUp: d.nextFollowUp || '',
@@ -196,7 +196,7 @@ exports.getDashboardMetrics = async (req, res) => {
           bucket.walkins += 1;
           if (c.status === 'Order Confirmed') {
             bucket.orders += 1;
-            bucket.sales += c.orderValue || c.quotationValue || 0;
+            bucket.sales += c.orderValue || 0;
           }
         }
         const src = c.leadSource || 'Unknown';
@@ -204,7 +204,7 @@ exports.getDashboardMetrics = async (req, res) => {
         sourceMap[src].leads += 1;
         if (c.status === 'Order Confirmed') {
           sourceMap[src].orders += 1;
-          sourceMap[src].revenue += c.orderValue || c.quotationValue || 0;
+          sourceMap[src].revenue += c.orderValue || 0;
         }
         const typ = c.customerType || 'Other';
         if (!typeMap[typ]) typeMap[typ] = { type: typ, leads: 0, quotes: 0, orders: 0, revenue: 0 };
@@ -212,7 +212,7 @@ exports.getDashboardMetrics = async (req, res) => {
         if (IS_QUOTE(c)) typeMap[typ].quotes += 1;
         if (c.status === 'Order Confirmed') {
           typeMap[typ].orders += 1;
-          typeMap[typ].revenue += c.orderValue || c.quotationValue || 0;
+          typeMap[typ].revenue += c.orderValue || 0;
         }
         cohortStatus[c.status] = (cohortStatus[c.status] || 0) + 1;
         monthWalkinsCount += 1;
@@ -221,7 +221,7 @@ exports.getDashboardMetrics = async (req, res) => {
         }
         if (c.status === 'Order Confirmed') {
           monthOrdersCount += 1;
-          const val = c.orderValue || c.quotationValue || 0;
+          const val = c.orderValue || 0;
           monthActualSales += val;
 
           recentDealWins.push({
@@ -240,7 +240,7 @@ exports.getDashboardMetrics = async (req, res) => {
         const person = staffFor(c.salesperson);
         if (person) {
           if (c.status === 'Order Confirmed') {
-            person.crmSales += (c.orderValue || c.quotationValue || 0);
+            person.crmSales += (c.orderValue || 0);
             person.crmOrders += 1;
           }
           if (IS_QUOTE(c)) {
@@ -255,10 +255,10 @@ exports.getDashboardMetrics = async (req, res) => {
         if (IS_QUOTE(c)) prev.quotes += 1;
         if (c.status === 'Order Confirmed') {
           prev.orders += 1;
-          prev.sales += c.orderValue || c.quotationValue || 0;
+          prev.sales += c.orderValue || 0;
           if (isDay(c.entryDate)) {
             const dd = c.entryDate.substring(8, 10);
-            prevDaySales[dd] = (prevDaySales[dd] || 0) + (c.orderValue || c.quotationValue || 0);
+            prevDaySales[dd] = (prevDaySales[dd] || 0) + (c.orderValue || 0);
           }
         }
       }
@@ -694,7 +694,7 @@ const buildYearMonths = (year, customers, kpis, lostSales) => {
     if (IS_QUOTE(c)) m.crm.quotes += 1;
     if (c.status === 'Order Confirmed') {
       m.crm.orders += 1;
-      m.crm.sales += c.orderValue || c.quotationValue || 0;
+      m.crm.sales += c.orderValue || 0;
     }
   });
   kpis.forEach((k) => {
@@ -810,13 +810,13 @@ exports.getYearlyDashboard = async (req, res) => {
       yearLeads,
       (c) => c.customerType || 'Other',
       (k) => ({ type: k, leads: 0, orders: 0, revenue: 0 }),
-      (row, c) => { row.leads += 1; if (won(c)) { row.orders += 1; row.revenue += c.orderValue || c.quotationValue || 0; } }
+      (row, c) => { row.leads += 1; if (won(c)) { row.orders += 1; row.revenue += c.orderValue || 0; } }
     ).sort((a, b) => b.revenue - a.revenue || b.leads - a.leads);
     const bySource = group(
       yearLeads,
       (c) => c.leadSource || 'Unknown',
       (k) => ({ source: k, leads: 0, orders: 0, revenue: 0 }),
-      (row, c) => { row.leads += 1; if (won(c)) { row.orders += 1; row.revenue += c.orderValue || c.quotationValue || 0; } }
+      (row, c) => { row.leads += 1; if (won(c)) { row.orders += 1; row.revenue += c.orderValue || 0; } }
     ).sort((a, b) => b.revenue - a.revenue || b.leads - a.leads);
 
     // Staff: CRM-attributed sales vs staff-entered KPI sales, whichever is higher
@@ -827,7 +827,7 @@ exports.getYearlyDashboard = async (req, res) => {
     };
     yearLeads.filter(won).forEach((c) => {
       const r = staffRow(cleanStaffName(c.salesperson));
-      r.crmSales += c.orderValue || c.quotationValue || 0;
+      r.crmSales += c.orderValue || 0;
       r.crmOrders += 1;
     });
     kpis.forEach((k) => {
@@ -951,7 +951,7 @@ exports.getTargetProgress = async (req, res) => {
 
     const [targetDoc, monthCustomers, monthKpis] = await Promise.all([
       SalesTarget.findOne({ month: targetMonth }).select('showroomTarget').lean(),
-      Customer.find({ status: { $ne: 'archived' } }).select('data createdAt').lean(),
+      Customer.find({ status: { $ne: 'archived' } }).select('data status createdAt').lean(),
       DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).select('salesValue').lean(),
     ]);
 
@@ -959,7 +959,7 @@ exports.getTargetProgress = async (req, res) => {
     for (const doc of monthCustomers) {
       const c = extractCustomerData(doc);
       if (c.entryDate.substring(0, 7) === targetMonth && c.status === 'Order Confirmed') {
-        monthCrmSales += c.orderValue || c.quotationValue || 0;
+        monthCrmSales += c.orderValue || 0;
       }
     }
     const kpiSales = monthKpis.reduce((sum, k) => sum + (Number(k.salesValue) || 0), 0);

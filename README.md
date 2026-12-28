@@ -6,9 +6,9 @@
 
 **Schema-Driven Multi-Platform Showroom CRM, Quotations & Commission Ecosystem**
 
-![Version](https://img.shields.io/badge/Version-1.0.79-2563EB?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-1.0.89-2563EB?style=for-the-badge)
 ![Desktop](https://img.shields.io/badge/Desktop-Electron%20%2B%20React%2018%20%2B%20Vite-06B6D4?style=for-the-badge)
-![Mobile](https://img.shields.io/badge/Mobile-React%20Native%20%2B%20Expo%2057-10B981?style=for-the-badge)
+![Mobile](https://img.shields.io/badge/Mobile-React%20Native%20%2B%20Expo%2058-10B981?style=for-the-badge)
 ![Backend](https://img.shields.io/badge/Backend-Node.js%20%2B%20Express%204-8B5CF6?style=for-the-badge)
 ![Database](https://img.shields.io/badge/Database-MongoDB%206.0%20Bundled-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
 ![License](https://img.shields.io/badge/License-Proprietary-F59E0B?style=for-the-badge)
@@ -326,11 +326,23 @@ An empty database starts with one owner account:
 | `vasantham` | `ADMIN_PASSWORD` from `backend/.env` (or `vasantham@2026` if unset) |
 
 > [!IMPORTANT]
-> Change the default password immediately after first sign-in (**Showroom Staff → Edit** or **Reset PW**). Every account shares one password across desktop and mobile; resetting or changing it immediately signs out older sessions (`passwordVersion` bump).
+> The published setup password works only on the showroom PC. Set a private password before signing in from a phone (**Showroom Staff → Edit** or **Reset PW**). Every account shares one password across desktop and mobile; resetting or changing it immediately signs out older sessions (`passwordVersion` bump).
 
 - After **5 wrong passwords**, sign-in pauses for **5 minutes**.
 - **Forgot password?** Run `node scripts/reset-password.js` to list accounts, then `node scripts/reset-password.js <login-email> <new-password>`.
-- LAN traffic runs over **plain HTTP** — always operate on a private, password-protected showroom Wi-Fi.
+- LAN traffic runs over **plain HTTP**. Use a private, password-protected showroom network, restrict port 5000 to trusted devices in the PC firewall, and never forward it to the internet. For untrusted networks, use a trusted HTTPS endpoint or private VPN. Public HTTP addresses are rejected by the mobile client.
+- Upgrade the backend and both clients together. Live updates require an authenticated `POST /api/events/ticket`. Use the one-time ticket within 15 seconds at `GET /api/events?ticket=…`. The stream renews after five minutes. Older clients must update for live notifications.
+- If MongoDB is unavailable the server retries the configured database and reports it offline. It no longer switches to another database. Check the configured URI and existing data directory before starting service.
+
+### Pipeline and report compatibility
+
+Confirm orders with an explicit stage and a positive order amount. Free-text notes, estimates and tile budgets do not establish a sale. Historical orders without a recorded value still appear as orders, but their estimates no longer count as sales. Review these records against actual invoices before correcting them. Saved KPI totals can still override lower CRM totals.
+
+The form field `data.status` takes priority on legacy records. The top-level stage is the fallback, except for lifecycle flags such as `archived`. Customer edits accept either field and reject conflicting values. Reads do not migrate the database. Full backups preserve original fields.
+
+### Review checks
+
+Run `npm ci` in the root, backend, desktop and mobile directories using Node 24. Run `node scripts/check-audits.cjs`, `npm test` with a dedicated local `TEST_MONGODB_URI` ending in `_test` (the suite drops it), `npm --prefix desktop test`, `node --test mobile/tests/*.mjs`, `npm run build:desktop` and `npm --prefix mobile run build -- --max-workers 1`. CI reports all audit findings and blocks newly affected high or critical packages. Review the known exceptions separately, particularly MongoDB/Mongoose, Electron tooling, Vite and tar. Recheck the Windows installer and mobile devices before releasing upgrades.
 
 <details>
 <summary><strong>Role & Permission Matrix</strong></summary>

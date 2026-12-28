@@ -71,7 +71,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
     initialFollowUp?.quotationValue !== undefined ? String(initialFollowUp.quotationValue) : ''
   );
   const [orderValueAmount, setOrderValueAmount] = useState(
-    initialFollowUp?.orderValue !== undefined ? String(initialFollowUp.orderValue) : (initialFollowUp?.quotationValue !== undefined ? String(initialFollowUp.quotationValue) : '')
+    initialFollowUp?.orderValue !== undefined ? String(initialFollowUp.orderValue) : ''
   );
   const [discussionNotes, setDiscussionNotes] = useState('');
   const [pipelineStatus, setPipelineStatus] = useState(
@@ -235,7 +235,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
       pipelineStatus === 'Sale Lost' ||
       (pipelineStatus && String(pipelineStatus).toLowerCase().includes('lost'));
 
-    let finalOrderVal = orderValueAmount ? Number(orderValueAmount) : (quotationValue ? Number(quotationValue) : undefined);
+    const finalOrderVal = orderValueAmount ? Number(orderValueAmount) : undefined;
 
     if (isLostTrigger) {
       setSaving(true);
@@ -250,7 +250,6 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
           leadTemperature,
           houseStage,
           quotationValue: quotationValue ? Number(quotationValue) : undefined,
-          orderValue: finalOrderVal,
           statusUpdate: 'Lost',
         });
       } catch (logErr) {
@@ -288,7 +287,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
         leadTemperature,
         houseStage,
         quotationValue: quotationValue ? Number(quotationValue) : undefined,
-        orderValue: finalOrderVal,
+        orderValue: isOrderConfirmedTrigger ? finalOrderVal : undefined,
         statusUpdate: isOrderConfirmedTrigger ? 'Order Confirmed' : (isLostTrigger ? 'Lost' : (pipelineStatus || undefined)),
       });
 
@@ -744,7 +743,7 @@ export const FollowupLogModal = ({ followUp: initialFollowUp, onClose, onSaved, 
                           <option value="Requirement Collected">📋 Requirement Collected</option>
                           <option value="Quotation Provided">📄 Quotation Provided</option>
                           <option value="Negotiation & Follow-up">🤝 Negotiation & Follow-up</option>
-                          <option value="Won - Closed">🎉 Won - Closed</option>
+                          <option value="Order Confirmed">🎉 Order Confirmed</option>
                           <option value="Lost">❌ Lost Sale</option>
                         </select>
                         <ChevronDown size={16} color="#64748B" style={{ position: 'absolute', right: '12px', top: '12px', pointerEvents: 'none' }} />

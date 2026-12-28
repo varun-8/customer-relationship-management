@@ -94,7 +94,7 @@ const groupMoney = async (match = {}) => {
         $group: {
           _id: '$data.referrer',
           leads: { $sum: 1 },
-          orders: { $sum: { $cond: [{ $eq: ['$data.status', 'Order Confirmed'] }, 1, 0] } },
+          orders: { $sum: { $cond: [{ $in: [{ $ifNull: ['$data.status', '$status'] }, require('../utils/status').CONFIRMED_STATUS_VALUES] }, 1, 0] } },
         },
       },
     ]),

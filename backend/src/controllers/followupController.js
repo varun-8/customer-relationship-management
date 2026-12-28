@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const { toDateString } = require('../utils/date');
 const { isSameStaff } = require('../utils/staff');
 const { syncCustomerLostSaleStatus } = require('./customerController');
-const { isLostStatus: isLostStatusValue, isConfirmedStatus: isConfirmedStatusValue, normalizeStatus } = require('../utils/status');
+const { canonicalStage, validOrderAmount, resolveStage, isLostStatus: isLostStatusValue, isConfirmedStatus: isConfirmedStatusValue } = require('../utils/status');
 const { syncCustomerCommission, cancelCustomerCommission } = require('../utils/commissionSync');
 const { sendServerError } = require('../utils/httpError');
 
@@ -83,12 +83,8 @@ exports.getFollowupsList = async (req, res) => {
 
       // Skip closed/won or lost/cancelled deals from active follow-up queue
       const statusLower = (c.status || '').toLowerCase();
-      const isConfirmedOrWon =
-        c.status === 'Order Confirmed' ||
-        statusLower === 'order confirmed' ||
-        statusLower.includes('confirmed') ||
-        statusLower.includes('won');
-      const isLost = statusLower.includes('lost');
+      const isConfirmedOrWon = isConfirmedStatusValue(c.status);
+      const isLost = isLostStatusValue(c.status);
 
       if (isConfirmedOrWon || isLost || statusLower === 'archived') return;
 
@@ -261,8 +257,33 @@ exports.logFollowupActivity = async (req, res) => {
     }
 
     const todayStr = toDateString(new Date());
-    const wasLost = /lost/i.test(String(currentData.status || customer.status || ''));
-
+    const previous = canonicalStage(currentData.status, customer.status);
+    const wasLost = isLostStatusValue(previous);
+    const action = {
+      'Order Confirmed / Ready for Billing': 'Order Confirmed',
+      'Order Confirmed': 'Order Confirmed',
+      'Deal Lost / Postponed': 'Lost',
+      Lost: 'Lost',
+    };
+    const outcomeStage = Object.hasOwn(action, outcome) ? action[outcome] : null;
+    let requested = resolveStage(statusUpdate);
+    if (statusUpdate !== undefined && !requested) {
+      const form = await require('../models/CustomerForm').findOne({ status: 'published' }).sort({ version: -1 }).lean();
+      requested = resolveStage(statusUpdate, form?.fields);
+      if (!requested) return res.status(400).json({ success: false, message: 'Unknown pipeline stage.' });
+    }
+    if (requested && outcomeStage && requested !== outcomeStage) {
+      return res.status(400).json({ success: false, message: 'Outcome and pipeline stage disagree.' });
+    }
+    const stage = requested || outcomeStage || previous;
+    const isLostStatus = isLostStatusValue(stage);
+    if (isConfirmedStatusValue(stage) && (requested || outcomeStage || req.body.orderValue !== undefined)
+        && !validOrderAmount(req.body.orderValue)) {
+      return res.status(400).json({ success: false, message: 'Enter a positive confirmed order amount.' });
+    }
+    customer.$locals.actor = req.user.name;
+    currentData.status = stage;
+    customer.status = stage;
     // Update last follow-up history automatically to the date of follow-up
     currentData.lastFollowUp = todayStr;
     currentData.followUpCount = (Number(currentData.followUpCount) || 0) + 1;
@@ -273,36 +294,12 @@ exports.logFollowupActivity = async (req, res) => {
       currentData.leadTemperature = leadTemperature;
       currentData.temperature = leadTemperature;
     }
-    const isConfirmedStatus =
-      isConfirmedStatusValue(statusUpdate) ||
-      Boolean(statusUpdate && statusUpdate.toLowerCase().includes('confirmed')) ||
-      Boolean(outcome && outcome.toLowerCase().includes('order confirmed'));
-
-    const isLostStatus =
-      isLostStatusValue(statusUpdate) ||
-      Boolean(statusUpdate && statusUpdate.toLowerCase().includes('lost')) ||
-      Boolean(outcome && outcome.toLowerCase().includes('lost'));
-
-    if (isConfirmedStatus) {
-      currentData.status = 'Order Confirmed';
-      customer.status = 'Order Confirmed';
-    } else if (isLostStatus) {
-      currentData.status = 'Lost';
-      customer.status = 'Lost';
-    } else if (statusUpdate) {
-      const normalized = normalizeStatus(statusUpdate);
-      currentData.status = normalized;
-      customer.status = normalized;
-    }
-
     if (quotationValue !== undefined && Number(quotationValue) >= 0) {
       currentData.quotationValue = Number(quotationValue);
     }
 
     if (req.body.orderValue !== undefined && Number(req.body.orderValue) >= 0) {
       currentData.orderValue = Number(req.body.orderValue);
-    } else if (isConfirmedStatus) {
-      currentData.orderValue = Number(currentData.quotationValue) || Number(quotationValue) || 0;
     }
     if (houseStage) {
       currentData.houseStage = houseStage;

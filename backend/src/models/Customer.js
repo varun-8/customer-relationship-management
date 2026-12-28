@@ -60,6 +60,38 @@ const customerSchema = new mongoose.Schema({
   },
 });
 
+const { canonicalStage } = require('../utils/status');
+
+// Normalize API/report snapshots without rewriting stored backups or running a migration.
+customerSchema.post(['find', 'findOne'], function normalizeSnapshot(result) {
+  const { lean } = this.mongooseOptions();
+  if (!lean || lean.rawBackup) return;
+  for (const row of Array.isArray(result) ? result : [result]) {
+    if (!row?.data || !Object.hasOwn(row, 'status') || row.status === 'archived') continue;
+    row.status = row.data.status = canonicalStage(row.data.status, row.status);
+  }
+});
+
+customerSchema.post('init', function rememberStage(doc) {
+  doc.$locals.savedStage = canonicalStage(doc.data?.get('status'), doc.status);
+});
+
+customerSchema.post('save', function rememberSavedStage(doc) {
+  doc.$locals.savedStage = doc.status;
+});
+
+customerSchema.pre('save', function alignStage() {
+  if (!this.data || this.status === 'archived') return;
+  const stage = canonicalStage(this.data.get('status'), this.status);
+  const previous = this.$locals.savedStage;
+  if (previous && previous !== stage) {
+    this.auditLog.push({ by: this.$locals.actor || 'System', field: 'status', from: previous, to: stage });
+    this.auditLog = this.auditLog.slice(-50);
+  }
+  this.status = stage;
+  this.data.set('status', stage);
+});
+
 // High-performance query indexes
 customerSchema.index({ customerId: 'text' });
 customerSchema.index({ createdAt: -1, _id: -1 });

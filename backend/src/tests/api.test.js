@@ -90,6 +90,20 @@ const runTests = async () => {
     // Test 2: Auth Login (Owner)
     console.log('\n[Test 2] Auth Login (Owner)...');
     const adminEmail = 'vasantham@vasantham.com';
+    const os = require('os');
+    const originalInterfaces = os.networkInterfaces;
+    try {
+      os.networkInterfaces = () => { throw new Error('Adapter unavailable'); };
+      const offline = await makeRequest('/api/health');
+      if (!offline.ok || offline.data.addresses.length !== 0) throw new Error('Offline health failed');
+    } finally {
+      os.networkInterfaces = originalInterfaces;
+    }
+    const remote = await makeRequest('/api/auth/login', {
+      method: 'POST', headers: { Origin: 'https://untrusted.invalid' },
+      body: { email: adminEmail, password: process.env.ADMIN_PASSWORD },
+    });
+    if (remote.status !== 403) throw new Error('Default password must require local setup');
     const ownerLogin = await makeRequest('/api/auth/login', {
       method: 'POST',
       body: { email: adminEmail, password: process.env.ADMIN_PASSWORD },

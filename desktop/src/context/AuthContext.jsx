@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import { api } from '../services/api';
+import { api, setSessionToken } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -32,8 +32,9 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.login(email, password);
       if (res?.success && res.data) {
-        localStorage.setItem('vasantham_crm_token', res.data.token);
-        setUser(res.data);
+        const { token, ...profile } = res.data;
+        setSessionToken(token);
+        setUser(profile);
         return { success: true };
       }
       return { success: false, message: res?.message || 'Sign-in failed. Please try again.' };
@@ -45,7 +46,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('vasantham_crm_token');
+    setSessionToken(null);
     setUser(null);
   };
 

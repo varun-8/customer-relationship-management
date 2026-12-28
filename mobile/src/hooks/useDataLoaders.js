@@ -91,7 +91,7 @@ const loadBranding = useCallback(async () => {
         // Ensure closed/won and lost sales are hidden from the active follow-up queue
         const activeList = (res.data || []).filter((f) => {
           const s = (f.status || '').toLowerCase();
-          const isConfirmed = f.status === 'Order Confirmed' || s === 'order confirmed' || s.includes('confirmed') || s.includes('won');
+          const isConfirmed = f.status === 'Order Confirmed' || s === 'order confirmed' || s === 'confirmed' || s === 'won';
           const isLost = s.includes('lost');
           return !isConfirmed && !isLost && s !== 'archived';
         });

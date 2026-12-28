@@ -17,14 +17,18 @@ const getApiBaseUrl = () => {
 
 const API_BASE = getApiBaseUrl();
 
-export const getEventsStreamUrl = () => {
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('vasantham_crm_token') : null;
-  if (!token) return null;
-  return `${API_BASE}/events?token=${encodeURIComponent(token)}`;
+// The app already requires sign-in on every launch. Keep the credential in this tab only.
+let sessionToken = null;
+export const setSessionToken = (token) => { sessionToken = token || null; };
+
+export const getEventsStreamUrl = async () => {
+  if (!sessionToken) return null;
+  const { ticket } = await request('/events/ticket', { method: 'POST' });
+  return `${API_BASE}/events?ticket=${encodeURIComponent(ticket)}`;
 };
 
 const getAuthHeaders = () => {
-  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('vasantham_crm_token') : null;
+  const token = sessionToken;
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -56,9 +60,8 @@ const request = async (endpoint, options = {}) => {
 
     // 401 on a request that was signed in: the sign-in is no longer valid (expired, password changed, account off)
     if (res.status === 401 && !options.skipAuth && finalHeaders.Authorization) {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem('vasantham_crm_token');
-      }
+      if (finalHeaders.Authorization !== `Bearer ${sessionToken}`) throw new Error('Session changed');
+      setSessionToken(null);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('vasantham_unauthorized'));
       }
@@ -540,7 +543,7 @@ export const api = {
     });
     // changing your own password returns a new sign-in for this device (all others are signed out)
     if (res?.token) {
-      localStorage.setItem('vasantham_crm_token', res.token);
+      setSessionToken(res.token);
       window.dispatchEvent(new CustomEvent('vasantham_password_changed'));
     }
     return res;

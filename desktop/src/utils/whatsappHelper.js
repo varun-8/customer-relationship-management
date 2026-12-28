@@ -81,7 +81,7 @@ export const resolveWhatsAppTemplateKey = (rawCustomer = {}) => {
   const nextFollowUp = /^\d{4}-\d{2}-\d{2}/.test(String(c.nextFollowUp || '')) ? String(c.nextFollowUp).slice(0, 10) : '';
   const today = localTodayStr();
 
-  if (s === 'order confirmed' || s.includes('confirmed') || s === 'won') return 'order_confirmed';
+  if (s === 'order confirmed' || s === 'confirmed' || s === 'won') return 'order_confirmed';
   if (s === 'lost' || s === 'lost sale' || s === 'sale lost' || s.includes('lost')) return 'lost';
   if (s.includes('negotiat')) return 'negotiation';
   if (s.includes('quot')) return 'quotation';

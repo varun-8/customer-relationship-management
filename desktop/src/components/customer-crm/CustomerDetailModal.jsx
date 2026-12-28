@@ -75,7 +75,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
   const [followUpReason, setFollowUpReason] = useState(data.lastReason || '');
   const [followUpNextDate, setFollowUpNextDate] = useState(data.nextFollowUp || '');
   const [followUpOrderValue, setFollowUpOrderValue] = useState(
-    data.orderValue ? String(data.orderValue) : (data.quotationValue ? String(data.quotationValue) : '')
+    data.orderValue ? String(data.orderValue) : ''
   );
   const [submittingFollowUp, setSubmittingFollowUp] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -91,7 +91,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose, onEdit
     setFollowUpReason(nextData.lastReason || '');
     setFollowUpNextDate(nextData.nextFollowUp || '');
     setFollowUpOrderValue(
-      nextData.orderValue ? String(nextData.orderValue) : (nextData.quotationValue ? String(nextData.quotationValue) : '')
+      nextData.orderValue ? String(nextData.orderValue) : ''
     );
   }, [initialCustomer]);
 
