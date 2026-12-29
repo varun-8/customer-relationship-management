@@ -53,7 +53,7 @@ const lostSaleSchema = new mongoose.Schema(
     competitor: {
       type: String,
       trim: true,
-      default: 'Unknown / Local Dealer',
+      default: 'Not recorded',
       index: true,
     },
     priceDifference: {

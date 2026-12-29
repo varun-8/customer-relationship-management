@@ -504,7 +504,7 @@ export const api = {
   async getFollowupsList(params = {}) {
     const cleanParams = {};
     Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== '' && v !== 'all') {
+      if (v !== undefined && v !== null && v !== '' && (k === 'tab' || v !== 'all')) {
         cleanParams[k] = v;
       }
     });

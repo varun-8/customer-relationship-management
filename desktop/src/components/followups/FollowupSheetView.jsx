@@ -1,3 +1,4 @@
+import { useScopedData } from '../../hooks/useScopedData';
 import { localDay } from '../../utils/calendar';
 import React, { useState, useEffect } from 'react';
 import {
@@ -47,10 +48,6 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
   const [staffList, setStaffList] = useState([]);
   const [search, setSearch] = useState('');
 
-  const [followups, setFollowups] = useState([]);
-  const [counts, setCounts] = useState({ today: 0, upcoming: 0, overdue: 0, hot: 0, total: 0, totalPipelineValue: 0 });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
   // Modals
   const toast = useToast();
@@ -115,47 +112,17 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
     fetchStaff();
   }, []);
 
-  const fetchFollowups = async (isSilent = false) => {
-    if (!isSilent) setLoading(true);
-    setError(null);
-    try {
-      const params = {
-        tab: activeTab,
-      };
-      if (temperatureFilter !== 'all') params.temperature = temperatureFilter;
-      if (salespersonFilter !== 'all') params.salesperson = salespersonFilter;
-      if (search.trim()) params.search = search.trim();
-
-      const res = await api.getFollowupsList(params);
-      if (res.success) {
-        const cleanList = (res.data || []).filter((f) => {
-          const st = (f.status || '').toLowerCase();
-          const isConfirmed = f.status === 'Order Confirmed' || st === 'order confirmed' || st === 'confirmed' || st === 'won';
-          const isLost = st.includes('lost');
-          return !isConfirmed && !isLost && st !== 'archived';
-        });
-        setFollowups(cleanList);
-        if (res.counts) setCounts(res.counts);
-      }
-    } catch (err) {
-      console.error('Error fetching follow-ups:', err);
-      if (!isSilent) setError(err.message || 'Failed to load follow-up schedule');
-    } finally {
-      if (!isSilent) setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchFollowups();
-  }, [activeTab, temperatureFilter, salespersonFilter]);
-
-  // Smooth debounced search as staff types (skips initial empty mount)
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (search.trim()) fetchFollowups(true);
-    }, 280);
-    return () => clearTimeout(t);
-  }, [search]);
+  const queryKey = JSON.stringify([activeTab, temperatureFilter, salespersonFilter, search.trim()]);
+  const { data, loading, error, updated, refresh: fetchFollowups } = useScopedData(queryKey, async () => {
+    const res = await api.getFollowupsList({
+      tab: activeTab, temperature: temperatureFilter, salesperson: salespersonFilter, search: search.trim(),
+    });
+    if (!res?.success || !Array.isArray(res.data) || !res.counts) throw new Error('Could not load schedule');
+    return res;
+  }, search.trim() ? 280 : 0);
+  const followups = data?.data || [];
+  const counts = data?.counts || {};
+  useEffect(() => { setSelectedIds(new Set()); }, [queryKey]);
 
   // Listen to header manual refresh without remounting view state
   useEffect(() => {
@@ -246,24 +213,25 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* 1. Top Executive Summary Metric Cards */}
-      <FollowupMetricsBar
+      {data && <FollowupMetricsBar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         temperatureFilter={temperatureFilter}
         setTemperatureFilter={setTemperatureFilter}
         counts={counts}
-      />
+      />}
 
       <div style={{ display: 'flex', gap: 8 }}>
         {['unscheduled', 'future', 'all'].map((key) => (
           <button key={key} type="button" aria-pressed={activeTab === key}
             className={activeTab === key ? 'btn btn-primary' : 'btn btn-secondary'}
             onClick={() => setActiveTab(key)}>
-            {{ unscheduled: 'Unscheduled', future: 'Later', all: 'All' }[key]} ({counts[key === 'all' ? 'total' : key] || 0})
+            {{ unscheduled: 'Unscheduled', future: 'Later', all: 'All' }[key]} ({counts[key === 'all' ? 'total' : key] ?? '—'})
           </button>
         ))}
       </div>
 
+      <small role="status">{error ? 'Schedule unavailable' : loading ? 'Updating…' : 'Updated'} {updated && (error ? ' · Last successful load ' : '') + updated}</small>
       {/* 2. Professional Executive Toolbar */}
       <div
         style={{
@@ -308,7 +276,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
             {search && (
               <button
                 type="button"
-                onClick={() => { setSearch(''); fetchFollowups(); }}
+                onClick={() => { setSearch(''); }}
                 style={{ backgroundColor: '#F1F5F9', border: 'none', borderRadius: '8px', padding: '7px 12px', fontSize: '12px', fontWeight: '700', cursor: 'pointer', color: '#475569' }}
               >
                 Clear
@@ -440,7 +408,7 @@ export const FollowupSheetView = ({ onEditCustomer }) => {
           overflow: 'hidden',
         }}
       >
-        {error && followups.length === 0 ? (
+        {loading && !data ? <div role="status" style={{ padding: 24 }}>Loading schedule…</div> : error ? (
           <div style={{ padding: '24px' }}>
             <ConnectionErrorState
               title="Unable to Load Follow-up Schedule"

@@ -1,3 +1,4 @@
+const { shiftScope } = require('../utils/shifts');
 const DailyKPI = require('../models/DailyKPI');
 const Customer = require('../models/Customer');
 const { toDateString } = require('../utils/date');
@@ -42,7 +43,7 @@ const extractCustomerData = (customerDoc) => {
 /**
  * Helper: Automatically compute KPI metrics from CRM Customers for a given date
  */
-const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
+const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null, scope = null) => {
   const allCustomers = await Customer.find({ status: { $ne: 'archived' } })
     .select('customerId data status createdAt updatedAt')
     .lean();
@@ -79,7 +80,8 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
   let followUpsCount = 0;
   const crossSellItems = new Set();
 
-  matched.forEach((c) => {
+  const uncovered = matched.filter(c => !scope?.covers(targetDateStr, c.salesperson));
+  uncovered.forEach((c) => {
     // 1. Walk-ins: Customers entered on target date
     if (c.createdToday) {
       visits += 1;
@@ -124,7 +126,7 @@ const calculateCrmKpiForDate = async (targetDateStr, staffFilter = null) => {
   });
 
   const finalVisits = visits;
-  const converted = matched.filter((c) => c.createdToday && c.status === 'Order Confirmed').length;
+  const converted = uncovered.filter((c) => c.createdToday && c.status === 'Order Confirmed').length;
   const conversionRate = finalVisits > 0 ? Number(((converted / finalVisits) * 100).toFixed(1)) : 0;
   const quoteRate = finalVisits > 0 ? Number(((quotes / finalVisits) * 100).toFixed(1)) : 0;
 
@@ -336,72 +338,74 @@ exports.getKPIList = async (req, res) => {
 /**
  * Get Specific Day Performance Breakdown (Deep Dive per Day)
  */
+const mergedDay = async (targetDateStr, staffName) => {
+
+  const scope = shiftScope(await DailyKPI.find({ dateString: targetDateStr }).lean(), staffName);
+  const savedKpis = scope.sheets;
+  const liveCrmCalc = await calculateCrmKpiForDate(targetDateStr, staffName, scope);
+
+  // 3. Compute day KPI: Merge saved KPI with CRM customer details
+  let finalKpi;
+  if (savedKpis.length > 0) {
+    // Sum up if multiple staff logs exist
+    const totalVisits = savedKpis.reduce((acc, k) => acc + (k.walkins?.visits || 0), 0) + liveCrmCalc.walkins.visits;
+    const totalQuotes = savedKpis.reduce((acc, k) => acc + (k.walkins?.quotes || 0), 0) + liveCrmCalc.walkins.quotes;
+    const totalOrders = savedKpis.reduce((acc, k) => acc + (k.walkins?.orders || 0), 0) + liveCrmCalc.walkins.orders;
+    const totalSales = savedKpis.reduce((acc, k) => acc + (Number(k.salesValue) || 0), 0) + liveCrmCalc.salesValue;
+    const totalFollowups = savedKpis.reduce((acc, k) => acc + (Number(k.followUpsCount) || 0), 0) + liveCrmCalc.followUpsCount;
+    const totalBills = savedKpis.reduce((acc, k) => acc + (Number(k.ordersCount) || 0), 0) + liveCrmCalc.ordersCount;
+
+    const crossSellSet = new Set();
+    savedKpis.forEach((k) => (k.crossSellItems || []).forEach((item) => crossSellSet.add(item)));
+    liveCrmCalc.crossSellItems.forEach((item) => crossSellSet.add(item));
+
+    finalKpi = {
+      dateString: targetDateStr,
+      staffName: staffName && staffName !== 'all' ? staffName : 'Showroom Team',
+      walkins: {
+        visits: totalVisits,
+        quotes: totalQuotes,
+        orders: totalOrders,
+      },
+      conversionRate: totalVisits > 0 ? Number(((totalOrders / totalVisits) * 100).toFixed(1)) : liveCrmCalc.conversionRate,
+      quoteRate: totalVisits > 0 ? Number(((totalQuotes / totalVisits) * 100).toFixed(1)) : liveCrmCalc.quoteRate,
+      followUpsCount: totalFollowups,
+      ordersCount: totalBills,
+      salesValue: totalSales,
+      oldCustomers: savedKpis.some((k) => k.oldCustomers) || liveCrmCalc.oldCustomers,
+      oldCustomersCount: savedKpis.reduce((acc, k) => acc + (k.oldCustomersCount || 0), 0) + liveCrmCalc.oldCustomersCount,
+      engineerCalls: savedKpis.some((k) => k.engineerCalls) || liveCrmCalc.engineerCalls,
+      engineerCallsCount: savedKpis.reduce((acc, k) => acc + (k.engineerCallsCount || 0), 0) + liveCrmCalc.engineerCallsCount,
+      crossSell: savedKpis.some((k) => k.crossSell) || liveCrmCalc.crossSell,
+      crossSellItems: Array.from(crossSellSet),
+      notes: savedKpis.map((k) => k.notes).filter(Boolean).join(' • '),
+      isSaved: true,
+      source: scope.teamDay(targetDateStr) ? 'team' :
+        liveCrmCalc.customers.some(c => !scope.covers(targetDateStr, c.salesperson)) ? 'mixed' : 'staff',
+    };
+  } else {
+    finalKpi = {
+      ...liveCrmCalc,
+      isSaved: false,
+      source: 'auto_crm',
+    };
+  }
+
+  const shifts = savedKpis.map(({ staffName, ordersCount, salesValue, walkins }) =>
+    ({ staffName, ordersCount, salesValue, walkins }));
+  return { ...finalKpi, shifts, customers: liveCrmCalc.customers };
+};
+
 exports.getDayPerformance = async (req, res) => {
   try {
     if (refuseBadDates(req, res)) return;
-    const { date } = req.query;
     const staffName = forcedStaff(req) || req.query.staffName;
-    const targetDateStr = date ? toDateString(date) : toDateString(new Date());
-
-    // 1. Fetch saved DailyKPI record if any
-    const kpiQuery = { dateString: targetDateStr };
-    if (staffName && staffName !== 'all') {
-      kpiQuery.staffName = staffName;
-    }
-    const savedKpis = await DailyKPI.find(kpiQuery).lean();
-
-    // 2. Fetch live CRM calculation for that day
-    const liveCrmCalc = await calculateCrmKpiForDate(targetDateStr, staffName);
-
-    // 3. Compute day KPI: Merge saved KPI with CRM customer details
-    let finalKpi;
-    if (savedKpis.length > 0) {
-      // Sum up if multiple staff logs exist
-      const totalVisits = savedKpis.reduce((acc, k) => acc + (k.walkins?.visits || 0), 0);
-      const totalQuotes = savedKpis.reduce((acc, k) => acc + (k.walkins?.quotes || 0), 0);
-      const totalOrders = savedKpis.reduce((acc, k) => acc + (k.walkins?.orders || 0), 0);
-      const totalSales = savedKpis.reduce((acc, k) => acc + (Number(k.salesValue) || 0), 0);
-      const totalFollowups = savedKpis.reduce((acc, k) => acc + (Number(k.followUpsCount) || 0), 0);
-      const totalBills = savedKpis.reduce((acc, k) => acc + (Number(k.ordersCount) || 0), 0);
-
-      const crossSellSet = new Set();
-      savedKpis.forEach((k) => (k.crossSellItems || []).forEach((item) => crossSellSet.add(item)));
-      liveCrmCalc.crossSellItems.forEach((item) => crossSellSet.add(item));
-
-      finalKpi = {
-        dateString: targetDateStr,
-        staffName: staffName && staffName !== 'all' ? staffName : (savedKpis.length === 1 ? savedKpis[0].staffName : 'Showroom Team'),
-        walkins: {
-          visits: totalVisits || liveCrmCalc.walkins.visits,
-          quotes: totalQuotes || liveCrmCalc.walkins.quotes,
-          orders: totalOrders || liveCrmCalc.walkins.orders,
-        },
-        conversionRate: totalVisits > 0 ? Number(((totalOrders / totalVisits) * 100).toFixed(1)) : liveCrmCalc.conversionRate,
-        quoteRate: totalVisits > 0 ? Number(((totalQuotes / totalVisits) * 100).toFixed(1)) : liveCrmCalc.quoteRate,
-        followUpsCount: totalFollowups || liveCrmCalc.followUpsCount,
-        ordersCount: totalBills || liveCrmCalc.ordersCount,
-        salesValue: totalSales || liveCrmCalc.salesValue,
-        oldCustomers: savedKpis.some((k) => k.oldCustomers) || liveCrmCalc.oldCustomers,
-        oldCustomersCount: savedKpis.reduce((acc, k) => acc + (k.oldCustomersCount || 0), 0) || liveCrmCalc.oldCustomersCount,
-        engineerCalls: savedKpis.some((k) => k.engineerCalls) || liveCrmCalc.engineerCalls,
-        engineerCallsCount: savedKpis.reduce((acc, k) => acc + (k.engineerCallsCount || 0), 0) || liveCrmCalc.engineerCallsCount,
-        crossSell: savedKpis.some((k) => k.crossSell) || liveCrmCalc.crossSell,
-        crossSellItems: Array.from(crossSellSet),
-        notes: savedKpis.map((k) => k.notes).filter(Boolean).join(' • '),
-        isSaved: true,
-      };
-    } else {
-      finalKpi = {
-        ...liveCrmCalc,
-        isSaved: false,
-        source: 'auto_crm',
-      };
-    }
-
-    // 4. Compute Comparison with Previous Day
+    const targetDateStr = toDateString(req.query.date || new Date());
+    const { customers, ...finalKpi } = await mergedDay(targetDateStr, staffName);
+    // Compare like-for-like, including submitted shifts on the previous day.
     const prevDateObj = new Date(new Date(targetDateStr).getTime() - 86400000);
     const prevDateStr = prevDateObj.toISOString().slice(0, 10);
-    const prevCrmCalc = await calculateCrmKpiForDate(prevDateStr, staffName);
+    const prevCrmCalc = await mergedDay(prevDateStr, staffName);
 
     const salesDiff = finalKpi.salesValue - prevCrmCalc.salesValue;
     const ordersDiff = finalKpi.ordersCount - prevCrmCalc.ordersCount;
@@ -412,7 +416,7 @@ exports.getDayPerformance = async (req, res) => {
       data: {
         date: targetDateStr,
         kpi: finalKpi,
-        customers: liveCrmCalc.customers,
+        customers,
         comparison: {
           previousDate: prevDateStr,
           salesDiff,
@@ -444,11 +448,12 @@ exports.getDailyTrends = async (req, res) => {
     const daysInMonth = new Date(year, mon, 0).getDate();
 
     // Fetch all customers & saved KPIs for this month (lean + field projection)
-    const [allCustomers, savedKpis] = await Promise.all([
+    const [allCustomers, rawSheets] = await Promise.all([
       Customer.find({ status: { $ne: 'archived' } }).select('customerId data status createdAt updatedAt').lean(),
       DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).lean(),
     ]);
 
+    const { sheets: savedKpis } = shiftScope(rawSheets, staffName);
     const staffToShow = staffName && staffName !== 'all' ? staffName : null;
     const extractedCustomers = allCustomers
       .map(extractCustomerData)
@@ -460,7 +465,7 @@ exports.getDailyTrends = async (req, res) => {
       const dayStr = `${targetMonth}-${String(day).padStart(2, '0')}`;
 
       // Check saved KPI
-      const daySavedKpis = savedKpis.filter((k) => k.dateString === dayStr && (!staffName || staffName === 'all' || k.staffName === staffName));
+      const daySavedKpis = savedKpis.filter((k) => k.dateString === dayStr);
 
       // Check pre-extracted CRM customers
       const dayCustomers = extractedCustomers.filter(
@@ -545,11 +550,12 @@ exports.getKPISummary = async (req, res) => {
     const currentMonth = month || toDateString(new Date()).substring(0, 7);
 
     // Fetch both saved KPIs and all CRM records (lean + field projection)
-    const [allCustomers, savedKpis] = await Promise.all([
+    const [allCustomers, rawSheets] = await Promise.all([
       Customer.find({ status: { $ne: 'archived' } }).select('customerId data status createdAt updatedAt').lean(),
       DailyKPI.find({ dateString: { $regex: `^${currentMonth}` } }).lean(),
     ]);
 
+    const { sheets: savedKpis, covers: isCovered } = shiftScope(rawSheets, staffName);
     let totalSalesValue = 0;
     let totalOrdersCount = 0;
     let totalVisits = 0;
@@ -564,7 +570,7 @@ exports.getKPISummary = async (req, res) => {
 
     // 1. Process saved KPIs
     savedKpis.forEach((r) => {
-      if (staffName && staffName !== 'all' && r.staffName !== staffName) return;
+
 
       const sVal = Number(r.salesValue) || 0;
       const oCount = Number(r.ordersCount) || 0;
@@ -608,9 +614,6 @@ exports.getKPISummary = async (req, res) => {
 
     // 2. Process CRM customers for the days and people that have no saved sheet. A saved sheet covers one person for
     //    one day (a "Showroom Team" sheet covers everyone that day), so one person's sheet never hides a colleague's leads.
-    const savedCover = new Set(savedKpis.map((k) => `${k.dateString}|${normalizeStaff(k.staffName)}`));
-    const wholeDayCover = new Set(savedKpis.filter((k) => /^(showroom team|all)$/i.test(String(k.staffName || '').trim())).map((k) => k.dateString));
-    const isCovered = (day, salesperson) => wholeDayCover.has(day) || savedCover.has(`${day}|${normalizeStaff(salesperson)}`);
     const personRow = (name) => {
       if (!staffMap[name]) {
         staffMap[name] = { staffName: name, salesValue: 0, ordersCount: 0, visits: 0, quotes: 0, walkinOrders: 0, followUps: 0, logsCount: 0 };
@@ -665,7 +668,7 @@ exports.getKPISummary = async (req, res) => {
 
     // Today's snapshot
     const todayString = toDateString(new Date());
-    const todayCalc = await calculateCrmKpiForDate(todayString, staffName);
+    const todayCalc = await mergedDay(todayString, staffName);
 
     res.status(200).json({
       success: true,
@@ -712,6 +715,8 @@ exports.getAutoFillFromCRM = async (req, res) => {
     const targetDateStr = date ? toDateString(date) : toDateString(new Date());
 
     const result = await calculateCrmKpiForDate(targetDateStr, staffName);
+    const saved = staffName && staffName !== 'all'
+      ? await DailyKPI.findOne({ dateString: targetDateStr, staffName }).lean() : null;
 
     res.status(200).json({
       success: true,
@@ -719,6 +724,7 @@ exports.getAutoFillFromCRM = async (req, res) => {
         date: targetDateStr,
         staffName: staffName || '',
         matchedCustomersCount: result.customers.length,
+        savedKpi: saved,
         autoValues: {
           walkins: result.walkins,
           followUpsCount: result.followUpsCount,

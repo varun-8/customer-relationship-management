@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { apiClient } from '../api/client';
 
 export function useDataLoaders({ currentProfile, followupTab, searchRef, setBranding, setCurrentProfile, setCustomers, setFollowupCounts, setFollowups, setFormSchema, setIsOnline, setLoading, setLoadingFollowups, setProfiles, sigRef, staffOptionsRef }) {
@@ -75,18 +75,29 @@ const loadBranding = useCallback(async () => {
     }
   }, []);
 
+  const sequence = useRef(0);
+  const [queue, setQueue] = useState({});
+  const queueScope = JSON.stringify([currentProfile?._id, currentProfile?.name, followupTab]);
   const loadFollowups = useCallback(async (
     tab = followupTab,
     temp = 'all',
     staff = (currentProfile?.role === 'owner' ? 'all' : (currentProfile?.name || 'all')),
     silent = false
   ) => {
+    const id = ++sequence.current;
+    const scope = JSON.stringify([currentProfile?._id, currentProfile?.name, tab]);
     if (!silent) setLoadingFollowups(true);
     try {
       const params = { tab };
       if (temp && temp !== 'all') params.temperature = temp;
       if (staff && staff !== 'all') params.salesperson = staff;
       const res = await apiClient.getFollowupsList(params);
+      if (id !== sequence.current) return;
+      if (!res?.success || !Array.isArray(res.data) || !res.counts) {
+        if (res?.offline) setIsOnline(false);
+        throw new Error(res?.message || 'Unable to load follow-ups');
+      }
+      setQueue({ scope, updated: new Date().toLocaleTimeString() });
       if (res && res.success) {
         // Ensure closed/won and lost sales are hidden from the active follow-up queue
         const activeList = (res.data || []).filter((f) => {
@@ -106,9 +117,13 @@ const loadBranding = useCallback(async () => {
         }
       }
     } catch (e) {
-      console.warn('Follow-ups fetch warning:', e.message);
+      if (id !== sequence.current) return;
+      setQueue(old => ({ scope, error: e.message, updated: old.scope === scope ? old.updated : null }));
+      sigRef.current.followups = null;
+      setFollowups([]);
+      setFollowupCounts({ today: 0, overdue: 0, unavailable: true });
     } finally {
-      if (!silent) setLoadingFollowups(false);
+      if (sequence.current === id) setLoadingFollowups(false);
     }
   }, [followupTab, currentProfile]);
 
@@ -218,5 +233,5 @@ const loadBranding = useCallback(async () => {
     }
   }, [loadBranding, loadFormSchema, loadStaffProfiles, loadCustomers, loadFollowups]);
 
-  return { initData, loadBranding, loadCustomers, loadFollowups, loadFormSchema, loadStaffProfiles };
+  return { queue: queue.scope === queueScope ? queue : { pending: true }, initData, loadBranding, loadCustomers, loadFollowups, loadFormSchema, loadStaffProfiles };
 }

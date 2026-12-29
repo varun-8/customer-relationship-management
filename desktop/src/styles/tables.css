@@ -266,3 +266,46 @@
 .reports-empty-state {
   background: #FAFBFD;
 }
+
+.lead-sort {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+th[aria-sort]:not([aria-sort="none"]) .lead-sort { color: #1d4ed8; }
+.app-content :is(button, a, input, select, [tabindex]):focus-visible,
+[role="dialog"] :focus-visible { outline: 2px solid #2563eb !important; outline-offset: 2px; }
+.compact-id { display: block; margin-top: 2px; color: #475569; font-size: 11px; }
+.app-content .buildcrm-table.compact-leads { min-width: 0; }
+.app-content .compact-leads td[data-label="Customer"] { min-width: 150px !important; }
+.app-content .compact-leads td[data-label="Customer"] span { white-space: normal !important; overflow-wrap: anywhere; }
+@container ctable (max-width: 990px) {
+  .app-content .compact-leads .avatar-initial { display: none; }
+  .app-content .compact-leads :is(th,td) { padding-inline: 4px; }
+  .app-content .compact-leads th { letter-spacing: normal; }
+}
+@container ctable (max-width: 810px) {
+  .app-content .compact-leads, .compact-leads tbody, .compact-leads thead { display: block; }
+  .app-content .compact-leads :is(tbody,thead) tr { display: flex; flex-wrap: wrap; align-items: center; padding: 8px; border-bottom: 1px solid #cbd5e1; }
+  .app-content .compact-leads :is(th,td) { position: static !important; width: auto !important; min-width: 0 !important; padding: 6px; border: 0; }
+  .app-content .compact-leads :is(th,td):last-child { box-shadow: none; }
+  .app-content .compact-leads th:last-child { display: none; }
+  .app-content .compact-leads td[data-label="Customer"] { flex: 1; }
+  .app-content .compact-leads td[data-label="Phone"] { flex: 1 0 100%; }
+  .app-content .compact-leads td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: #475569; margin-bottom: 3px; }
+  .app-content .compact-leads td:last-child button { min-width: 36px; min-height: 36px; }
+}
+@media (max-width: 700px) {
+  .app-header { flex-direction: row !important; flex-shrink: 0; height: auto !important; min-height: 0 !important; padding: 10px !important; gap: 8px !important; flex-wrap: wrap; }
+  .app-header .page-header-intro { flex: 0 1 100% !important; min-height: 0 !important; }
+  .app-header .page-header-subtitle { display: none; }
+  .app-header > div:last-child { gap: 5px !important; }
+}

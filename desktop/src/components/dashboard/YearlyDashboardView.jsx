@@ -166,6 +166,7 @@ export const YearlyDashboardView = ({ mode, onModeChange }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showTarget, setShowTarget] = useState(false);
+  const [updated, setUpdated] = useState(null);
   const reqId = useRef(0);
 
   const load = useCallback(async () => {
@@ -176,6 +177,7 @@ export const YearlyDashboardView = ({ mode, onModeChange }) => {
       if (id !== reqId.current) return;
       if (!res || res.success === false || !res.data) throw new Error((res && res.message) || 'Could not load the yearly dashboard.');
       setData(res.data);
+      setUpdated(new Date().toLocaleTimeString());
       setError(null);
     } catch (err) {
       if (id !== reqId.current) return;
@@ -256,7 +258,8 @@ export const YearlyDashboardView = ({ mode, onModeChange }) => {
         </div>
       </div>
 
-      {error && !d && (
+      {d && updated && <small>Last updated {updated}</small>}
+      {error && (
         <div className="yd-error" role="alert">
           {error} <button type="button" onClick={load} className="ar-btn" style={{ marginLeft: 10 }}>Retry</button>
         </div>

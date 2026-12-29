@@ -1,3 +1,4 @@
+import { useScopedData } from '../../hooks/useScopedData';
 import { localDay } from '../../utils/calendar';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
@@ -44,14 +45,6 @@ export const DailyKpiView = () => {
 
   // Selected Day for deep-dive performance analysis
   const [selectedDay, setSelectedDay] = useState(todayStr);
-  const [dayData, setDayData] = useState(null);
-  const [dayLoading, setDayLoading] = useState(false);
-
-  // Overall data
-  const [summaryData, setSummaryData] = useState(null);
-  const [dailyTrends, setDailyTrends] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [staffList, setStaffList] = useState([]);
 
   // Filters
@@ -75,67 +68,29 @@ export const DailyKpiView = () => {
     fetchStaff();
   }, []);
 
-  // Fetch Day-by-Day performance breakdown automatically from CRM
-  const fetchDayPerformance = async (dateToFetch = selectedDay) => {
-    setDayLoading(true);
-    try {
-      const res = await api.getDayPerformance({ date: dateToFetch, staffName: staffFilter });
-      if (res.success && res.data) {
-        setDayData(res.data);
-      }
-    } catch (err) {
-      console.warn('Error fetching day performance:', err);
-    } finally {
-      setDayLoading(false);
+  const key = JSON.stringify([selectedDay, selectedMonth, staffFilter]);
+  const { data, loading, error, updated, refresh } = useScopedData(key, async () => {
+    const params = { month: selectedMonth, staffName: staffFilter };
+    const [day, summary, trends] = await Promise.all([
+      api.getDayPerformance({ date: selectedDay, staffName: staffFilter }),
+      api.getKPISummary(params), api.getDailyTrends(params),
+    ]);
+    if (!day?.success || !day.data?.kpi || day.data.date !== selectedDay ||
+        !summary?.success || !summary.data?.summary || !trends?.success ||
+        trends.data?.month !== selectedMonth || !Array.isArray(trends.data.trends)) {
+      throw new Error('Incomplete KPI response');
     }
-  };
-
-  // Fetch overall KPI summary & monthly trends automatically from CRM
-  const fetchKpiData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = { month: selectedMonth };
-      if (staffFilter !== 'all') params.staffName = staffFilter;
-
-      const [summaryRes, trendsRes] = await Promise.all([
-        api.getKPISummary(params),
-        api.getDailyTrends(params),
-      ]);
-
-      if (summaryRes.success) setSummaryData(summaryRes.data || null);
-      if (trendsRes.success && trendsRes.data) setDailyTrends(trendsRes.data.trends || []);
-    } catch (err) {
-      console.error('Error fetching KPI data:', err);
-      setError(err.message || 'Failed to load KPI metrics');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchKpiData();
-  }, [staffFilter, selectedMonth]);
-
-  useEffect(() => {
-    fetchDayPerformance(selectedDay);
-  }, [selectedDay, staffFilter]);
-
-  // Live Auto-Sync: instant SSE updates + 60s safety-net poll when tab is visible
-  useLiveEvents(['kpi', 'customers'], () => {
-    Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]);
+    return { day: day.data, summary: summary.data, trends: trends.data.trends };
   });
+  const dayData = data?.day;
+  const summaryData = data?.summary;
+  const dailyTrends = data?.trends || [];
+  useLiveEvents(['kpi', 'customers'], refresh);
   useEffect(() => {
-    const onRefresh = () => Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]);
-    window.addEventListener('vasantham_manual_refresh', onRefresh);
-    return () => window.removeEventListener('vasantham_manual_refresh', onRefresh);
-  }, [selectedDay, staffFilter, selectedMonth]);
-  useVisiblePolling(
-    () => Promise.allSettled([fetchKpiData(), fetchDayPerformance(selectedDay)]),
-    60000,
-    [selectedDay, staffFilter, selectedMonth]
-  );
-
+    window.addEventListener('vasantham_manual_refresh', refresh);
+    return () => window.removeEventListener('vasantham_manual_refresh', refresh);
+  }, [refresh]);
+  useVisiblePolling(refresh, 60000, [key]);
 
   const handleExportCSV = () => {
     if (dailyTrends.length === 0) {
@@ -247,13 +202,23 @@ export const DailyKpiView = () => {
       }
     });
 
+    const clean = name => name.replace(/\([^)]*\)/g, ' ').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (dayKpi.source === 'team') return [];
+    for (const shift of dayKpi.shifts || []) {
+      const name = Object.keys(staffMap).find(n => clean(n) === clean(shift.staffName)) || shift.staffName;
+      staffMap[name] = {
+        staffName: name, visits: shift.walkins?.visits || 0, converted: shift.walkins?.orders || 0,
+        quotes: shift.walkins?.quotes || 0, ordersCount: shift.ordersCount || 0, salesValue: shift.salesValue || 0,
+        saved: true,
+      };
+    }
     return Object.values(staffMap)
       .map((s) => ({
         ...s,
         conversionRate: s.visits > 0 ? Number((((s.converted || 0) / s.visits) * 100).toFixed(1)) : 0,
       }))
       .sort((a, b) => b.salesValue - a.salesValue || b.ordersCount - a.ordersCount || b.visits - a.visits);
-  }, [dayCustomers, staffList]);
+  }, [dayCustomers, staffList, dayKpi]);
 
   // Calculate Monthly Performance Summary Stats
   const monthlyMetrics = useMemo(() => {
@@ -275,6 +240,7 @@ export const DailyKpiView = () => {
 
   // Synchronize month when day changes
   const handleDateChange = (newDate) => {
+    if (!newDate) return;
     setSelectedDay(newDate);
     const m = newDate.substring(0, 7);
     if (m !== selectedMonth) {
@@ -284,6 +250,7 @@ export const DailyKpiView = () => {
 
   // Synchronize day when month changes
   const handleMonthChange = (newMonth) => {
+    if (!newMonth) return;
     setSelectedMonth(newMonth);
     if (!selectedDay.startsWith(newMonth)) {
       if (todayStr.startsWith(newMonth)) {
@@ -388,7 +355,7 @@ export const DailyKpiView = () => {
           <span className="kpi-date-icon"><CalendarDays size={22} /></span>
           <div>
             <h2>{isToday ? 'Today' : formattedDayTitle.split(',')[0]} · {new Date(selectedDay).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</h2>
-            <p><span className="kpi-live" title="Updates live on changes (checks every 60 seconds)">Live</span>Daily showroom performance{staffFilter !== 'all' ? ` · ${staffFilter}` : ' · all sales executives'}</p>
+            <p><span className="kpi-live" title="Updates live on changes (checks every 60 seconds)">{error ? 'Unavailable' : loading ? 'Updating…' : 'Updated'} {updated && (error ? ' · Last successful load ' : '') + updated}</span>{({ auto_crm: 'Calculated from CRM', mixed: 'Saved shifts + CRM', staff: 'Saved staff shifts', team: 'Team override' })[dayKpi.source] || 'Daily showroom performance'}{staffFilter !== 'all' ? ` · ${staffFilter}` : ' · all sales executives'}</p>
           </div>
         </div>
         <div className="kpi-controls">
@@ -403,16 +370,16 @@ export const DailyKpiView = () => {
             <option value="all">All sales executives</option>
             {staffList.map((name, i) => <option key={`${name}-${i}`} value={name}>{name}</option>)}
           </select>
-          <button type="button" className="kpi-btn" onClick={handleExportCSV} title="Download this month as CSV"><Download size={14} /> Export</button>
-          <button type="button" className="kpi-btn" onClick={() => { fetchKpiData(); fetchDayPerformance(selectedDay); }} title="Refresh now"><RefreshCw size={14} className={loading || dayLoading ? 'spin' : ''} /> Refresh</button>
+          <button type="button" className="kpi-btn" disabled={!data || loading} onClick={handleExportCSV} title="Download this month as CSV"><Download size={14} /> Export</button>
+          <button type="button" className="kpi-btn" onClick={refresh} title="Refresh now"><RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh</button>
         </div>
       </div>
 
-      {error && !summaryData ? (
+      {loading && !data ? <div role="status">Loading KPI figures…</div> : error ? (
         <ConnectionErrorState
           title="Unable to Load KPI Performance Data"
           message={error}
-          onRetry={() => { fetchKpiData(); fetchDayPerformance(selectedDay); }}
+          onRetry={refresh}
           isRetrying={loading}
         />
       ) : (
@@ -519,14 +486,14 @@ export const DailyKpiView = () => {
             <div className="kpi-card">
               <div className="kpi-panel-head"><h3><Award size={18} color="#D97706" /> Sales executive performance</h3></div>
               {todayStaffPerformance.length === 0 ? (
-                <div className="kpi-empty"><b>No staff activity</b>Nothing was recorded for this date.</div>
+                <div className="kpi-empty">{dayKpi.source === 'team' ? 'Team override · No individual breakdown' : 'No staff activity recorded.'}</div>
               ) : (
                 <ul className="kpi-staff">
                   {todayStaffPerformance.map((s, idx) => (
                     <li key={s.staffName}>
                       <span className={`kpi-rank ${idx === 0 && s.salesValue > 0 ? 'gold' : ''}`}>{idx + 1}</span>
                       <div className="who">
-                        <b>{s.staffName}</b>
+                        <b>{s.staffName}{s.saved ? ' · Saved' : ''}</b>
                         <small>{s.visits} visits · {s.quotes} quotes · {s.ordersCount} won</small>
                         <div className="kpi-bar" style={{ '--tone': '#10B981' }}><i style={{ width: `${(s.salesValue / topStaffSales) * 100}%` }} /></div>
                       </div>
@@ -541,7 +508,7 @@ export const DailyKpiView = () => {
               <div className="kpi-panel-head">
                 <h3><Receipt size={18} color="#059669" /> Showroom transactions <span className="kpi-count">{filteredDayCustomers.length}</span></h3>
                 <div className="kpi-controls">
-                  {totalDayBilled > 0 && <span className="kpi-billed">Billed {money(totalDayBilled)}</span>}
+                  {totalDayBilled > 0 && <span className="kpi-billed">CRM bills {money(totalDayBilled)}</span>}
                   <div className="kpi-seg">
                     {[{ id: 'all', label: `All ${dayCustomers.length}` }, { id: 'confirmed', label: `Won ${closedCount}` }, { id: 'quote', label: `Quotes ${quoteCount}` }].map((tab) => (
                       <button key={tab.id} type="button" className={txFilter === tab.id ? 'is-on' : ''} onClick={() => setTxFilter(tab.id)}>{tab.label}</button>

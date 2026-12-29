@@ -72,7 +72,12 @@ export function MobileShiftKpiModal({
 
   const activeStaffName = targetStaff || defaultStaffName;
 
+  const request = React.useRef(0);
+  const [loadError, setLoadError] = useState('');
+  const [updated, setUpdated] = useState('');
   const loadKpiData = async (staffToLoad = activeStaffName, dateToLoad = selectedDate) => {
+    const id = ++request.current;
+    setLoadError('');
     setLoading(true);
     setSubmittedSuccess(false);
     try {
@@ -81,8 +86,11 @@ export function MobileShiftKpiModal({
         staffName: staffToLoad,
       });
 
+      if (id !== request.current) return;
+      if (!res?.success || !res.data?.autoValues) throw new Error(res?.message || 'Shift unavailable');
+      setUpdated(new Date().toLocaleTimeString());
       if (res && res.success && res.data) {
-        const auto = res.data.autoValues || {};
+        const auto = res.data.savedKpi || res.data.autoValues;
         const saved = res.data.savedKpi || res.data.kpiRecord;
         setVisits(String(auto.walkins?.visits || 0));
         setQuotes(String(auto.walkins?.quotes || 0));
@@ -93,28 +101,29 @@ export function MobileShiftKpiModal({
         setOldCustomers(Boolean(auto.oldCustomers));
         setEngineerCalls(Boolean(auto.engineerCalls));
         setCrossSell(Boolean(auto.crossSell));
-        if (saved && saved.notes) {
-          setShiftNotes(saved.notes);
-        }
+        setShiftNotes(saved?.notes || '');
       }
     } catch (e) {
-      console.warn('Error loading shift KPI:', e.message);
+      if (id === request.current) setLoadError(e.message);
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   };
 
   const loadTeamPerformance = async (dateToLoad = selectedDate) => {
+    const id = ++request.current;
+    setLoadError('');
     setLoadingTeam(true);
     try {
       const results = await Promise.all(
         employeeProfiles.map(async (emp) => {
-          try {
+          {
             const res = await apiClient.getKPIAutoFill({
               date: dateToLoad,
               staffName: emp.name,
             });
-            const auto = res?.data?.autoValues || {};
+            if (!res?.success || !res.data?.autoValues) throw new Error(res?.message || 'Team data unavailable');
+            const auto = res.data.savedKpi || res.data.autoValues;
             const saved = res?.data?.savedKpi || res?.data?.kpiRecord;
             const v = Number(auto.walkins?.visits) || 0;
             const o = Number(auto.walkins?.orders) || 0;
@@ -144,36 +153,18 @@ export function MobileShiftKpiModal({
               notes: auto.notes || saved?.notes || '',
               isSubmitted: Boolean(saved),
             };
-          } catch (e) {
-            return {
-              staffName: emp.name,
-              role: 'employee',
-              visits: 0,
-              quotes: 0,
-              orders: 0,
-              followups: 0,
-              totalBills: 0,
-              salesValue: 0,
-              oldCustomers: false,
-              engineerCalls: false,
-              crossSell: false,
-              conversionRate: 0,
-              quoteRate: 0,
-              targetPct: 0,
-              notes: '',
-              isSubmitted: false,
-            };
           }
         })
       );
-
+      if (id !== request.current) return;
+      setUpdated(new Date().toLocaleTimeString());
       // Sort team members by closed sales value descending
       results.sort((a, b) => b.salesValue - a.salesValue || b.orders - a.orders);
       setTeamPerformance(results);
     } catch (err) {
-      console.warn('Error loading team KPI performance:', err);
+      if (id === request.current) setLoadError(err.message);
     } finally {
-      setLoadingTeam(false);
+      if (id === request.current) setLoadingTeam(false);
     }
   };
 
@@ -189,7 +180,8 @@ export function MobileShiftKpiModal({
         loadKpiData(initialStaff, selectedDate);
       }
     }
-  }, [visible, currentProfile, selectedDate]);
+    return () => { request.current += 1; };
+  }, [visible, currentProfile]);
 
   const handleDateChange = (newDateStr) => {
     setSelectedDate(newDateStr);
@@ -429,7 +421,12 @@ export function MobileShiftKpiModal({
           <ScrollView style={styles.bodyScrollView} showsVerticalScrollIndicator={false}>
 
             {/* VIEW MODE A: OWNER TEAM OVERVIEW & LEADERBOARD */}
-            {currentProfile?.role === 'owner' && viewMode === 'team' ? (
+            {loadError ? (
+              <View style={styles.loadingStateBox}>
+                <Text>{loadError}</Text>
+                <Button title="Retry" onPress={() => viewMode === 'team' ? loadTeamPerformance() : loadKpiData()} />
+              </View>
+            ) : currentProfile?.role === 'owner' && viewMode === 'team' ? (
               loadingTeam ? (
                 <View style={styles.loadingStateBox}>
                   <ActivityIndicator size="small" color="#2563EB" />
@@ -771,7 +768,8 @@ export function MobileShiftKpiModal({
              ========================================================= */}
           <View style={[styles.footer, { paddingBottom: Math.max(12, insets.bottom) }]}>
             <Button title="Close" variant="outline" tone="neutral" onPress={onClose} style={{ flex: 1 }} />
-            {viewMode === 'individual' && (
+            {!!updated && <Text>{loadError ? 'Last success' : 'Updated'} {updated}</Text>}
+            {viewMode === 'individual' && !loading && !loadError && (
               <Button
                 title={submittedSuccess ? 'Shift Finalized' : 'Finalize & Save'}
                 icon={submittedSuccess ? 'checkmark-circle' : 'save'}

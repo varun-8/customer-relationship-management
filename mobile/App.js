@@ -332,7 +332,7 @@ export default function App() {
     return () => clearInterval(interval);
   }, [currentProfile, isOnline, authRoleState]);
 
-  const { initData, loadBranding, loadCustomers, loadFollowups, loadFormSchema, loadStaffProfiles } = useDataLoaders({ currentProfile, followupTab, searchRef, setBranding, setCurrentProfile, setCustomers, setFollowupCounts, setFollowups, setFormSchema, setIsOnline: reportOnline, setLoading, setLoadingFollowups, setProfiles, sigRef, staffOptionsRef });
+  const { queue, initData, loadBranding, loadCustomers, loadFollowups, loadFormSchema, loadStaffProfiles } = useDataLoaders({ currentProfile, followupTab, searchRef, setBranding, setCurrentProfile, setCustomers, setFollowupCounts, setFollowups, setFormSchema, setIsOnline: reportOnline, setLoading, setLoadingFollowups, setProfiles, sigRef, staffOptionsRef });
 
   // Lightweight sync: only the data that changes during a shift (leads + follow-ups).
   // Search-aware, silent (no spinners) and never overlaps a previous sync.
@@ -792,7 +792,7 @@ export default function App() {
 
       {/* Screen: Follow-up & Lead Nurturing Hub */}
       {activeScreen === 'followups' && (
-        <FollowupsScreen currentProfile={currentProfile} customers={customers} followupCounts={followupCounts} followupTab={followupTab} followups={followups} isOnline={isOnline} loadFollowups={loadFollowups} loadingFollowups={loadingFollowups} onRefresh={onRefresh} openWhatsApp={openWhatsApp} refreshing={refreshing} setFollowupTab={setFollowupTab} setLoggingFollowupItem={setLoggingFollowupItem} setMarkingLostItem={setMarkingLostItem} />
+        <FollowupsScreen queue={queue} currentProfile={currentProfile} customers={customers} followupCounts={followupCounts} followupTab={followupTab} followups={followups} isOnline={isOnline} loadFollowups={loadFollowups} loadingFollowups={loadingFollowups} onRefresh={onRefresh} openWhatsApp={openWhatsApp} refreshing={refreshing} setFollowupTab={setFollowupTab} setLoggingFollowupItem={setLoggingFollowupItem} setMarkingLostItem={setMarkingLostItem} />
       )}
 
       {/* Screen: Customer Add Form */}

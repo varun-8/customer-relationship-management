@@ -122,6 +122,13 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
     }
   }, [visibleColumnKeys]);
 
+  // Compact mode is a temporary lens over the user's saved columns.
+  const [compact, setCompact] = useState(() => window.innerWidth <= 1480);
+  const essentials = ['customerName', 'phone', 'status', 'quotationValue', 'nextFollowUp'];
+  const compactAvailable = visibleColumnKeys.includes('customerName');
+  const compactActive = compact && compactAvailable;
+  const displayed = compactActive ? visibleColumnKeys.filter(key => essentials.includes(key)) : visibleColumnKeys;
+
   const [showTypeDropdown, setShowTypeDropdown] = useState(false);
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [showColumnModal, setShowColumnModal] = useState(false);
@@ -158,6 +165,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
   }, []);
 
   const handleSort = (field) => {
+    setPagination(prev => ({ ...prev, page: 1 }));
     const key = field.startsWith('data.') || ['customerId', 'createdAt'].includes(field) ? field : `data.${field}`;
     if (sortBy === key) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
@@ -292,10 +300,10 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
   }, [activeForm, SYSTEM_COLUMN_KEYS]);
 
   const totalTableColumnsCount = useMemo(() => {
-    const activeSystem = Array.from(SYSTEM_COLUMN_KEYS).filter((k) => visibleColumnKeys.includes(k)).length;
-    const activeCustom = customFieldsOnly.filter((f) => visibleColumnKeys.includes(f.name)).length;
+    const activeSystem = Array.from(SYSTEM_COLUMN_KEYS).filter((k) => displayed.includes(k)).length;
+    const activeCustom = customFieldsOnly.filter((f) => displayed.includes(f.name)).length;
     return activeSystem + activeCustom + 2; // +1 for checkbox, +1 for ACTIONS column
-  }, [SYSTEM_COLUMN_KEYS, visibleColumnKeys, customFieldsOnly]);
+  }, [SYSTEM_COLUMN_KEYS, displayed, customFieldsOnly]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -548,7 +556,12 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
             </button>
           )}
           <button
-            onClick={() => setShowColumnModal(true)}
+            type="button" className="btn btn-secondary" disabled={!compactAvailable}
+            aria-pressed={compactActive} onClick={() => setCompact(!compactActive)}>
+            {compactActive ? 'Full table' : 'Compact'}
+          </button>
+          <button
+            onClick={() => { setCompact(false); setShowColumnModal(true); }}
             style={{
               backgroundColor: '#F8FAFC',
               border: '1px solid #CBD5E1',
@@ -666,7 +679,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
 
       {/* Table Container */}
       <div className="table-card-container">
-        <table className="buildcrm-table">
+        <table className={compactActive ? 'buildcrm-table compact-leads' : 'buildcrm-table'}>
           <thead>
             <tr>
               <th style={{ width: '36px', textAlign: 'center' }}>
@@ -679,88 +692,79 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                   aria-label="Select all customers on page"
                 />
               </th>
-              {visibleColumnKeys.includes('customerId') && (
-                <th onClick={() => handleSort('customerId')} style={{ width: '110px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>CUSTOMER ID</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('customerId') && (
+                <th scope="col" aria-sort={sortBy === 'customerId' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('customerId')}>
+                    CUSTOMER ID {sortBy === 'customerId' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('customerName') && (
-                <th onClick={() => handleSort('data.customerName')} style={{ minWidth: '220px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>CUSTOMER NAME</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('customerName') && (
+                <th scope="col" aria-sort={sortBy === 'data.customerName' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('data.customerName')}>
+                    CUSTOMER NAME {sortBy === 'data.customerName' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('phone') && (
-                <th style={{ width: '125px', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>MOBILE</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('phone') && (
+                <th scope="col" aria-sort={sortBy === 'data.phone' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('data.phone')}>
+                    MOBILE {sortBy === 'data.phone' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('customerType') && (
-                <th style={{ width: '130px', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>CUSTOMER TYPE</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('customerType') && (
+                <th scope="col" aria-sort={sortBy === 'data.customerType' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('data.customerType')}>
+                    CUSTOMER TYPE {sortBy === 'data.customerType' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('houseStage') && (
-                <th style={{ width: '115px', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>HOUSE STAGE</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('houseStage') && (
+                <th scope="col" aria-sort={sortBy === 'data.houseStage' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('data.houseStage')}>
+                    HOUSE STAGE {sortBy === 'data.houseStage' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('status') && (
-                <th style={{ width: '135px', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>STATUS</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('status') && (
+                <th scope="col" aria-sort={sortBy === 'data.status' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('data.status')}>
+                    STATUS {sortBy === 'data.status' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('quotationValue') && (
-                <th style={{ width: '125px', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>QUOTATION VALUE</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('quotationValue') && (
+                <th scope="col" aria-sort={sortBy === 'data.quotationValue' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('data.quotationValue')}>
+                    QUOTATION VALUE {sortBy === 'data.quotationValue' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('nextFollowUp') && (
-                <th style={{ width: '125px', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>NEXT FOLLOW-UP</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('nextFollowUp') && (
+                <th scope="col" aria-sort={sortBy === 'data.nextFollowUp' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('data.nextFollowUp')}>
+                    NEXT FOLLOW-UP {sortBy === 'data.nextFollowUp' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('salesperson') && (
-                <th style={{ width: '135px', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>SALESPERSON</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('salesperson') && (
+                <th scope="col" aria-sort={sortBy === 'data.salesperson' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('data.salesperson')}>
+                    SALESPERSON {sortBy === 'data.salesperson' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('notes') && (
+              {displayed.includes('notes') && (
                 <th style={{ width: '160px', whiteSpace: 'nowrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <span>SHOWROOM REMARKS & NOTES</span>
@@ -768,16 +772,15 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                 </th>
               )}
 
-              {visibleColumnKeys.includes('createdAt') && (
-                <th onClick={() => handleSort('createdAt')} style={{ width: '125px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>CREATED DATE</span>
-                    <ArrowUpDown size={11} color="var(--text-light)" />
-                  </div>
+              {displayed.includes('createdAt') && (
+                <th scope="col" aria-sort={sortBy === 'createdAt' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="lead-sort" onClick={() => handleSort('createdAt')}>
+                    CREATED DATE {sortBy === 'createdAt' ? (sortOrder === 'asc' ? '↑' : '↓') : <ArrowUpDown size={11} aria-hidden="true" />}
+                  </button>
                 </th>
               )}
 
-              {visibleColumnKeys.includes('createdBy') && (
+              {displayed.includes('createdBy') && (
                 <th style={{ width: '125px', whiteSpace: 'nowrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <span>CREATED BY</span>
@@ -786,7 +789,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                 </th>
               )}
 
-              {customFieldsOnly.map((f) => visibleColumnKeys.includes(f.name) && (
+              {customFieldsOnly.map((f) => displayed.includes(f.name) && (
                 <th key={f.name} style={{ width: '130px', whiteSpace: 'nowrap' }}>
                   <span>{f.label.toUpperCase()}</span>
                 </th>
@@ -913,7 +916,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                         aria-label={`Select ${data.customerName || c.customerId}`}
                       />
                     </td>
-                    {visibleColumnKeys.includes('customerId') && (
+                    {displayed.includes('customerId') && (
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                           <span
@@ -947,8 +950,8 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('customerName') && (
-                      <td style={{ minWidth: '220px', whiteSpace: 'nowrap' }}>
+                    {displayed.includes('customerName') && (
+                      <td data-label="Customer" style={{ minWidth: '220px', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                           <div
                             className="avatar-initial"
@@ -974,7 +977,8 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                                 </span>
                               )}
                             </div>
-                            {data.location ? (
+                            {compactActive && <small className="compact-id">{c.customerId}</small>}
+                            {!compactActive && data.location ? (
                               <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '3px', marginTop: '1px', whiteSpace: 'nowrap' }}>
                                 <MapPin size={10} color="var(--text-light)" />
                                 <span>{data.location}</span>
@@ -985,8 +989,8 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('phone') && (
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                    {displayed.includes('phone') && (
+                      <td data-label="Phone" style={{ whiteSpace: 'nowrap' }}>
                         {data.phone ? (
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px' }}>
                             <a
@@ -1024,7 +1028,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('customerType') && (
+                    {displayed.includes('customerType') && (
                       <td style={{ whiteSpace: 'nowrap' }}>
                         {data.customerType ? (
                           <span
@@ -1039,7 +1043,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('houseStage') && (
+                    {displayed.includes('houseStage') && (
                       <td style={{ whiteSpace: 'nowrap' }}>
                         {data.houseStage ? (
                           <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)', fontWeight: '500' }}>
@@ -1051,8 +1055,8 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('status') && (
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                    {displayed.includes('status') && (
+                      <td data-label="Stage" style={{ whiteSpace: 'nowrap' }}>
                         {data.status ? (
                           <span
                             className="status-dot-capsule"
@@ -1067,16 +1071,16 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('quotationValue') && (
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                    {displayed.includes('quotationValue') && (
+                      <td data-label="Quote" style={{ whiteSpace: 'nowrap' }}>
                         <span style={{ fontWeight: '800', color: quotationFormatted !== '—' ? 'var(--text-primary)' : 'var(--text-light)', fontSize: '13px' }}>
                           {quotationFormatted}
                         </span>
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('nextFollowUp') && (
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                    {displayed.includes('nextFollowUp') && (
+                      <td data-label="Next call" style={{ whiteSpace: 'nowrap' }}>
                         {followUpFormatted !== '—' ? (
                           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#059669', fontSize: '12px', fontWeight: '500' }}>
                             <Calendar size={12} color="#10B981" />
@@ -1088,7 +1092,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('salesperson') && (
+                    {displayed.includes('salesperson') && (
                       <td style={{ whiteSpace: 'nowrap' }}>
                         {salesperson !== '—' ? (
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1118,7 +1122,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('notes') && (
+                    {displayed.includes('notes') && (
                       <td style={{ maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {data.notes || c.notes ? (
                           <span
@@ -1145,7 +1149,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('createdAt') && (
+                    {displayed.includes('createdAt') && (
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)', fontWeight: '500' }}>
                           {createdDateFormatted}
@@ -1153,7 +1157,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {visibleColumnKeys.includes('createdBy') && (
+                    {displayed.includes('createdBy') && (
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)', fontWeight: '500' }}>
                           {c.createdBy?.name || 'System'}
@@ -1161,7 +1165,7 @@ export const CustomerListTable = ({ onAddCustomer, onEditCustomer, onViewCustome
                       </td>
                     )}
 
-                    {customFieldsOnly.map((f) => visibleColumnKeys.includes(f.name) && (
+                    {customFieldsOnly.map((f) => displayed.includes(f.name) && (
                       <td key={f.name} style={{ whiteSpace: 'nowrap' }}>
                         <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
                           {data[f.name] !== undefined && data[f.name] !== null ? String(data[f.name]) : '—'}

@@ -204,6 +204,50 @@ module.exports = async ({ makeRequest, ownerToken }) => {
   after = await fill(today);
   check(after.followUpsCount === beforeFollow.followUpsCount + 1, 'a lead followed up today counts once, not as its lifetime total of 8', { before: beforeFollow.followUpsCount, after: after.followUpsCount });
 
+  const shiftDay = '2019-10-12';
+  const bills = [];
+  for (const [name, amount] of [['Shift A', 24000], ['Shift B', 76000]]) {
+    bills.push(await Customer.create({
+      customerId: 'SHIFT-' + amount, formVersion: 1, status: 'Order Confirmed',
+      data: { entryDate: '2019-09-20', orderDate: shiftDay, orderValue: amount, salesperson: name, status: 'Order Confirmed' },
+    }));
+  }
+  const shift = async (staffName, salesValue) => {
+    const result = await mine('/api/kpi', 'POST', { staffName, date: shiftDay, salesValue, ordersCount: salesValue ? 1 : 0 });
+    check(result.status === 200, 'saved shift ' + staffName, result.data);
+  };
+  const verifyDay = async (expected, count) => {
+    const read = async path => (await mine('/api/' + path)).data.data;
+    const day = (await read('kpi/day-performance?date=' + shiftDay)).kpi;
+    const trend = (await read('kpi/daily-trends?month=2019-10')).trends[11];
+    const summary = (await read('kpi/summary?month=2019-10')).summary;
+    const dashboard = (await read('dashboard/metrics?month=2019-10')).kpi;
+    const annual = (await read('dashboard/yearly?year=2019')).months[9];
+    const target = await read('dashboard/target-progress?month=2019-10');
+    check([day.salesValue, trend.salesValue, summary.totalSalesValue, dashboard.actualSales, annual.sales, target.actualSales]
+      .every(v => v === expected) && [day.ordersCount, trend.ordersCount, summary.totalOrdersCount, dashboard.orders, annual.orders]
+      .every(v => v === count), 'all booking totals agree at ' + expected, { day, trend, summary, dashboard, annual });
+  };
+  await shift('Shift A', 24000);
+  await verifyDay(100000, 2);
+  await shift('Shift A', 30000);
+  await verifyDay(106000, 2);
+  await shift('Shift A', 0);
+  await verifyDay(76000, 1);
+  await shift('Showroom Team', 40000);
+  await verifyDay(40000, 1);
+  const ids = bills.map(b => String(b._id));
+  const batch = (ids, nextFollowUp) => mine('/api/customers/bulk-update', 'POST', { ids, nextFollowUp });
+  const oversized = await batch([...ids, ...Array.from({ length: 199 }, (_, n) => 'additional-' + n)], '2028-02-29');
+  check(oversized.status === 400 && /201/.test(oversized.data.message) &&
+    !(await Customer.findById(ids[0]).lean()).data.nextFollowUp, 'reject oversized batches before any writes');
+  for (const day of ['2027-02-31', '2027-02-29', '2028-04-31', '2027-01-01T00:00:00Z']) {
+    check((await batch(ids, day)).status === 400, 'strict bulk calendar day ' + day);
+  }
+  check((await batch(ids, '2028-02-29')).data.updatedCount === 2, 'valid leap day batch');
+  await Customer.deleteMany({ _id: { $in: ids } });
+  await DailyKPI.deleteMany({ dateString: shiftDay });
+
   console.log('\n[Calculations] KPI trends and summary when only some people have a saved sheet...');
   const trendOrder = await mine('/api/customers', 'POST', lead('Trend Order', '9000040001', { salesperson: 'Trend Tester', status: 'Order Confirmed', orderValue: 90000, quotationValue: 90000 }));
   check(trendOrder.status === 201, 'a confirmed order for a person with no KPI sheet is saved');

@@ -124,7 +124,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
   const { isToneDown } = useToneDown();
   const thisMonth = currentMonthStr();
 
-  const [metrics, setMetrics] = useState(null);
+  const [loadedMetrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -136,6 +136,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
   const [viewMode, setViewMode] = useState('month'); // 'month' | 'year'
   const [detailKind, setDetailKind] = useState(null); // 'revenue' | 'funnel' | 'followups' | 'pipeline'
 
+  const metrics = loadedMetrics?.month === selectedMonth ? loadedMetrics : null;
   const reqId = useRef(0);
   const mounted = useRef(true);
 
@@ -176,6 +177,8 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
 
   // Month change: never show the previous month's numbers under the new month's label
   useEffect(() => {
+    setError(null);
+    setLastUpdated(null);
     setMetrics((prev) => (prev && prev.month === selectedMonth ? prev : null));
     fetchDashboardData();
   }, [selectedMonth, fetchDashboardData]);
@@ -348,7 +351,7 @@ export const ExecutiveDashboardView = ({ onViewAll } = {}) => {
 
           <span className="dash-updated" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: error ? '#B45309' : '#64748B', fontWeight: '600' }}>
             <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: error ? '#F59E0B' : '#10B981', display: 'inline-block' }} />
-            {error ? (metrics ? 'Showing last loaded data' : 'Not connected') : refreshing ? 'Updating…' : lastUpdated ? `Updated ${timeAgo(lastUpdated)}` : 'Live'}
+            {error ? (metrics ? 'Offline · Last updated ' + new Date(lastUpdated).toLocaleTimeString() : 'Not connected') : refreshing ? 'Updating…' : lastUpdated ? `Updated ${timeAgo(lastUpdated)}` : 'Loading…'}
           </span>
         </div>
 

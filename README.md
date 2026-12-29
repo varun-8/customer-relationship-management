@@ -336,7 +336,7 @@ An empty database starts with one owner account:
 
 ### Pipeline and report compatibility
 
-Confirm orders with an explicit stage and a positive order amount. Free-text notes, estimates and tile budgets do not establish a sale. Historical orders without a recorded value still appear as orders, but their estimates no longer count as sales. Review these records against actual invoices before correcting them. Saved KPI totals can still override lower CRM totals.
+Confirm orders with an explicit stage and a positive order amount. Free-text notes, estimates and tile budgets do not establish a sale. Historical orders without a recorded value still appear as orders, but their estimates no longer count as sales. Review these records against actual invoices before correcting them. A saved shift replaces the calculated figures for that person and day, even for an explicit zero. Other staff retain their calculated figures. A saved team sheet overrides the whole day for team totals. Order-level CRM reports still show the underlying orders.
 
 The form field `data.status` takes priority on legacy records. The top-level stage is the fallback, except for lifecycle flags such as `archived`. Customer edits accept either field and reject conflicting values. Reads do not migrate the database. Full backups preserve original fields.
 

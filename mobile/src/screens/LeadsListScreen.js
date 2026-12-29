@@ -71,8 +71,8 @@ export function LeadsListScreen({ changeLeadView, currentProfile, customers, fil
                   {
                     key: 'due',
                     label: 'Due',
-                    value: String(urgentCount),
-                    sub: urgentCount > 0 ? (followupCounts.overdue > 0 ? `${followupCounts.overdue} overdue` : 'today') : 'All clear',
+                    value: followupCounts.unavailable ? '—' : String(urgentCount),
+                    sub: followupCounts.unavailable ? 'Retry sync' : urgentCount > 0 ? (followupCounts.overdue > 0 ? `${followupCounts.overdue} overdue` : 'today') : 'All clear',
                     color: urgentCount === 0 ? 'green' : followupCounts.overdue > 0 ? 'red' : 'amber',
                     icon: urgentCount > 0 ? 'alarm' : 'checkmark-done',
                     onPress: () => {

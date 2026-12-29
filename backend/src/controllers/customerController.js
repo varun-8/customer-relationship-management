@@ -246,8 +246,8 @@ const syncCustomerLostSaleStatus = async (customer, mergedData, user) => {
           quoteValue: Number(mergedData.quotationValue || mergedData.tileBudget || 0),
           products: reqArr,
           salesperson: mergedData.salesperson || user?.name || 'Staff',
-          lostReason: mergedData.lostReason || 'Pipeline Status updated to Lost in Customer Section',
-          competitor: mergedData.lostCompetitor || 'Unknown Dealer',
+          lostReason: mergedData.lostReason || 'Not recorded',
+          competitor: mergedData.lostCompetitor || 'Not recorded',
           priceDifference: Number(mergedData.priceDifference || 0),
           date: new Date(),
           dateString: toDateString(new Date()),
@@ -654,12 +654,18 @@ const bulkUpdateCustomers = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Select at least one customer.' });
     }
     const cleanSales = typeof salesperson === 'string' && salesperson.trim() ? salesperson.trim() : '';
-    const cleanFollow = typeof nextFollowUp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(nextFollowUp.trim()) ? nextFollowUp.trim() : '';
+    if (ids.length > 200) {
+      return res.status(400).json({ success: false, message: `Selected ${ids.length} customers. Maximum 200 per update. No changes made.` });
+    }
+    const cleanFollow = typeof nextFollowUp === 'string' ? nextFollowUp.trim() : '';
+    if (nextFollowUp != null && nextFollowUp !== '' && !require('../utils/input').isRealDay(cleanFollow)) {
+      return res.status(400).json({ success: false, message: 'Choose a valid calendar date (YYYY-MM-DD).' });
+    }
     if (!cleanSales && !cleanFollow) {
       return res.status(400).json({ success: false, message: 'Choose a new salesperson or follow-up date.' });
     }
 
-    const safeIds = ids.slice(0, 200).map((id) => String(id).trim()).filter(Boolean);
+    const safeIds = ids.map((id) => String(id).trim()).filter(Boolean);
     const objIds = safeIds.filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
     const customers = await Customer.find({
       $or: [{ _id: { $in: objIds } }, { customerId: { $in: safeIds } }],

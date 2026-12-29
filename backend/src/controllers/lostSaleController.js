@@ -118,7 +118,7 @@ exports.createLostSale = async (req, res) => {
       products: Array.isArray(products) && products.length > 0 ? products : ['Tile'],
       salesperson: salesperson.trim(),
       lostReason: lostReason.trim(),
-      competitor: competitor ? competitor.trim() : 'Unknown / Local Dealer',
+      competitor: competitor ? competitor.trim() : 'Not recorded',
       priceDifference: numPriceDiff,
       priceDiffPercentage: calculatedPercent,
       date: targetDate,

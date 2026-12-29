@@ -65,6 +65,7 @@ export function MobileFollowupSheet({
   onRecordLost,
   openWhatsApp,
   isOnline = true,
+  queue = {},
 }) {
   const [localSearch, setLocalSearch] = useState('');
   const [selectedDetailItem, setSelectedDetailItem] = useState(null);
@@ -266,12 +267,12 @@ export function MobileFollowupSheet({
   return (
     <View style={styles.container}>
       {/* Offline Status & Cloud Reconnect Banner */}
-      {!isOnline && (
+      {(!isOnline || queue.error) && (
         <View style={styles.offlineBanner}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
             <View style={styles.offlineDot} />
             <Text style={styles.offlineBannerText}>
-              Offline Mode • Showing {displayedFollowups.length} local leads
+              {queue.error ? 'Schedule unavailable' : 'Offline'}{queue.updated ? ' · Last updated ' + queue.updated : ''}
             </Text>
           </View>
           <TouchableOpacity
@@ -368,7 +369,7 @@ export function MobileFollowupSheet({
                 items={statItems.map((tab) => ({
                   key: tab.id,
                   label: SHORT_LABEL[tab.id] || tab.label,
-                  value: String(tab.count),
+                  value: queue.error || queue.pending ? '—' : String(tab.count),
                   color: { today: 'amber', overdue: 'red', upcoming: 'blue' }[tab.id] || 'teal',
                   icon: { today: 'today-outline', overdue: 'alert-circle-outline', upcoming: 'calendar-outline', all: 'layers-outline' }[tab.id],
                   selected: activeTab === tab.id,
@@ -385,12 +386,13 @@ export function MobileFollowupSheet({
           <TouchableOpacity key={id} accessibilityRole="button" accessibilityState={{ selected: activeTab === id }}
             style={{ padding: 12 }} onPress={() => onTabChange(id)}>
             <Text style={{ fontWeight: activeTab === id ? '800' : '400' }}>
-              {id === 'future' ? 'Later' : 'Unscheduled'} ({activeCounts[id] || 0})
+              {id === 'future' ? 'Later' : 'Unscheduled'} ({queue.error || queue.pending ? '—' : activeCounts[id] || 0})
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
+      {isOnline && !queue.error && queue.updated && <Text style={{ color: '#475569', paddingHorizontal: 16 }}>Updated {queue.updated}</Text>}
       {/* In-List Search Toolbar */}
       <View style={styles.filterToolbar}>
         <View style={styles.searchBar}>
@@ -423,7 +425,7 @@ export function MobileFollowupSheet({
           refreshControl={
             <RefreshControl refreshing={refreshing || (loading && displayedFollowups.length > 0)} onRefresh={onRefresh} tintColor="#2563EB" />
           }
-          ListEmptyComponent={
+          ListEmptyComponent={queue.error || queue.pending ? <Text style={{ padding: 16 }}>{queue.error || 'Loading schedule…'}</Text> :
             <View style={styles.emptyBox}>
               <Text style={styles.emptyTitle}>
                 {localSearch

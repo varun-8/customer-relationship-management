@@ -83,6 +83,7 @@ const MainAppContent = () => {
   useEffect(() => {
     if (!user) return;
     const handleGlobalKeys = (e) => {
+      if (e.defaultPrevented || document.querySelector('[aria-modal="true"], [role="dialog"]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
         if (canAccess('customers')) {
           e.preventDefault();

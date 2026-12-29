@@ -51,6 +51,8 @@ with sync_playwright() as w:
     expect(new).to_be_hidden()
     add.click()
     new.get_by_placeholder(name).fill('Discard me')
+    page.keyboard.press('Control+k')
+    expect(new.get_by_placeholder(name)).to_be_focused()
     page.keyboard.press('Escape')
     discard = page.get_by_role('dialog', name='Discard Unsaved Changes?')
     focus_inside(discard)
@@ -80,6 +82,8 @@ with sync_playwright() as w:
     edit.get_by_text('Save customer').click()
     lost = page.get_by_role('dialog', name=re.compile('Record Lost Sale'))
     focus_inside(lost)
+    page.keyboard.press('Control+k')
+    focus_inside(lost)
     page.keyboard.press('Escape')
     expect(lost).to_be_hidden()
     expect(edit).to_be_hidden()
@@ -108,6 +112,85 @@ with sync_playwright() as w:
     expect(page.locator('.pagination-container')).to_contain_text('Showing 11 to 12 of 12')
     expect(page.locator('[title="Edit Customer"]')).to_have_count(2)
     expect(search).to_have_value('Pagination')
+    sort = page.locator('th').filter(has_text='CUSTOMER NAME')
+    sort.get_by_role('button').press('Enter')
+    expect(sort).to_have_attribute('aria-sort', re.compile('ascending|descending'))
+
+    def click(label):
+        page.get_by_text(label, exact=True).first.click()
+
+    click('Reports & PDF Center')
+    click('Leads & Pipeline')
+    table = page.locator('.report-data-table tbody')
+    expect(table).to_contain_text('Pagination')
+    block = '**/api/lost-sales?*'
+    lost_tab = page.get_by_text('Lost Sales Intel', exact=True).last
+    page.route(block, lambda route: route.abort())
+    lost_tab.click()
+    expect(page.get_by_text('Report unavailable.')).to_be_visible(timeout=15000)
+    csv = page.locator('[title="Download Raw Data as CSV Spreadsheet"]')
+    expect(csv).to_be_disabled()
+    expect(page.locator('body')).not_to_contain_text('Pagination')
+    page.unroute(block)
+    click('Retry')
+    expect(table).to_contain_text('Browser Edited')
+    with page.expect_download() as download:
+        csv.click()
+    content = download.value.path().read_text(encoding='utf-8-sig')
+    assert 'Browser Edited' in content and 'Pagination' not in content
+    assert 'Local Competitor' not in content and 'Price High' not in content
+    click('Leads & Pipeline')
+    expect(table).to_contain_text('Pagination')
+    held = []
+    page.route(block, lambda route: held.append(route))
+    with page.expect_request(block):
+        lost_tab.click()
+    click('Leads & Pipeline')
+    expect(table).to_contain_text('Pagination')
+    held[0].fulfill(status=200, json={'success': True, 'lostSales': []})
+    page.unroute(block)
+    expect(table).to_contain_text('Pagination')
+    print('Report failure, retry, CSV and delayed response passed')
+    from datetime import date, timedelta
+    for i, offset in enumerate([-1, 0, 0, 1]):
+        day = (date.today() + timedelta(days=offset)).isoformat()
+        record = dict(rows[0], customerName=f'Audit Call {i}', phone=f'900012345{i}',
+                      nextFollowUp=day, quotationValue=410000, leadTemperature='Hot')
+        res = page.request.post('http://127.0.0.1:5000/api/customers',
+                                headers={'Authorization': 'Bearer ' + token}, data={'data': record})
+        assert res.ok, res.status
+    click('Follow-up Logs')
+    page.locator('select').filter(has=page.locator('option[value=this_month]')).select_option('all')
+    page.locator('select').filter(has=page.locator('option[value=overdue]')).select_option('overdue')
+    for value in ('Audit Call 0', 'Overdue', 'HOT', (date.today() - timedelta(days=1)).isoformat()):
+        expect(table).to_contain_text(value)
+    click('Follow-up Sheet')
+    field = page.get_by_placeholder('Search by customer name, phone, requirement...')
+    expect(page.locator('body')).to_contain_text('Audit Call 1')
+    field.fill('no-match')
+    expect(page.get_by_text('No follow-up records found')).to_be_visible()
+    field.fill('')
+    for i in (1, 2):
+        expect(page.locator('body')).to_contain_text(f'Audit Call {i}')
+    print('Scheduled dates, priority and clearing search passed')
+    block = '**/api/followups?*'
+    page.route(block, lambda route: route.abort())
+    page.get_by_role('button', name=re.compile('Later')).first.click()
+    expect(page.get_by_text('Unable to Load Follow-up Schedule')).to_be_visible(timeout=15000)
+    expect(page.locator('body')).not_to_contain_text('Audit Call 1')
+    page.unroute(block)
+    page.get_by_role('button', name=re.compile('Retry')).first.click()
+    expect(page.get_by_text('No follow-up records found')).to_be_visible()
+    click('Daily Showroom KPI')
+    expect(page.locator('.kpi-stat-value').first).to_be_visible()
+    block = '**/api/kpi/day-performance?*'
+    page.route(block, lambda route: route.abort())
+    click('Yesterday')
+    expect(page.get_by_text('Unable to Load KPI Performance Data')).to_be_visible(timeout=15000)
+    expect(page.locator('.kpi-stat-value')).to_have_count(0)
+    page.unroute(block)
+    page.get_by_role('button', name=re.compile('Retry')).first.click()
+    expect(page.locator('.kpi-stat-value').first).to_be_visible()
     assert not errors, errors
     print('Page failure and retry passed')
     browser.close()

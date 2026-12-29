@@ -1,5 +1,6 @@
+import { useScopedData } from '../../hooks/useScopedData';
 import { localDay } from '../../utils/calendar';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   FileText,
   Download,
@@ -222,7 +223,7 @@ export const ReportsView = () => {
   const toast = useToast();
 
   const [activeReportId, setActiveReportId] = useState('executive');
-  const [loading, setLoading] = useState(false);
+
   const [staffList, setStaffList] = useState([]);
   const [showAiModal, setShowAiModal] = useState(false);
 
@@ -239,7 +240,7 @@ export const ReportsView = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Raw API Data Storage
-  const [reportData, setReportData] = useState([]);
+
 
   // Load Staff dropdown on mount
   useEffect(() => {
@@ -283,31 +284,41 @@ export const ReportsView = () => {
   }, [datePreset, startDate, endDate]);
 
   // Fetch Report Data based on Active Tab
-  const fetchReportData = useCallback(async () => {
-    setLoading(true);
-    try {
-      if (activeReportId === 'executive' || activeReportId === 'customers') {
-        const res = await api.getAllCustomers();
-        setReportData(res.data);
-      } else if (activeReportId === 'followups') {
-        const res = await api.getFollowupsList({ limit: 1000 });
-        setReportData(res?.data?.followups || res?.data || []);
-      } else if (activeReportId === 'lost') {
-        const res = await api.getLostSales({ limit: 1000 });
-        setReportData(res?.data?.lostSales || res?.data || []);
-      } else if (activeReportId === 'quotations') {
-        const res = await api.getQuotations({ limit: 1000 });
-        setReportData(Array.isArray(res?.data) ? res.data : (res?.data?.quotations || []));
-      } else if (activeReportId === 'referrers') {
-        const res = await api.getReferrers();
-        setReportData(Array.isArray(res?.data) ? res.data : []);
-      } else if (activeReportId === 'staff') {
-        const [usersRes, custRes] = await Promise.all([
-          api.getUsers(),
-          api.getAllCustomers(),
-        ]);
-        const users = usersRes?.data || [];
-        const customers = custRes?.data?.customers || custRes?.data || [];
+  const { data: reportData, error, updated, loading, refresh: fetchReportData } = useScopedData(activeReportId, async () => {
+    const rows = (res, field) => {
+      const data = field && !Array.isArray(res?.data) ? res?.data?.[field] : res?.data;
+      if (!res?.success || !Array.isArray(data)) throw new Error(res?.message || 'Invalid report response');
+      return data;
+    };
+    switch (activeReportId) {
+      case 'executive':
+      case 'customers':
+        return rows(await api.getAllCustomers());
+      case 'followups':
+        return rows(await api.getFollowupsList({ tab: 'all' }), 'followups');
+      case 'lost': {
+        const records = [];
+        for (let page = 1; ; page++) {
+          const response = await api.getLostSales({ limit: 500, page });
+          records.push(...rows(response, 'lostSales'));
+          if (page >= (response.totalPages || 1)) {
+            if (response.total != null && records.length !== response.total) throw new Error('Report changed during download. Retry.');
+            return records.map(row => ({
+              ...row,
+              lostReason: row.lostReason === 'Pipeline Status updated to Lost in Customer Section' ? '' : row.lostReason,
+              competitor: ['Unknown Dealer', 'Unknown / Local Dealer'].includes(row.competitor) ? '' : row.competitor,
+            }));
+          }
+        }
+      }
+      case 'quotations':
+        return rows(await api.getQuotations({ limit: 1000 }), 'quotations');
+      case 'referrers':
+        return rows(await api.getReferrers());
+      case 'staff': {
+        const [usersRes, custRes] = await Promise.all([api.getUsers(), api.getAllCustomers()]);
+        const users = rows(usersRes);
+        const customers = rows(custRes, 'customers');
 
         // Aggregate staff metrics
         const staffMetrics = users.map((u) => {
@@ -344,19 +355,11 @@ export const ReportsView = () => {
             totalQuoteValue: totalQuotes,
           };
         });
-        setReportData(staffMetrics);
+        return staffMetrics;
       }
-    } catch (err) {
-      console.error('Error fetching report data:', err);
-      toast.error('Failed to load report dataset: ' + (err.message || 'Server error'));
-    } finally {
-      setLoading(false);
+      default: throw new Error('Unknown report');
     }
-  }, [activeReportId, toast]);
-
-  useEffect(() => {
-    fetchReportData();
-  }, [fetchReportData]);
+  });
   useLiveEvents(['customers', 'quotations', 'referrers', 'followups', 'lost-sales'], fetchReportData);
   useEffect(() => {
     window.addEventListener('vasantham_manual_refresh', fetchReportData);
@@ -399,7 +402,8 @@ export const ReportsView = () => {
         const sel = selectedStatus.toLowerCase();
         // Handle priority/category mapping for followups & lost sales
         if (activeReportId === 'followups') {
-          return String(item.priority || item.status || '').toLowerCase() === sel;
+          if (sel === 'pending') return ['today', 'upcoming', 'future'].includes(item.bucket);
+          return item.bucket === sel || item.leadTemperature?.toLowerCase() === sel;
         }
         if (activeReportId === 'lost') {
           return String(item.reason || item.lostReason || '').toLowerCase() === sel;
@@ -462,6 +466,11 @@ export const ReportsView = () => {
           const data = extractDataObj(item);
           const day = data.orderDate || data.entryDate;
           if (day) return day >= computedDateRange.start && day <= computedDateRange.end;
+        }
+        if (activeReportId === 'followups' || activeReportId === 'lost') {
+          const day = activeReportId === 'followups' ? item.nextFollowUp : item.dateString;
+          if (day) return day >= computedDateRange.start && day <= computedDateRange.end;
+          if (activeReportId === 'followups') return false;
         }
         const dateVal = item.createdAt || item.date || item.lastActivityDate || item.entryDate;
         if (!dateVal) return true;
@@ -633,16 +642,16 @@ export const ReportsView = () => {
     }
 
     if (activeReportId === 'followups') {
-      const overdueCount = filteredRecords.filter((f) => String(f.status).toLowerCase() === 'overdue').length;
-      const pendingCount = filteredRecords.filter((f) => String(f.status).toLowerCase() === 'pending').length;
-      const completedCount = filteredRecords.filter((f) => String(f.status).toLowerCase() === 'completed').length;
+      const overdueCount = filteredRecords.filter((f) => f.bucket === 'overdue').length;
+      const pendingCount = filteredRecords.filter((f) => ['today', 'upcoming', 'future'].includes(f.bucket)).length;
+      const dueToday = filteredRecords.filter(f => f.bucket === 'today').length;
 
       return {
         summaryCards: [
           { label: 'Total Follow-up Logs', value: filteredRecords.length, color: '#D97706' },
           { label: 'Overdue Follow-ups', value: overdueCount, color: '#E11D48' },
           { label: 'Pending Calls', value: pendingCount, color: '#2563EB' },
-          { label: 'Completed Follow-ups', value: completedCount, color: '#059669' },
+          { label: 'Due Today', value: dueToday, color: '#059669' },
         ],
         columns: [
           { header: 'Customer Name', dataKey: 'name', width: 36, align: 'left' },
@@ -655,11 +664,9 @@ export const ReportsView = () => {
         rows: filteredRecords.map((item) => ({
           name: extractCustomerName(item),
           phone: extractPhone(item),
-          priority: (item.priority || 'Medium').toUpperCase(),
-          scheduleDate: item.nextFollowupDate
-            ? new Date(item.nextFollowupDate).toLocaleDateString('en-IN')
-            : '-',
-          status: (item.status || 'Pending').toUpperCase(),
+          priority: (item.leadTemperature || '—').toUpperCase(),
+          scheduleDate: item.nextFollowUp || '—',
+          status: ({ today: 'Today', overdue: 'Overdue', upcoming: 'Next 7 days', future: 'Later', unscheduled: 'Unscheduled' })[item.bucket] || '—',
           assignedTo: extractSalesperson(item),
         })),
       };
@@ -667,17 +674,17 @@ export const ReportsView = () => {
 
     if (activeReportId === 'lost') {
       // Group lost reasons to find primary reason
-      const reasonCounts = {};
-      const compCounts = {};
+      const reasonCounts = Object.create(null);
+      const compCounts = Object.create(null);
       filteredRecords.forEach((r) => {
-        const re = r.reason || r.lostReason || 'Price High';
-        const cp = r.competitor || 'Local Competitor';
-        reasonCounts[re] = (reasonCounts[re] || 0) + 1;
-        compCounts[cp] = (compCounts[cp] || 0) + 1;
+        const re = r.reason || r.lostReason || 'Not recorded';
+        const cp = r.competitor || 'Not recorded';
+        if (re !== 'Not recorded') reasonCounts[re] = (reasonCounts[re] || 0) + 1;
+        if (cp !== 'Not recorded') compCounts[cp] = (compCounts[cp] || 0) + 1;
       });
 
-      const topReason = Object.keys(reasonCounts).sort((a, b) => reasonCounts[b] - reasonCounts[a])[0] || 'Price High';
-      const topComp = Object.keys(compCounts).sort((a, b) => compCounts[b] - compCounts[a])[0] || 'Competitor';
+      const topReason = Object.keys(reasonCounts).sort((a, b) => reasonCounts[b] - reasonCounts[a])[0] || 'Not recorded';
+      const topComp = Object.keys(compCounts).sort((a, b) => compCounts[b] - compCounts[a])[0] || 'Not recorded';
 
       return {
         summaryCards: [
@@ -699,8 +706,8 @@ export const ReportsView = () => {
           customerType: extractCustomerType(item),
           phone: extractPhone(item),
           requirement: extractRequirement(item),
-          reason: item.reason || item.lostReason || 'Price High',
-          competitor: item.competitor || 'Local Competitor',
+          reason: item.reason || item.lostReason || 'Not recorded',
+          competitor: item.competitor || 'Not recorded',
           salesExecutive: extractSalesperson(item),
         })),
       };
@@ -825,7 +832,7 @@ export const ReportsView = () => {
   // Handle PDF Export / Print / Download
   const handleGeneratePdf = async (actionType = 'download') => {
     const activeReport = REPORT_TYPES.find((r) => r.id === activeReportId);
-    if (!activeReport) return;
+    if (!activeReport || error || loading || !reportData) return;
 
     if (reportConfig.rows.length === 0) {
       toast.warning('No records found for the current report filters.');
@@ -864,7 +871,7 @@ export const ReportsView = () => {
   // Handle CSV Export
   const handleExportCsv = async () => {
     const activeReport = REPORT_TYPES.find((r) => r.id === activeReportId);
-    if (!activeReport || reportConfig.rows.length === 0) {
+    if (!activeReport || error || loading || !reportData || reportConfig.rows.length === 0) {
       toast.warning('No records to export.');
       return;
     }
@@ -894,7 +901,14 @@ export const ReportsView = () => {
               <button
                 key={report.id}
                 type="button"
-                onClick={() => setActiveReportId(report.id)}
+                onClick={() => {
+                  setActiveReportId(report.id);
+                  if (report.id === 'followups') setDatePreset('all');
+                  setSelectedStatus('all');
+                  setSelectedCustomerType('all');
+                  setSelectedRequirement('all');
+                  setSelectedLeadSource('all');
+                }}
                 className={`report-nav-card ${isActive ? 'report-nav-card-active' : ''}`}
                 style={{
                   borderColor: isActive ? report.color : undefined,
@@ -1077,14 +1091,14 @@ export const ReportsView = () => {
             <div className="filter-item">
               <label className="filter-label">
                 <Filter size={13} color="#E11D48" />
-                <span>{activeReportId === 'followups' ? 'Priority' : activeReportId === 'lost' ? 'Lost Reason' : 'Pipeline Status'}</span>
+                <span>{activeReportId === 'followups' ? 'Schedule / priority' : activeReportId === 'lost' ? 'Lost Reason' : 'Pipeline Status'}</span>
               </label>
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
                 className="filter-select"
               >
-                <option value="all">All {activeReportId === 'followups' ? 'Priorities' : activeReportId === 'lost' ? 'Reasons' : 'Statuses'}</option>
+                <option value="all">All {activeReportId === 'followups' ? 'calls' : activeReportId === 'lost' ? 'Reasons' : 'Statuses'}</option>
                 {(activeReportId === 'customers' || activeReportId === 'executive') && (
                   <>
                     <option value="New Lead">New Lead</option>
@@ -1100,8 +1114,12 @@ export const ReportsView = () => {
                   <>
                     <option value="pending">Pending</option>
                     <option value="overdue">Overdue</option>
-                    <option value="completed">Completed</option>
-                    <option value="high">High Priority</option>
+                    <option value="today">Today</option>
+                    <option value="upcoming">Next 7 days</option>
+                    <option value="future">Later</option>
+                    <option value="unscheduled">Unscheduled (All Time)</option>
+                    <option value="hot">Hot</option>
+                    <option value="warm">Warm</option>
                   </>
                 )}
                 {activeReportId === 'lost' && (
@@ -1209,7 +1227,7 @@ export const ReportsView = () => {
         const active = REPORT_TYPES.find((r) => r.id === activeReportId);
         const periodLabel = datePreset === 'all' ? 'All time' : datePreset.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
         const foot = reportConfig.footRow;
-        const total = foot ? [...foot].reverse().find((c) => c !== '' && c != null && c !== '-') : null;
+        const total = !error && !loading && foot ? [...foot].reverse().find((c) => c !== '' && c != null && c !== '-') : null;
         return (
           <div className="rpt-tiles">
             <div className="rpt-tile" style={{ '--accent': active?.color || '#2563EB' }}><span>Report</span><b>{active?.shortLabel}</b></div>
@@ -1223,15 +1241,15 @@ export const ReportsView = () => {
       <div className="reports-action-bar">
         <div className="action-bar-left">
           <span className="record-count-pill">
-            {reportConfig.rows.length} {reportConfig.rows.length === 1 ? 'Record' : 'Records'}
+            {error ? 'Unavailable' : loading ? 'Loading…' : reportConfig.rows.length + (reportConfig.rows.length === 1 ? ' Record' : ' Records')}
           </span>
-          {loading ? (
+          {error ? <span role="alert">Report unavailable. {error} <button className="btn btn-secondary" onClick={fetchReportData}>Retry</button></span> : loading ? (
             <span className="loading-badge">Loading records...</span>
           ) : (
             <span className="loading-badge">
               {reportConfig.rows.length > 50
                 ? `Showing first 50 rows on screen · All ${reportConfig.rows.length} included in exports`
-                : 'Ready to preview, print, or export'}
+                : reportConfig.rows.length ? 'Updated ' + updated : 'No matching records'}
             </span>
           )}
         </div>
@@ -1241,7 +1259,7 @@ export const ReportsView = () => {
             type="button"
             onClick={handleExportCsv}
             className="btn-report-outline btn-csv"
-            disabled={loading || reportConfig.rows.length === 0}
+            disabled={!!error || loading || !reportData || reportConfig.rows.length === 0}
             title="Download Raw Data as CSV Spreadsheet"
           >
             <FileSpreadsheet size={15} />
@@ -1252,7 +1270,7 @@ export const ReportsView = () => {
             type="button"
             onClick={() => handleGeneratePdf('preview')}
             className="btn-report-outline"
-            disabled={loading || reportConfig.rows.length === 0}
+            disabled={!!error || loading || !reportData || reportConfig.rows.length === 0}
             title="Preview PDF Document"
           >
             <Eye size={15} />
@@ -1263,7 +1281,7 @@ export const ReportsView = () => {
             type="button"
             onClick={() => handleGeneratePdf('print')}
             className="btn-report-outline"
-            disabled={loading || reportConfig.rows.length === 0}
+            disabled={!!error || loading || !reportData || reportConfig.rows.length === 0}
             title="Print Report"
           >
             <Printer size={15} />
@@ -1274,7 +1292,7 @@ export const ReportsView = () => {
             type="button"
             onClick={() => handleGeneratePdf('download')}
             className="btn-report-primary"
-            disabled={loading || reportConfig.rows.length === 0}
+            disabled={!!error || loading || !reportData || reportConfig.rows.length === 0}
           >
             <Download size={15} />
             <span>Download PDF</span>
@@ -1284,7 +1302,7 @@ export const ReportsView = () => {
 
       {/* 5. Live Report Preview Table */}
       <div className="report-table-wrapper">
-        {loading ? (
+        {error ? null : loading ? (
           <div className="reports-loading-state">
             <RefreshCw size={24} color="#2563EB" className="spin-anim" />
             <span style={{ fontSize: '13px', color: '#64748B', fontWeight: '600' }}>

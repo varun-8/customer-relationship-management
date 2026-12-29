@@ -1,3 +1,4 @@
+const { shiftScope } = require('../utils/shifts');
 const Customer = require('../models/Customer');
 const DailyKPI = require('../models/DailyKPI');
 const LostSale = require('../models/LostSale');
@@ -112,13 +113,15 @@ exports.getDashboardMetrics = async (req, res) => {
     const enableStaffTargets = targetDoc.enableStaffTargets !== false;
 
     // 2. Fetch all active customers, KPIs, and Lost Sales
-    const [allCustomers, allKpis, allLostSales, prevKpis] = await Promise.all([
+    const [allCustomers, rawKpis, allLostSales, rawPrev] = await Promise.all([
       Customer.find({ status: { $ne: 'archived' } }).select('-notes -updatedBy').lean(),
       DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).lean(),
       LostSale.find({ dateString: { $regex: `^${targetMonth}` }, status: { $ne: 'win_back' } }).lean(),
       DailyKPI.find({ dateString: { $regex: `^${prevMonth}` } }).lean(),
     ]);
 
+    const { sheets: allKpis, covers } = shiftScope(rawKpis);
+    const { sheets: prevKpis, covers: prevCovers } = shiftScope(rawPrev);
     // Accumulators for the smarter-dashboard widgets
     const daysInMonth = daysInMonthOf(targetMonth);
     const dayBuckets = {}; // 'YYYY-MM-DD' -> { sales, orders, walkins }
@@ -153,8 +156,7 @@ exports.getDashboardMetrics = async (req, res) => {
       const isTargetDisabled = !enableStaffTargets || (savedTargetObj && savedTargetObj.disabled === true);
       const targetVal = isTargetDisabled ? 0 : (savedTargetObj?.target || 0);
 
-      // CRM figures and KPI-sheet figures are kept apart: a sale that is in both is one sale, so the larger counts
-      // (the same rule as the showroom totals below)
+      // Saved shifts cover one person and day. Only uncovered bookings contribute CRM sales.
       staffMap[name] = {
         staff: name,
         target: targetVal,
@@ -225,16 +227,20 @@ exports.getDashboardMetrics = async (req, res) => {
 
         if (bookedMonth === targetMonth) {
           const val = c.orderValue;
-          monthOrdersCount += 1;
-          monthActualSales += val;
+
           source.revenue += val;
           type.revenue += val;
-          const bucket = dayBuckets[c.orderDate];
+          const covered = covers(c.orderDate, c.salesperson);
+          if (!covered) {
+            monthOrdersCount += 1;
+            monthActualSales += val;
+          }
+          const bucket = !covered && dayBuckets[c.orderDate];
           if (bucket) {
             bucket.orders += 1;
             bucket.sales += val;
           }
-          if (person) {
+          if (person && !covered) {
             person.crmSales += val;
             person.crmOrders += 1;
           }
@@ -251,7 +257,7 @@ exports.getDashboardMetrics = async (req, res) => {
         if (won) prev.converted += 1;
         if (IS_QUOTE(c)) prev.quotes += 1;
       }
-      if (bookedMonth === prevMonth) {
+      if (bookedMonth === prevMonth && !prevCovers(c.orderDate, c.salesperson)) {
         prev.orders += 1;
         prev.sales += c.orderValue;
         const dd = c.orderDate.slice(8, 10);
@@ -313,18 +319,18 @@ exports.getDashboardMetrics = async (req, res) => {
       }
     });
 
-    // If actualSales from DailyKPI is higher, use the higher verified total
+    // Combine saved shifts with uncovered CRM bookings
     const kpiTotalSales = allKpis.reduce((acc, k) => acc + (Number(k.salesValue) || 0), 0);
     const kpiTotalOrders = allKpis.reduce((acc, k) => acc + (Number(k.ordersCount) || 0), 0);
     const kpiTotalVisits = allKpis.reduce((acc, k) => acc + (Number(k.walkins?.visits) || 0), 0);
     const kpiTotalQuotes = allKpis.reduce((acc, k) => acc + (Number(k.walkins?.quotes) || 0), 0);
 
-    const finalActualSales = Math.max(monthActualSales, kpiTotalSales);
-    const finalOrdersCount = Math.max(monthOrdersCount, kpiTotalOrders);
+    const finalActualSales = monthActualSales + kpiTotalSales;
+    const finalOrdersCount = monthOrdersCount + kpiTotalOrders;
     const finalWalkinsCount = Math.max(monthWalkinsCount, kpiTotalVisits);
     const finalQuotesCount = Math.max(monthQuotesCount, kpiTotalQuotes);
 
-    // Daily trend: take the higher of CRM-derived vs staff-entered KPI figures per day
+    // Daily trend uses the same booking scope as monthly totals
     allKpis.forEach((k) => {
       const b = dayBuckets[k.dateString];
       if (!b) return;
@@ -336,21 +342,21 @@ exports.getDashboardMetrics = async (req, res) => {
       const b = dayBuckets[date];
       return {
         date,
-        sales: Math.max(b.sales, b.kSales),
-        orders: Math.max(b.orders, b.kOrders),
+        sales: b.sales + b.kSales,
+        orders: b.orders + b.kOrders,
         walkins: Math.max(b.walkins, b.kWalkins),
       };
     });
 
-    // Previous month: prefer the larger of CRM-derived and KPI-entered totals (same rule as the current month)
+    // Previous month follows the same coverage rule
     const prevKpiSales = prevKpis.reduce((a, k) => a + (Number(k.salesValue) || 0), 0);
     const prevKpiOrders = prevKpis.reduce((a, k) => a + (Number(k.ordersCount) || 0), 0);
     const prevKpiVisits = prevKpis.reduce((a, k) => a + (Number(k.walkins?.visits) || 0), 0);
     const prevKpiQuotes = prevKpis.reduce((a, k) => a + (Number(k.walkins?.quotes) || 0), 0);
     const previous = {
       month: prevMonth,
-      actualSales: Math.max(prev.sales, prevKpiSales),
-      orders: Math.max(prev.orders, prevKpiOrders),
+      actualSales: prev.sales + prevKpiSales,
+      orders: prev.orders + prevKpiOrders,
       walkins: Math.max(prev.walkins, prevKpiVisits),
       quotations: Math.max(prev.quotes, prevKpiQuotes),
     };
@@ -368,9 +374,9 @@ exports.getDashboardMetrics = async (req, res) => {
 
     // 4. Compile Salesperson Performance Matrix
     const salespersonPerformance = Object.values(staffMap).map((s) => {
-      const sales = Math.max(s.crmSales, s.kpiSales);
+      const sales = s.crmSales + s.kpiSales;
       const quotes = Math.max(s.crmQuotes, s.kpiQuotes);
-      const orders = Math.max(s.crmOrders, s.kpiOrders);
+      const orders = s.crmOrders + s.kpiOrders;
       const isOff = s.targetDisabled || s.target <= 0;
       const staffTarget = isOff ? 0 : s.target;
       const achieved = staffTarget > 0 ? Number(((sales / staffTarget) * 100).toFixed(1)) : 0;
@@ -497,7 +503,7 @@ exports.getDashboardMetrics = async (req, res) => {
     const previousDaily = Array.from({ length: daysInMonthOf(prevMonth) }, (_, i) => {
       const dd = pad2(i + 1);
       const kpiDay = prevKpis.filter((k) => k.dateString === `${prevMonth}-${dd}`).reduce((a, k) => a + (Number(k.salesValue) || 0), 0);
-      return { day: i + 1, sales: Math.max(prevDaySales[dd] || 0, kpiDay) };
+      return { day: i + 1, sales: (prevDaySales[dd] || 0) + kpiDay };
     });
 
     const insights = {
@@ -669,7 +675,7 @@ const cleanStaffName = (n) => String(n || '').replace(/\s*\(.*?\)\s*/g, ' ').tri
  * Month-by-month totals for one year. Same rule as the monthly dashboard: for each month the
  * larger of the CRM-derived figure and the staff-entered daily KPI figure is used.
  */
-const buildYearMonths = (year, customers, kpis, lostSales) => {
+const buildYearMonths = (year, customers, kpis, lostSales, covers) => {
   const months = Array.from({ length: 12 }, (_, i) => ({
     month: `${year}-${pad2(i + 1)}`,
     crm: { sales: 0, orders: 0, walkins: 0, quotes: 0 },
@@ -690,7 +696,7 @@ const buildYearMonths = (year, customers, kpis, lostSales) => {
         if (IS_QUOTE(c)) m.crm.quotes += 1;
       }
     }
-    if (c.status === 'Order Confirmed' && c.orderDate.startsWith(year + '-')) {
+    if (c.status === 'Order Confirmed' && c.orderDate.startsWith(year + '-') && !covers(c.orderDate, c.salesperson)) {
       const m = slot(c.orderDate);
       if (!m) return;
       m.crm.orders += 1;
@@ -716,8 +722,8 @@ const buildYearMonths = (year, customers, kpis, lostSales) => {
 
   return months.map((m) => ({
     month: m.month,
-    sales: Math.max(m.crm.sales, m.kpi.sales),
-    orders: Math.max(m.crm.orders, m.kpi.orders),
+    sales: m.crm.sales + m.kpi.sales,
+    orders: m.crm.orders + m.kpi.orders,
     walkins: Math.max(m.crm.walkins, m.kpi.walkins),
     quotes: Math.max(m.crm.quotes, m.kpi.quotes),
     lostValue: m.lostValue,
@@ -741,7 +747,7 @@ exports.getYearlyDashboard = async (req, res) => {
     const prevYear = String(Number(year) - 1);
     const yearRegex = `^(${year}|${prevYear})-`;
 
-    const [customerDocs, kpis, lostSales, monthTargetDocs, yearlyDoc] = await Promise.all([
+    const [customerDocs, rawKpis, lostSales, monthTargetDocs, yearlyDoc] = await Promise.all([
       Customer.find({ status: { $ne: 'archived' } }).select('-notes -updatedBy').lean(),
       DailyKPI.find({ dateString: { $regex: yearRegex } }).lean(),
       LostSale.find({ dateString: { $regex: yearRegex }, status: { $ne: 'win_back' } }).lean(),
@@ -750,8 +756,9 @@ exports.getYearlyDashboard = async (req, res) => {
     ]);
     const customers = customerDocs.map(extractCustomerData);
 
-    const months = buildYearMonths(year, customers, kpis, lostSales);
-    const prevMonths = buildYearMonths(prevYear, customers, kpis, lostSales);
+    const { sheets: kpis, covers } = shiftScope(rawKpis);
+    const months = buildYearMonths(year, customers, kpis, lostSales, covers);
+    const prevMonths = buildYearMonths(prevYear, customers, kpis, lostSales, covers);
 
     // Targets: each month falls back to the default, exactly like the monthly dashboard does
     const targetByMonth = {};
@@ -829,13 +836,13 @@ exports.getYearlyDashboard = async (req, res) => {
       addActivity
     ).sort((a, b) => b.revenue - a.revenue || b.leads - a.leads);
 
-    // Staff: CRM-attributed sales vs staff-entered KPI sales, whichever is higher
+    // Staff sales combine submitted sheets and uncovered bookings
     const staffMap = {};
     const staffRow = (name) => {
       if (!staffMap[name]) staffMap[name] = { staff: name, crmSales: 0, crmOrders: 0, kpiSales: 0, kpiOrders: 0 };
       return staffMap[name];
     };
-    customers.filter(booked).forEach((c) => {
+    customers.filter(c => booked(c) && !covers(c.orderDate, c.salesperson)).forEach((c) => {
       const r = staffRow(cleanStaffName(c.salesperson));
       r.crmSales += c.orderValue || 0;
       r.crmOrders += 1;
@@ -847,7 +854,7 @@ exports.getYearlyDashboard = async (req, res) => {
       r.kpiOrders += Number(k.ordersCount) || 0;
     });
     const staff = Object.values(staffMap)
-      .map((r) => ({ staff: r.staff, sales: Math.max(r.crmSales, r.kpiSales), orders: Math.max(r.crmOrders, r.kpiOrders) }))
+      .map((r) => ({ staff: r.staff, sales: r.crmSales + r.kpiSales, orders: r.crmOrders + r.kpiOrders }))
       .filter((r) => r.sales > 0 || r.orders > 0)
       .sort((a, b) => b.sales - a.sales);
 
@@ -962,18 +969,19 @@ exports.getTargetProgress = async (req, res) => {
     const [targetDoc, monthCustomers, monthKpis] = await Promise.all([
       SalesTarget.findOne({ month: targetMonth }).select('showroomTarget').lean(),
       Customer.find({ status: { $ne: 'archived' } }).select('data status createdAt').lean(),
-      DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).select('salesValue').lean(),
+      DailyKPI.find({ dateString: { $regex: `^${targetMonth}` } }).select('salesValue staffName dateString updatedAt').lean(),
     ]);
 
+    const { sheets, covers } = shiftScope(monthKpis);
     let monthCrmSales = 0;
     for (const doc of monthCustomers) {
       const c = extractCustomerData(doc);
-      if (c.orderDate.substring(0, 7) === targetMonth && c.status === 'Order Confirmed') {
+      if (c.orderDate.substring(0, 7) === targetMonth && c.status === 'Order Confirmed' && !covers(c.orderDate, c.salesperson)) {
         monthCrmSales += c.orderValue || 0;
       }
     }
-    const kpiSales = monthKpis.reduce((sum, k) => sum + (Number(k.salesValue) || 0), 0);
-    const actualSales = Math.max(monthCrmSales, kpiSales);
+    const kpiSales = sheets.reduce((sum, k) => sum + (Number(k.salesValue) || 0), 0);
+    const actualSales = monthCrmSales + kpiSales;
     const salesTarget = targetDoc?.showroomTarget ?? 2500000;
 
     res.status(200).json({
